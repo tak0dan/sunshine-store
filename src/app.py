@@ -26,7 +26,7 @@ if sys.platform != "win32":                          # Windows has no pseudo-ter
     import pty
     import termios
 
-from PyQt6.QtCore import QFileInfo, QObject, QRect, QUrl, QSize, Qt, QThread, QTimer, pyqtSignal, QProcess
+from PyQt6.QtCore import QFileInfo, QObject, QRect, QRectF, QUrl, QSize, Qt, QThread, QTimer, pyqtSignal, QProcess
 from PyQt6.QtGui import (QDesktopServices, QColor, QFont, QGuiApplication, QIcon, QImageReader, QKeySequence, QLinearGradient, QPainter,
                          QPixmap, QRadialGradient, QPen, QShortcut, QTextCharFormat, QTextCursor)
 from PyQt6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QHBoxLayout, QLabel, QLineEdit, QMenu, QMessageBox, QFileIconProvider, QSlider, QSpinBox, QInputDialog,
@@ -43,6 +43,7 @@ import layouts  # noqa: E402
 import layouts_ui  # noqa: E402
 import news  # noqa: E402
 import prefs  # noqa: E402
+import skins  # noqa: E402
 import index  # noqa: E402
 import windows  # noqa: E402
 
@@ -99,6 +100,11 @@ def qcolor(c: str, alpha: int = 255) -> QColor:
 
 
 RADIUS, WINDOW_ALPHA = prefs.DEFAULT_RADIUS, 1.0
+SKIN_THEME: dict = {}              # the current theme when it has a skin, else empty
+
+
+def skin_look(**kw) -> "skins.Look":
+    return skins.Look({**SKIN_THEME}, radius=RADIUS, **kw)
 LAYOUT = layouts.get("modern")
 
 
@@ -118,8 +124,10 @@ def rounded(qss: str) -> str:
 
 
 def set_shape(cfg: dict, theme: dict) -> None:
-    global RADIUS, WINDOW_ALPHA
-    RADIUS = prefs.get(cfg, "radius")
+    global RADIUS, WINDOW_ALPHA, SKIN_THEME
+    SKIN_THEME = theme if skins.get(theme) else {}
+    chosen_radius = prefs.get(cfg, "radius")
+    RADIUS = chosen_radius if chosen_radius >= 0 else theme.get("radius", prefs.DEFAULT_RADIUS)
     chosen = prefs.get(cfg, "opacity")
     WINDOW_ALPHA = max(40, chosen or theme.get("opacity", 100)) / 100
 
@@ -127,7 +135,8 @@ def set_shape(cfg: dict, theme: dict) -> None:
 def all_themes(cfg: dict) -> list:
     """The user's own first, then the hand-made ones, then the generated set."""
     custom = cfg.get("custom_theme")
-    return ([custom] if isinstance(custom, dict) else []) + prefs.user_themes(cfg) + themes_extra.THEMES + themes.THEMES
+    return (([custom] if isinstance(custom, dict) else []) + prefs.user_themes(cfg) + themes_extra.WORLDS
+            + themes_extra.THEMES + themes.THEMES)
 
 
 # current palette (module globals, rewritten by apply_theme)
@@ -204,7 +213,15 @@ def palette_from_image(path: str) -> dict | None:
 
 
 def build_qss() -> str:
-    return rounded(_qss() + _layout_qss())
+    # a skin's own corners are deliberate: they are added after the user's roundness is applied
+    return rounded(_qss() + _layout_qss()) + _skin_qss()
+
+
+def _skin_qss() -> str:
+    if not SKIN_THEME:
+        return ""
+    skin = skins.get(SKIN_THEME)
+    return skin.qss(SKIN_THEME) + skin.heading_qss(SKIN_THEME)
 
 
 def _layout_qss() -> str:
@@ -539,6 +556,9 @@ class Panel(QFrame):
 
     def paintEvent(self, e):
         p = QPainter(self)
+        if SKIN_THEME:
+            skins.paint_frame(p, QRectF(self.rect()), skin_look(kind="panel"))
+            return
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setBrush(qcolor(VOID2, (215 if self.strong else 185) if IS_DARK else 235))
         p.setPen(QPen(qcolor(GOLD, 55), 1))
@@ -551,6 +571,8 @@ class Panel(QFrame):
 
 
 def lbl(text="", name="", wrap=False, align=None) -> QLabel:
+    if name in ("h1", "h2") and SKIN_THEME and skins.get(SKIN_THEME).upper:
+        text = text.upper()
     l = QLabel(text)
     if name:
         l.setObjectName(name)
@@ -579,7 +601,11 @@ class Card(QFrame):
         pkg = app.pick(order)
         style = LAYOUT.card
         self.setObjectName("card")
-        self.setStyleSheet(rounded(self._frame(style, app, pkg)))
+        self._hover = False
+        self.index = parent.count() if isinstance(parent, CardFlow) else 0
+        self.skinned = bool(SKIN_THEME) and style != "line"      # the minimal layout stays minimal
+        self.setStyleSheet("QFrame#card { border: none; background: transparent; } QLabel { background: transparent; border: none; }"
+                           if self.skinned else rounded(self._frame(style, app, pkg)))
         self.setFixedHeight(LAYOUT.card_height)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setToolTip(pkg.desc if style in ("compact", "poster") else "")
@@ -641,6 +667,21 @@ class Card(QFrame):
                 foot.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
                 row.addWidget(foot)
 
+    def enterEvent(self, e):
+        self._hover = True
+        self.update()
+
+    def leaveEvent(self, e):
+        self._hover = False
+        self.update()
+
+    def paintEvent(self, e):
+        if not self.skinned:
+            super().paintEvent(e)
+            return
+        painter = QPainter(self)
+        skins.paint_frame(painter, QRectF(self.rect()), skin_look(hover=self._hover, index=self.index))
+
     @staticmethod
     def _frame(style, app, pkg) -> str:
         base = "QLabel { background: transparent; border: none; }"
@@ -672,6 +713,9 @@ class CardFlow(QWidget):
     def __init__(self):
         super().__init__()
         self.cards = []
+
+    def count(self) -> int:
+        return len(self.cards)
 
     def add(self, card):
         card.setParent(self)
@@ -709,6 +753,9 @@ class Row(QFrame):
         self.setObjectName("row")
         self.setStyleSheet(rounded(f"QFrame#row {{ border: 1px solid {LINE}; border-radius: 12px; background: {SURFACE_RGBA}; }}"
                                    f"QFrame#row:hover {{ background: {HOVER_RGBA}; border-color: {GOLD_DIM}; }} QLabel {{ background: transparent; border: none; }}"))
+        self.skinned, self._hover = bool(SKIN_THEME), False
+        if self.skinned:
+            self.setStyleSheet("QFrame#row { border: none; background: transparent; } QLabel { background: transparent; border: none; }")
         self.setFixedHeight(84)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         lay = QHBoxLayout(self)
@@ -743,6 +790,21 @@ class Row(QFrame):
             self.add.clicked.connect(self._queue)
             self._sync()
             lay.addWidget(self.add)
+
+    def enterEvent(self, e):
+        self._hover = True
+        self.update()
+
+    def leaveEvent(self, e):
+        self._hover = False
+        self.update()
+
+    def paintEvent(self, e):
+        if not self.skinned:
+            super().paintEvent(e)
+            return
+        painter = QPainter(self)
+        skins.paint_frame(painter, QRectF(self.rect()), skin_look(hover=self._hover, index=hash(self.app.key) & 1))
 
     def _sync(self):
         queued = self.store.is_queued(self.pkg)
@@ -1137,6 +1199,42 @@ class Swatch(QPushButton):
             p.drawText(QRect(r.width() - 26, 50, 22, 24), Qt.AlignmentFlag.AlignCenter, "✔")
 
 
+class WorldSwatch(QPushButton):
+    """A miniature of a world: its backdrop with one card in its own shape."""
+
+    def __init__(self, t: dict):
+        super().__init__()
+        self.t = t
+        self.setFixedSize(236, 128)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setToolTip(t["source"])
+
+    def paintEvent(self, e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setClipRect(self.rect())
+        p.fillRect(self.rect(), qcolor(self.t["bg"]))
+        p.drawPixmap(self.rect(), skins.backdrop_pixmap(self.t, 590, 320))
+        card = QRectF(10, 62, self.width() - 20, 56)
+        skins.paint_frame(p, card, skins.Look(self.t, hover=self.underMouse(), radius=self.t["radius"]))
+        font = QFont(skins.get(self.t).heading[-1])
+        font.setFamilies(list(skins.get(self.t).heading))
+        font.setPixelSize(14)
+        font.setBold(True)
+        p.setFont(font)
+        p.setPen(qcolor(self.t["primary"]))
+        p.drawText(card.adjusted(16, 7, -8, -26), Qt.AlignmentFlag.AlignVCenter, self.t["label"])
+        small = QFont("Inter")
+        small.setPixelSize(10)
+        p.setFont(small)
+        p.setPen(qcolor(self.t["secondary"]))
+        p.drawText(card.adjusted(16, 28, -8, -6), Qt.AlignmentFlag.AlignVCenter, self.t["source"])
+        if self.t["id"] == THEME_ID:
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.setPen(QPen(QColor("#ffffff"), 3))
+            p.drawRect(1, 1, self.width() - 3, self.height() - 3)
+
+
 class SwatchFlow(CardFlow):
     GAP, MIN_W = 12, 156
 
@@ -1264,6 +1362,9 @@ class Hero(Panel):
 
     def paintEvent(self, e):
         p = QPainter(self)
+        if SKIN_THEME:
+            skins.paint_frame(p, QRectF(self.rect()), skin_look(kind="panel"))
+            return
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         g = QLinearGradient(0, 0, self.width(), self.height())
         g.setColorAt(0, qcolor(mix(VOID2, GOLD, 0.30), 240))
@@ -1326,10 +1427,26 @@ class CategoryTile(QPushButton):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFixedHeight(76)
         base = TILE_COLORS.get(iid, "#68737d")
+        self.index = list(TILE_COLORS).index(iid) if iid in TILE_COLORS else 0
+        self.skinned = bool(SKIN_THEME)
+        if self.skinned:                      # one family of shapes, each category keeping a hint of its colour
+            self.tint = mix(SKIN_THEME["surface"], base, 0.38)
+            ink = "#ffffff" if lum(self.tint) < 0.42 else "#14100c"
+            self.setStyleSheet(f"QPushButton {{ border: none; background: transparent; color: {ink}; font-size: 15px; font-weight: 700; }}")
+            return
         self.setStyleSheet(rounded(
             f"QPushButton {{ border: none; border-radius: 14px; color: white; font-size: 15px; font-weight: 700;"
             f" background: qlineargradient(x1:0,y1:0,x2:1,y2:1, stop:0 {mix(base, '#ffffff', 0.10)}, stop:1 {mix(base, '#000000', 0.30)}); }}"
             f"QPushButton:hover {{ background: {base}; }}"))
+
+
+    def paintEvent(self, e):
+        if self.skinned:
+            painter = QPainter(self)
+            skins.paint_frame(painter, QRectF(self.rect()),
+                              skin_look(hover=self.underMouse(), kind="tile", index=self.index, tint=self.tint))
+            painter.end()
+        super().paintEvent(e)
 
 
 class TileFlow(CardFlow):
@@ -2092,6 +2209,7 @@ class Settings(QScrollArea):
         self.outer.addWidget(lbl("PREFERENCES", "step"))
         self.outer.addWidget(lbl("Settings", "h2"))
         self._layouts()
+        self._worlds()
         self._appearance()
         self._sources()
         self._profiles()
@@ -2186,12 +2304,25 @@ class Settings(QScrollArea):
         self.check(v, "show_news", "Show news on the Explore page (from the Arch Linux and project release feeds)" if not bk.WINDOWS
                    else "Show news on the Explore page (from the project release feeds)")
 
+    # ---- worlds
+    def _worlds(self):
+        v = self.panel("Worlds", "Themes with their own background art, shapes and fonts. Unofficial and only inspired by what "
+                       "they are named after; all art here is original.")
+        flow = SwatchFlow()
+        for t in themes_extra.WORLDS:
+            sw = WorldSwatch(t)
+            sw.clicked.connect(lambda _, t=t: self.store.set_theme(t["id"]))
+            flow.add(sw)
+        v.addWidget(flow)
+
     # ---- appearance
     def _appearance(self):
         v = self.panel("Appearance", "Pick a theme; it applies right away. “Midnight” lets the desktop shine through.")
         flow = SwatchFlow()
         current = self.store.cfg.get("theme", themes.DEFAULT_THEME)
         for t in all_themes(self.store.cfg):
+            if t in themes_extra.WORLDS:
+                continue                             # shown above, as worlds
             if t["id"] == "gruvbox" and current != "gruvbox":
                 continue                             # superseded by Gruvbox Dark; kept for those who use it
             sw = Swatch(t)
@@ -2207,8 +2338,8 @@ class Settings(QScrollArea):
 
         v.addSpacing(6)
         v.addWidget(lbl("Roundness of corners", "h3"))
-        self.radius, self.radius_text = self.slider(0, prefs.MAX_RADIUS, prefs.get(self.store.cfg, "radius"),
-                                                    lambda n: "square" if n == 0 else f"{n} px", "radius")
+        self.radius, self.radius_text = self.slider(-1, prefs.MAX_RADIUS, prefs.get(self.store.cfg, "radius"),
+                                                    lambda n: "as the theme says" if n < 0 else "square" if n == 0 else f"{n} px", "radius")
         self.line(v, self.radius, self.radius_text)
         v.addWidget(lbl("Window opacity", "h3"))
         value = prefs.get(self.store.cfg, "opacity")
@@ -2788,6 +2919,9 @@ class Store(QWidget):
         p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
         p.fillRect(self.rect(), qcolor(VOID, alpha))
         p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
+        if SKIN_THEME:
+            p.drawPixmap(0, 0, skins.backdrop_pixmap(SKIN_THEME, self.width(), self.height()))
+            return
         w, h = self.width(), self.height()
         g = QRadialGradient(w * 0.15, -h * 0.05, max(w, h) * 0.7)
         glow = BURGUNDY if IS_DARK else mix(VOID, GOLD, 0.15)

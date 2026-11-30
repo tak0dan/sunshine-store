@@ -11,6 +11,28 @@ def T(id, label, bg, surface, primary, text, accent, opacity=100, source=""):
             "opacity": opacity, "source": source}
 
 
+def W(skin, label, bg, surface, primary, text, accent, radius, about):
+    """A "world": a palette plus a skin (background art, shapes and fonts, drawn by skins.py)."""
+    return {**T("world-" + skin, label, bg, surface, primary, text, accent, source=about), "skin": skin, "radius": radius}
+
+
+# Unofficial and only inspired by what they are named after. The art is original (see skins.py).
+WORLDS = [
+    W("cyberpunk", "Cyberpunk", "#0a0a12", "#15151f", "#fcee0a", "#e6f7ff", "#00a8b8", 0, "Inspired by Cyberpunk 2077"),
+    W("witcher", "Monster Hunter's Journal", "#14100c", "#221b14", "#c9a45c", "#e6d8b8", "#8e1f1f", 2, "Inspired by The Witcher 3"),
+    W("hob", "Overgrown Machine", "#0f2a2c", "#17393a", "#ffad5c", "#eaf4e2", "#2f9c88", 18, "Inspired by Hob"),
+    W("it-takes-two", "Two of Us", "#fbf0dc", "#fffaf0", "#b8341f", "#2c2340", "#1a6bb5", 16, "Inspired by It Takes Two"),
+    W("plast", "Scout Camp", "#10241b", "#193226", "#f5cf47", "#eef3e2", "#4f8a5b", 10, "Inspired by Plast, the Ukrainian scouts"),
+    W("linkin-park", "Hybrid Noise", "#111111", "#1b1b1b", "#ff3b4e", "#ece8e0", "#c8102e", 0, "Inspired by Linkin Park"),
+    W("arch", "Arch", "#0b1016", "#131b24", "#1793d1", "#d8e1e8", "#1793d1", 4, "Inspired by Arch Linux"),
+    W("sunshine-os", "Sunshine OS", "#0e0a1a", "#1a1329", "#ffb12e", "#f3e6d0", "#d9531e", 18, "Inspired by Sunshine OS"),
+    W("endeavouros", "Voyager", "#100d1c", "#1b1730", "#c9a2ff", "#e8e4f5", "#7f3fbf", 14, "Inspired by EndeavourOS"),
+    W("minecraft", "Block World", "#1e1a17", "#3c3c3c", "#ffff55", "#ffffff", "#3c8527", 0, "Inspired by Minecraft"),
+    W("valheim", "Northern Saga", "#10181a", "#1c2524", "#e8b04a", "#e2d8c2", "#7a8f6a", 3, "Inspired by Valheim"),
+    W("outward", "Wanderer's Map", "#e6d6b0", "#f4e9cd", "#7a3d14", "#2f2417", "#2f7f74", 8, "Inspired by Outward"),
+]
+
+
 THEMES = [
     T("midnight", "Midnight (translucent)", "#060a18", "#0b1226", "#f3c55a", "#e8dfc4", "#4a68c8", 82, "Sunshine OS website"),
     T("site-sunrise", "Sunrise", "#0e0a1a", "#151024", "#ffb12e", "#f3e6d0", "#d9531e", source="Sunshine OS website"),

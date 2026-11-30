@@ -15,6 +15,7 @@ import sys
 
 import categories
 import layouts
+import themes_extra
 
 WINDOWS = sys.platform == "win32"
 SUNSHINE_SITE = "https://tak0dan.github.io/sunshineos-site/"
@@ -71,7 +72,7 @@ _INTERESTS = tuple(c.id for c in categories.CATEGORIES)
 # key -> (default, check)
 SETTINGS = {
     "theme": ("sunshine-dusk", _theme_id),
-    "radius": (DEFAULT_RADIUS, _int_between(0, MAX_RADIUS)),
+    "radius": (-1, _int_between(-1, MAX_RADIUS)),     # -1: the theme decides
     "opacity": (0, _int_between(0, 100)),            # 0: the theme decides; otherwise percent (40-100)
     "hierarchy": (list(ALL_SOURCES), _subset(ALL_SOURCES)),
     "sources": (list(ALL_SOURCES), _subset(ALL_SOURCES)),
@@ -176,6 +177,7 @@ def install_script(apps: list, windows: bool = WINDOWS) -> str:
 
 
 # ------------------------------------------------------------------------------------------------ themes
+SKIN_IDS = tuple(w["skin"] for w in themes_extra.WORLDS)
 THEME_COLORS = ("bg", "surface", "primary", "secondary", "accent")
 _HEX = re.compile(r"#[0-9a-fA-F]{6}")
 
@@ -204,12 +206,22 @@ def check_theme(data) -> dict:
     if isinstance(opacity, bool) or not isinstance(opacity, int) or not 40 <= opacity <= 100:
         raise PrefsError("'opacity' must be a whole number from 40 to 100")
     theme["opacity"] = opacity
+    # A skin is one of the built-in ones, chosen by name: a theme file cannot bring drawing code.
+    if data.get("skin") is not None:
+        if data["skin"] not in SKIN_IDS:
+            raise PrefsError("unknown skin")
+        theme["skin"] = data["skin"]
+    radius = data.get("radius")
+    if radius is not None:
+        if isinstance(radius, bool) or not isinstance(radius, int) or not 0 <= radius <= MAX_RADIUS:
+            raise PrefsError("'radius' must be a whole number from 0 to 24")
+        theme["radius"] = radius
     return theme
 
 
 def export_theme(theme: dict, path: str) -> None:
     data = {"sunshine_theme": 1, "label": theme.get("label", "My theme"), "opacity": theme.get("opacity", 100),
-            **{k: theme[k][:7] for k in THEME_COLORS}}
+            **{k: theme[k][:7] for k in THEME_COLORS}, **{k: theme[k] for k in ("skin", "radius") if k in theme}}
     _write(path, data)
 
 

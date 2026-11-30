@@ -80,7 +80,7 @@ class WingetIndex(Tmp):
 class Settings(unittest.TestCase):
     def test_bad_values_fall_back_to_defaults(self):
         cfg = {"radius": 999, "auto_terminal": "yes", "start_page": "rm", "theme": "../x", "hierarchy": "aur"}
-        self.assertEqual(prefs.get(cfg, "radius"), 12)
+        self.assertEqual(prefs.get(cfg, "radius"), -1)
         self.assertIs(prefs.get(cfg, "auto_terminal"), True)
         self.assertEqual(prefs.clean_settings(cfg), {})
 
@@ -101,13 +101,48 @@ class Settings(unittest.TestCase):
 
 class Themes(Tmp):
     def test_every_builtin_theme_is_complete(self):
-        every = themes_extra.THEMES + themes.THEMES
+        every = themes_extra.WORLDS + themes_extra.THEMES + themes.THEMES
         self.assertEqual(len({t["id"] for t in every}), len(every))
         for t in themes_extra.THEMES:
             prefs.check_theme(t)
         for wanted in ("midnight", "rose-pine", "gruvbox-dark", "site-sunrise", "site-noon", "site-ember", "site-dusk"):
             self.assertIn(wanted, {t["id"] for t in themes_extra.THEMES})
         self.assertLess(next(t for t in themes_extra.THEMES if t["id"] == "midnight")["opacity"], 100)
+
+    def test_the_twelve_worlds(self):
+        self.assertEqual({w["skin"] for w in themes_extra.WORLDS},
+                         {"cyberpunk", "witcher", "hob", "it-takes-two", "plast", "linkin-park", "arch", "sunshine-os",
+                          "endeavouros", "minecraft", "valheim", "outward"})
+        for world in themes_extra.WORLDS:
+            checked = prefs.check_theme(world)
+            self.assertEqual((checked["skin"], checked["radius"]), (world["skin"], world["radius"]))
+
+    def test_every_world_has_a_skin_and_readable_text(self):
+        try:
+            import skins
+        except ImportError:
+            self.skipTest("PyQt6 not installed")
+
+        def lum(c):
+            def ch(v):
+                v /= 255
+                return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+            r, g, b = (ch(int(c[i:i + 2], 16)) for i in (1, 3, 5))
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+        def contrast(a, b):
+            hi, lo = sorted((lum(a), lum(b)), reverse=True)
+            return (hi + 0.05) / (lo + 0.05)
+        self.assertEqual(set(skins.SKINS), set(prefs.SKIN_IDS))
+        for w in themes_extra.WORLDS:
+            for ground in (w["bg"], w["surface"]):
+                self.assertGreaterEqual(contrast(w["secondary"], ground), 7.0, (w["id"], "text"))
+                self.assertGreaterEqual(contrast(w["primary"], ground), 3.0, (w["id"], "headings"))
+
+    def test_a_theme_file_cannot_name_an_unknown_skin_or_bad_radius(self):
+        for extra in ({"skin": "../evil"}, {"skin": 5}, {"radius": 99}, {"radius": "2"}):
+            with self.assertRaises(prefs.PrefsError, msg=extra):
+                prefs.import_theme(self.file("t.json", {**THEME, **extra}))
 
     def test_round_trip(self):
         theme = prefs.import_theme(self.file("t.json", THEME))

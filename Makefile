@@ -24,6 +24,7 @@ install:
 	install -Dm644 src/layouts.py    $(LIB)/layouts.py
 	install -Dm644 src/layouts_ui.py $(LIB)/layouts_ui.py
 	install -Dm644 src/news.py       $(LIB)/news.py
+	install -Dm644 src/skins.py      $(LIB)/skins.py
 	install -Dm644 src/tui.py        $(LIB)/tui.py
 	install -Dm755 src/sunstore_helper.py $(LIB)/sunstore-helper
 	test -f $(UNI_DIR)/uni/queue.py || { echo "UNI not found in $(UNI_DIR): set UNI_DIR=" >&2; exit 1; }

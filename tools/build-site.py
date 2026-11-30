@@ -19,15 +19,36 @@ import layouts        # noqa: E402
 import themes         # noqa: E402
 import themes_extra   # noqa: E402
 
-SHOTS = [f"layout-{x.id}" for x in layouts.LAYOUTS] + ["store-addons", "store-settings", "store-categories", "store-queue",
+SHOTS = [f"layout-{x.id}" for x in layouts.LAYOUTS] + [f"world-{w['skin']}" for w in themes_extra.WORLDS] + ["store-addons", "store-settings", "store-categories", "store-queue",
                                                        "tui-explore", "tui-detail", "tui-addons"]
+
+
+def export_backdrops(out: str) -> None:
+    """The worlds' background art, drawn by the app itself, for the website's live preview."""
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PyQt6.QtGui import QColor, QImage, QPainter
+    from PyQt6.QtWidgets import QApplication
+
+    import skins
+    app = QApplication.instance() or QApplication([])
+    for world in themes_extra.WORLDS:
+        image = QImage(1180, 620, QImage.Format.Format_RGB32)
+        image.fill(QColor(world["bg"]))
+        painter = QPainter(image)
+        painter.drawPixmap(0, 0, skins.backdrop_pixmap(world, 1180, 620))
+        painter.end()
+        png = os.path.join(out, f"bg-{world['skin']}.png")
+        image.save(png)
+        subprocess.run(["magick", png, "-quality", "80", png[:-3] + "webp"], check=True)
+        os.remove(png)
 
 
 def main() -> int:
     keys = ("id", "label", "bg", "surface", "primary", "secondary", "accent")
-    every = themes_extra.THEMES + [t for t in themes.THEMES if t["id"] != "gruvbox"]
+    every = themes_extra.WORLDS + themes_extra.THEMES + [t for t in themes.THEMES if t["id"] != "gruvbox"]
     data = {
-        "themes": [{**{k: t[k] for k in keys}, "opacity": t.get("opacity", 100)} for t in every],
+        "themes": [{**{k: t[k] for k in keys}, "opacity": t.get("opacity", 100),
+                    **({"skin": t["skin"], "radius": t["radius"], "about": t["source"]} if "skin" in t else {})} for t in every],
         "layouts": [{k: getattr(x, k) for k in ("id", "label", "about", "nav", "hero", "categories", "card", "news")}
                     for x in layouts.LAYOUTS],
         "categories": [{"emoji": c.emoji, "label": c.label, "color": c.color, "subs": [s.label for s in c.subs]}
@@ -45,6 +66,7 @@ def main() -> int:
             print("missing screenshot:", name)
             return 1
         subprocess.run(["magick", source, "-resize", "1366x>", "-quality", "82", os.path.join(out, name + ".webp")], check=True)
+    export_backdrops(out)
     shutil.copy(os.path.join(ROOT, "data", "sunshine-store.png"), os.path.join(out, "icon.png"))
     print(f"{len(data['themes'])} themes, {len(data['layouts'])} layouts, {len(SHOTS)} images")
     return 0

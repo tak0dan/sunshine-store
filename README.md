@@ -23,6 +23,27 @@ Pick one in *Settings → Layout*; every layout works with every theme.
 | **Compact** | **Dock** |
 | ![Compact](screenshots/layout-compact.png) | ![Dock](screenshots/layout-dock.png) |
 
+## Worlds
+Twelve themes with their own background art, card shapes, buttons and heading fonts, under *Settings → Worlds*. They work
+with every layout. All art is original and drawn in code (`src/skins.py`). These themes are **unofficial** and only
+inspired by what they are named after: no logos, artwork or fonts of those works are included. All trademarks belong to
+their owners. Nicer fonts are used when you have them installed (for example Rajdhani, Cinzel, Monocraft, Oswald,
+IM Fell English); otherwise a similar installed font is used.
+
+| Cyberpunk | Monster Hunter's Journal (The Witcher 3) |
+|---|---|
+| ![Cyberpunk](screenshots/world-cyberpunk.png) | ![Monster Hunter's Journal](screenshots/world-witcher.png) |
+| **Overgrown Machine** (Hob) | **Two of Us** (It Takes Two) |
+| ![Overgrown Machine](screenshots/world-hob.png) | ![Two of Us](screenshots/world-it-takes-two.png) |
+| **Scout Camp** (Plast) | **Hybrid Noise** (Linkin Park) |
+| ![Scout Camp](screenshots/world-plast.png) | ![Hybrid Noise](screenshots/world-linkin-park.png) |
+| **Arch** | **Sunshine OS** |
+| ![Arch](screenshots/world-arch.png) | ![Sunshine OS](screenshots/world-sunshine-os.png) |
+| **Voyager** (EndeavourOS) | **Block World** (Minecraft) |
+| ![Voyager](screenshots/world-endeavouros.png) | ![Block World](screenshots/world-minecraft.png) |
+| **Northern Saga** (Valheim) | **Wanderer's Map** (Outward) |
+| ![Northern Saga](screenshots/world-valheim.png) | ![Wanderer's Map](screenshots/world-outward.png) |
+
 ## In the terminal
 `sunshine-store-tui` (or `sunshine-store --tui`) is the whole store without a window: categories, search, installed,
 updates, queue, add-ons, news, favourites, profiles and settings. Keys: `/` search, `a` queue, `i` install,
@@ -39,7 +60,7 @@ On Arch it needs `python-textual`.
 - **Windows.** The store now runs on Windows 10 and 11, as one front end for **winget**, the **Microsoft Store** and
   **Flatpak** (inside WSL), in that order of preference. Search is instant over winget's published index; Microsoft Store
   results are fetched live. *Update all* updates winget and Microsoft Store apps (and Flatpak, if enabled).
-- **Eight layouts** and a **terminal interface** (above).
+- **Eight layouts**, **twelve world themes** and a **terminal interface** (above).
 - **News** on the front page, from the Arch Linux feed and project releases. **Favourites**, a *Surprise me* button,
   keyboard shortcuts (F1 lists them) and **export your apps as an install script**.
 - **12 categories with 69 subcategories**, written from the freedesktop.org menu specification.

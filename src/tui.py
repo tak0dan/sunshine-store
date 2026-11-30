@@ -223,7 +223,7 @@ class StoreTUI(App):
                 yield DataTable(id="t-profiles", cursor_type="row")
             with TabPane("Settings", id="settings"):
                 with VerticalScroll():
-                    every = [t for t in themes_extra.THEMES + themes.THEMES] + prefs.user_themes(self.cfg)
+                    every = themes_extra.WORLDS + themes_extra.THEMES + themes.THEMES + prefs.user_themes(self.cfg)
                     current = self.cfg.get("theme", themes.DEFAULT_THEME)
                     with Horizontal(classes="row"):
                         yield Label("Theme")
@@ -239,7 +239,7 @@ class StoreTUI(App):
         yield Footer()
 
     def on_mount(self):
-        every = themes_extra.THEMES + themes.THEMES + prefs.user_themes(self.cfg)
+        every = themes_extra.WORLDS + themes_extra.THEMES + themes.THEMES + prefs.user_themes(self.cfg)
         for t in every:
             self.register_theme(textual_theme(t))
         self.apply_theme(self.cfg.get("theme", themes.DEFAULT_THEME))

@@ -84,6 +84,31 @@ input[type=range]{accent-color:var(--primary);width:220px}
 .story b{font:700 24px Georgia,serif}
 .stack{display:grid;gap:10px}.stack .story{min-height:0}.stack .story b{font-size:17px}
 .ticker{border:1px solid var(--line);border-radius:var(--r);padding:7px 14px;font-size:13px;color:var(--dim);margin-bottom:8px}
+/* worlds: the app's own background art, and each skin's card shape */
+.win[data-skin]{background:var(--bg) var(--art) center bottom/cover}
+.win[data-skin] .main,.win[data-skin] .page{background:transparent}
+.win[data-skin] .card,.win[data-skin] .feature,.win[data-skin] .news,.win[data-skin] .story{background:color-mix(in srgb,var(--surface) 92%,transparent)}
+[data-skin=cyberpunk] :is(.card,.feature,.tile,.news){border:1px solid var(--primary);border-radius:0;clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px)}
+[data-skin=cyberpunk] .pv-h{text-transform:uppercase;letter-spacing:.2em;font-family:Rajdhani,Orbitron,sans-serif}
+[data-skin=witcher] :is(.card,.feature,.tile,.news){border:3px double var(--primary);border-radius:2px}
+[data-skin=witcher] .pv-h{font-family:Cinzel,Georgia,serif}
+[data-skin=hob] :is(.card,.feature,.tile,.news){border-radius:28px 6px 28px 6px;border-color:#7fe0cf66}
+[data-skin=it-takes-two] :is(.card,.feature,.tile,.news){border:2px solid #e8503a;outline:2px dashed #e8503a99;outline-offset:-7px;box-shadow:5px 5px 0 #e8503a44}
+[data-skin=it-takes-two] .grid>.card:nth-child(even){border-color:#1f7fd6;outline-color:#1f7fd699;box-shadow:5px 5px 0 #1f7fd644}
+[data-skin=plast] :is(.card,.feature,.tile,.news){border:2px solid #a88a54;outline:2px dashed #e3c88f88;outline-offset:-6px}
+[data-skin=linkin-park] :is(.card,.feature,.tile,.news){border-radius:0;border-color:#e8e4dc44;box-shadow:5px 5px 0 #c8102e99}
+[data-skin=linkin-park] .pv-h{text-transform:uppercase;font-family:Oswald,"Arial Narrow",sans-serif;letter-spacing:.1em}
+[data-skin=arch] :is(.card,.feature,.tile,.news){border:1px solid #1793d166;border-top:3px solid #1793d1;border-radius:4px}
+[data-skin=arch] .pv-h{font-family:"JetBrains Mono",ui-monospace,monospace}
+[data-skin=sunshine-os] :is(.card,.feature,.tile,.news){border-top:2px solid #fff2b8aa}
+[data-skin=endeavouros] :is(.card,.feature,.tile,.news){border:2px solid transparent;border-image:linear-gradient(135deg,#9d6fe0,#4f8ff0,#ff7f7f) 1}
+[data-skin=minecraft] :is(.card,.feature,.tile,.news){border-radius:0;border:3px solid;border-color:#8a8a8a #1c1c1c #1c1c1c #8a8a8a;outline:2px solid #111}
+[data-skin=minecraft] .pv-h{text-transform:uppercase;font-family:Monocraft,"Press Start 2P",monospace}
+[data-skin=valheim] :is(.card,.feature,.tile,.news){border:5px solid #4a3422;border-radius:3px}
+[data-skin=valheim] .pv-h{font-family:Norse,Cinzel,Georgia,serif;letter-spacing:.12em}
+[data-skin=outward] :is(.card,.feature,.tile,.news){border:5px solid #6e3d1c;outline:1px dashed #f0d9a8;outline-offset:-3px}
+[data-skin=outward] .pv-h{font-style:italic;font-family:"IM Fell English",Georgia,serif}
+.world{cursor:pointer}
 /* layout variants */
 [data-layout=classic] .side,[data-layout=gaming] .side,[data-layout=compact] .side{display:flex}
 [data-layout=classic] .bar .tab,[data-layout=gaming] .bar .tab,[data-layout=compact] .bar .tab,[data-layout=dock] .bar .tab{display:none}
@@ -141,7 +166,7 @@ footer{margin:70px 0 0;padding:26px 0 40px;border-top:1px solid var(--line);colo
 <body>
 <header class="top"><div class="wrap">
   <div class="logo"><img src="img/icon.png" alt="">Sunshine Store</div>
-  <a class="l" href="#try">Try it</a><a class="l" href="#layouts">Layouts</a><a class="l" href="#features">Features</a>
+  <a class="l" href="#try">Try it</a><a class="l" href="#worlds">Worlds</a><a class="l" href="#layouts">Layouts</a><a class="l" href="#features">Features</a>
   <a class="l" href="https://github.com/tak0dan/sunshine-store">GitHub</a>
   <button class="get" data-get>Get</button>
 </div></header>
@@ -167,6 +192,10 @@ footer{margin:70px 0 0;padding:26px 0 40px;border-top:1px solid var(--line);colo
   <nav class="side" id="side"></nav>
   <div class="main"><div class="bar" id="topbar"></div><div class="page" id="page"></div><div class="dock" id="dock"></div></div>
 </div></div>
+
+<h2 id="worlds">Twelve worlds</h2>
+<p class="sub">Themes with their own background art, shapes and fonts. Click one to enlarge it. They are unofficial and only inspired by what they are named after: the art is original, and no logos or artwork of theirs are used.</p>
+<div class="gallery" id="world-gallery"></div>
 
 <h2 id="layouts">Eight layouts</h2>
 <p class="sub">Screenshots of the app itself. Click one to enlarge it.</p>
@@ -264,16 +293,21 @@ function setLayout(id){layout=id;var L=S.layouts.filter(function(l){return l.id=
   Array.prototype.forEach.call($("layout-buttons").children,function(b){var on=b.dataset.id===id;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)})}
 function setTheme(id){theme=id;var t=S.themes.filter(function(x){return x.id===id})[0],r=document.documentElement.style;
   r.setProperty("--bg",t.bg);r.setProperty("--surface",t.surface);r.setProperty("--primary",t.primary);r.setProperty("--text",t.secondary);r.setProperty("--accent",t.accent);
-  $("win").style.setProperty("--opacity",t.opacity+"%");save("theme",id);
+  var win=$("win");win.style.setProperty("--opacity",t.opacity+"%");save("theme",id);
+  if(t.skin){win.dataset.skin=t.skin;win.style.setProperty("--art","url('img/bg-"+t.skin+".webp')")}else{delete win.dataset.skin;win.style.removeProperty("--art")}
+  if(t.skin&&window.setRadius)window.setRadius(t.radius);
   Array.prototype.forEach.call($("theme-buttons").children,function(b){var on=b.dataset.id===id;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)})}
 S.layouts.forEach(function(l){var b=el("button",null,l.label);b.dataset.id=l.id;b.onclick=function(){setLayout(l.id)};$("layout-buttons").appendChild(b)});
 S.themes.forEach(function(t){var b=el("button","swatch");b.dataset.id=t.id;b.title=t.label;b.setAttribute("aria-label",t.label);
   b.style.background="linear-gradient(135deg,"+t.bg+" 52%,"+t.primary+" 52%)";b.onclick=function(){setTheme(t.id)};$("theme-buttons").appendChild(b)});
-var radius=$("radius");function setRadius(v){document.documentElement.style.setProperty("--r",v+"px");$("radius-out").textContent=v==0?"square":v+" px";radius.value=v;save("radius",v)}
+var radius=$("radius");window.setRadius=setRadius;function setRadius(v){document.documentElement.style.setProperty("--r",v+"px");$("radius-out").textContent=v==0?"square":v+" px";radius.value=v;save("radius",v)}
 radius.oninput=function(){setRadius(radius.value)};
 setTheme(theme);setLayout(layout);var saved=parseInt(load("radius"),10);setRadius(saved>=0&&saved<=24?saved:12);
 
 /* ---- gallery ---- */
+S.themes.filter(function(t){return t.skin}).forEach(function(t){var f=el("figure"),i=el("img");i.loading="lazy";i.src="img/world-"+t.skin+".webp";i.alt=t.label+" theme";f.appendChild(i);
+  var c=el("figcaption",null,t.label);c.appendChild(el("span",null,t.about));var b=el("button",null,"Try it in the preview");b.type="button";b.style.marginTop="8px";
+  b.onclick=function(){setTheme(t.id);setRadius(t.radius);$("try").scrollIntoView()};c.appendChild(b);f.appendChild(c);$("world-gallery").appendChild(f)});
 S.layouts.forEach(function(l){var f=el("figure"),i=el("img");i.loading="lazy";i.src="img/layout-"+l.id+".webp";i.alt=l.label+" layout";f.appendChild(i);
   var c=el("figcaption",null,l.label);c.appendChild(el("span",null,l.about));f.appendChild(c);$("gallery").appendChild(f)});
 var zoom=$("zoom");document.addEventListener("click",function(e){if(e.target.matches("figure img")){zoom.querySelector("img").src=e.target.src;zoom.querySelector("img").alt=e.target.alt;zoom.showModal()}
