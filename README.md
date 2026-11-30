@@ -10,6 +10,26 @@ Built for [Sunshine OS](https://github.com/tak0dan); works on any Arch system.
 **Website:** [tak0dan.github.io/sunshine-store](https://tak0dan.github.io/sunshine-store/): try the layouts and themes,
 and get the install commands.
 
+## A front end for UNI
+Sunshine Store draws; [**UNI**](https://github.com/tak0dan/UNI-pkg-manager) does the work. Its engine owns the catalogue and
+search, every package source, the queue's commands, the privileged helper, add-ons, widgets, profiles, news, icons and
+the terminal store. The store itself is the window: layouts, themes and the pages that show what the engine offers (and
+the place where future add-ons plug in). Installing the store installs UNI first: on Arch the build produces two
+packages, `uni-pkg` and `sunshine-store`; on Windows the installer sets up UNI and then adds the window.
+
+## Widgets
+The **Widgets** page (also `uni widgets`, and a tab in the terminal store) lists what your desktop offers and switches it:
+
+| Desktop | What you can do |
+|---|---|
+| KDE Plasma | add installed widgets to the desktop, remove them, get more from the KDE Store |
+| Xfce | add panel plugins to the panel, install more from the repositories (remove them from the panel's own menu) |
+| GNOME | enable and disable Shell extensions |
+| Windows | install widget programs (Rainmeter, TrafficMonitor, PowerToys, ModernFlyouts) and start them with Windows |
+| any Linux desktop | Windfall and Conky: install, start with your session, stop doing so |
+
+![Widgets](screenshots/store-widgets.png)
+
 ## Layouts
 Pick one in *Settings → Layout*; every layout works with every theme.
 
@@ -45,7 +65,7 @@ IM Fell English); otherwise a similar installed font is used.
 | ![Northern Saga](screenshots/world-valheim.png) | ![Wanderer's Map](screenshots/world-outward.png) |
 
 ## In the terminal
-`sunshine-store-tui` (or `sunshine-store --tui`) is the whole store without a window: categories, search, installed,
+`uni store` (also `sunshine-store-tui` or `sunshine-store --tui`) is part of UNI: the whole store without a window: categories, search, installed,
 updates, queue, add-ons, news, favourites, profiles and settings. Keys: `/` search, `a` queue, `i` install,
 `f` favourite, `u` update all, `q` quit. Commands run in your terminal, so password prompts work as usual.
 On Arch it needs `python-textual`.
@@ -141,12 +161,12 @@ irm https://raw.githubusercontent.com/tak0dan/sunshine-store/main/install.ps1 | 
 **Arch Linux**
 Arch / AUR: `yay -S sunshine-store`  (the AUR package is updated at each release)
 After changing themes, layouts or screenshots, rebuild the website with `python3 tools/build-site.py`.
-From source: clone [UNI](https://github.com/tak0dan/UNI-pkg-manager) next to this repository, then `sudo make install`
-(or `sudo make install UNI_DIR=/path/to/UNI-pkg-manager`). Tests: `make test`.
+From source: install [UNI](https://github.com/tak0dan/UNI-pkg-manager) first, then `sudo make install` here.
+Developing: clone UNI next to this repository (or set `UNI_PATH`); the window uses that checkout. Tests: `make test`.
 
 Needs `python-pyqt6`, `polkit`; recommended: `libjxl` (repo app icons), `paru` or `yay` (AUR installs), `flatpak`, `wine` (Windows apps), `pacman-contrib` (update counts),
 `archlinux-appstream-data`, `inter-font`, `ttf-cormorant`. Snap results appear only when `snapd` is installed.
-Enable the background catalog service: `systemctl --user enable --now sunshine-store-indexer.timer` (or use Settings).
+Enable the background catalogue refresh: `systemctl --user enable --now uni-catalog.timer` (or use Settings).
 
 ## How the catalogue works
 - **Generations.** Package data is written per source into snapshots readers cannot see. Publishing a catalogue generation is
@@ -166,9 +186,8 @@ Enable the background catalog service: `systemctl --user enable --now sunshine-s
 - **Upgrading** keeps your existing catalogue: it is migrated in place and stays searchable while the new index is built.
 
 ## Command line
-`sunshine-store-index --refresh [--force] | --status | --sources | --discover QUERY` manages the catalog (`--sources` shows
-per-source freshness, `--discover` prints what is related to a search); `sunshine-store-appimage install owner/repo` installs
-an AppImage into `~/Applications` with a menu entry; `sunshine-store-windows list | add | remove` manages Windows app menu entries.
+Everything is UNI's: `uni catalog refresh | status | search`, `uni addons`, `uni widgets`, `uni profile`, `uni news`,
+`uni store`, `uni update`, `uni queue`. See the [UNI README](https://github.com/tak0dan/UNI-pkg-manager).
 
 ## License
 GPL-3.0-or-later. See [LICENSE](LICENSE).

@@ -1,35 +1,60 @@
 # Maintainer: tak0dan
-pkgname=sunshine-store
-pkgver=0.6.0
+# Split package: UNI (the engine) is built first, Sunshine Store (its graphical front end) on top.
+pkgbase=sunshine-store
+pkgname=('uni-pkg' 'sunshine-store')
+pkgver=0.7.0
 pkgrel=1
-# The UNI release bundled with this version of the store.
-_univer=0.3.0
-pkgdesc="App store built on UNI: pacman, AUR, Flatpak, AppImage and Snap, in a window or the terminal, with layouts, themes and add-ons"
+# The UNI release this version of the store is built on.
+_univer=0.4.0
 arch=('any')
 url="https://github.com/tak0dan/sunshine-store"
 license=('GPL-3.0-or-later')
-depends=('python' 'python-pyqt6' 'polkit' 'pacman' 'libarchive')
-optdepends=('libjxl: icons of repository apps'
-            'qt6-imageformats: extra image formats'
-            'archlinux-appstream-data: app names, icons and categories for repository packages'
-            'paru: install AUR packages'
-            'yay: install AUR packages (alternative to paru)'
-            'flatpak: install Flatpak apps'
-            'wine: run Windows apps and games'
-            'umu-launcher: run Windows games with Proton'
-            'pacman-contrib: count of pending updates (checkupdates)'
-            'icoutils: program icons for Windows apps'
-            'snapd: install Snap packages'
-            'inter-font: interface font'
-            'ttf-cormorant: heading font'
-            'python-textual: the terminal interface (sunshine-store-tui)'
-            'python-rich: the terminal interface')
-source=("$pkgname-$pkgver.tar.gz::https://codeload.github.com/tak0dan/sunshine-store/tar.gz/refs/tags/v$pkgver"
+makedepends=('python-build' 'python-installer' 'python-setuptools' 'python-wheel')
+source=("sunshine-store-$pkgver.tar.gz::https://codeload.github.com/tak0dan/sunshine-store/tar.gz/refs/tags/v$pkgver"
         "uni-$_univer.tar.gz::https://codeload.github.com/tak0dan/UNI-pkg-manager/tar.gz/refs/tags/v$_univer")
-sha256sums=('490794d76787fa297a3d315749bcfa94eae21841dc3af33c6cdc77267c75b406'
-            'bf5288e4828b94dab35ce8b35f3bf00778a2f0d347de8bb942dc77da3d2ee92c')
+sha256sums=('SKIP'
+            'SKIP')
 
-package() {
-  cd "$pkgname-$pkgver"
-  make DESTDIR="$pkgdir" PREFIX=/usr UNI_DIR="$srcdir/UNI-pkg-manager-$_univer" install
+build() {
+  cd "UNI-pkg-manager-$_univer"
+  python -m build --wheel --no-isolation
+}
+
+package_uni-pkg() {
+  pkgver=$_univer
+  pkgdesc="UNI: one engine for native package managers and extra sources, with a catalogue, add-ons, widgets and a terminal store"
+  url="https://github.com/tak0dan/UNI-pkg-manager"
+  depends=('python' 'python-rapidfuzz' 'python-textual' 'python-rich' 'polkit' 'libarchive' 'pacman')
+  conflicts=('uni-pkg-git')
+  optdepends=('paru: install AUR packages'
+              'yay: install AUR packages (alternative to paru)'
+              'flatpak: install Flatpak apps'
+              'snapd: install Snap packages'
+              'archlinux-appstream-data: app names, icons and categories for repository packages'
+              'pacman-contrib: count of pending updates (checkupdates)'
+              'wine: run Windows apps and games'
+              'umu-launcher: run Windows games with Proton'
+              'icoutils: program icons for Windows apps'
+              'qt6-tools: switch Plasma widgets (qdbus6)'
+              'windfall: weather widgets over the desktop')
+  cd "UNI-pkg-manager-$_univer"
+  python -m installer --destdir="$pkgdir" dist/*.whl
+  install -Dm755 uni/engine/helper.py "$pkgdir/usr/lib/uni/sunstore-helper"
+  install -Dm644 packaging/io.github.tak0dan.uni.packages.policy \
+    "$pkgdir/usr/share/polkit-1/actions/io.github.tak0dan.uni.packages.policy"
+  install -Dm644 packaging/uni-catalog.service "$pkgdir/usr/lib/systemd/user/uni-catalog.service"
+  install -Dm644 packaging/uni-catalog.timer "$pkgdir/usr/lib/systemd/user/uni-catalog.timer"
+  ln -sf uni "$pkgdir/usr/bin/sunstore"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/uni-pkg/LICENSE"
+}
+
+package_sunshine-store() {
+  pkgdesc="Graphical app store on top of UNI: pacman, AUR, Flatpak, AppImage and Snap, with layouts, themes, add-ons and widgets"
+  depends=("uni-pkg>=$_univer" 'python-pyqt6')
+  optdepends=('libjxl: icons of repository apps'
+              'qt6-imageformats: extra image formats'
+              'inter-font: interface font'
+              'ttf-cormorant: heading font')
+  cd "sunshine-store-$pkgver"
+  make DESTDIR="$pkgdir" PREFIX=/usr install
 }

@@ -212,6 +212,8 @@ footer{margin:70px 0 0;padding:26px 0 40px;border-top:1px solid var(--line);colo
 <h2 id="features">What is inside</h2>
 <div class="features">
   <div class="feat"><h3>A queue that batches</h3><p>Collect installs and removals and apply them together. On Arch, everything that needs root goes into one privileged call. Your password is never stored.</p></div>
+  <div class="feat"><h3>Built on UNI</h3><p>The engine is UNI, a package manager of its own with a command line and a terminal store. Sunshine Store is its graphical front end, and installing it installs UNI first.</p></div>
+  <div class="feat"><h3>Widgets</h3><p>Switch KDE Plasma widgets, Xfce panel plugins and GNOME extensions, set up widget programs on Windows, and run Windfall or Conky on any Linux desktop.</p></div>
   <div class="feat"><h3>Windows too</h3><p>winget first, then the Microsoft Store, then Flatpak through WSL. Update all of them with one button.</p></div>
   <div class="feat"><h3>Categories</h3><p id="cat-count"></p></div>
   <div class="feat"><h3>Add-ons</h3><p id="addon-list"></p></div>
@@ -221,6 +223,7 @@ footer{margin:70px 0 0;padding:26px 0 40px;border-top:1px solid var(--line);colo
 <div class="gallery" style="margin-top:18px">
   <figure><img loading="lazy" src="img/store-addons.webp" alt="The add-ons page"><figcaption>Add-ons</figcaption></figure>
   <figure><img loading="lazy" src="img/store-categories.webp" alt="A category with its subcategories"><figcaption>Categories</figcaption></figure>
+  <figure><img loading="lazy" src="img/store-widgets.webp" alt="The widgets page"><figcaption>Widgets</figcaption></figure>
   <figure><img loading="lazy" src="img/store-queue.webp" alt="The queue and the commands it will run"><figcaption>The queue shows what will run</figcaption></figure>
 </div>
 
@@ -323,10 +326,10 @@ var GET={
  "Windows 10 / 11":[["Paste into PowerShell. No administrator rights needed; Python is installed if it is missing.","irm https://raw.githubusercontent.com/tak0dan/sunshine-store/main/install.ps1 | iex"],
    ["Then open it from the Start menu, or type","sunshine-store"]],
  "Terminal only":[["Installing the store (see your system's tab) also installs the terminal interface","sunshine-store-tui"],
-   ["On Arch it needs Textual","sudo pacman -S python-textual"]],
+   ["It is part of UNI, so this works too","uni store"]],
  "Just UNI":[["Windows (PowerShell): the package manager without the store","irm https://raw.githubusercontent.com/tak0dan/UNI-pkg-manager/main/install.ps1 | iex"],
    ["Arch Linux","git clone https://github.com/tak0dan/UNI-pkg-manager\ncd UNI-pkg-manager\nmakepkg -si"],["Other Linux","pipx install git+https://github.com/tak0dan/UNI-pkg-manager.git"],["Its menu","sunstore options"]],
- "From source":[["Both repositories side by side","git clone https://github.com/tak0dan/UNI-pkg-manager\ngit clone https://github.com/tak0dan/sunshine-store\ncd sunshine-store\nsudo make install"]]
+ "From source":[["UNI first, then the store","git clone https://github.com/tak0dan/UNI-pkg-manager\ncd UNI-pkg-manager && makepkg -si && cd ..\ngit clone https://github.com/tak0dan/sunshine-store\ncd sunshine-store && sudo make install"]]
 };
 function showOs(name){var box=$("steps");box.textContent="";GET[name].forEach(function(s){box.appendChild(el("p","note",s[0]));var c=el("div","cmd"),pre=el("pre",null,s[1]),b=el("button",null,"Copy");b.type="button";
   b.onclick=function(){var done=function(){b.textContent="Copied";setTimeout(function(){b.textContent="Copy"},1600)};
