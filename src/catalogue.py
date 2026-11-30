@@ -17,10 +17,10 @@ they were computed for, and are published by the same transaction.
 """
 from __future__ import annotations
 
-import fcntl
 import json
 import os
 import sqlite3
+import sys
 import time
 
 CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME", os.path.expanduser("~/.cache")), "sunshine-store")
@@ -34,7 +34,7 @@ COLS = ("source", "name", "name_l", "key", "title", "version", "desc", "repo", "
         "ood", "icon", "cats", "is_app")
 
 # A source is "stale" once its last successful sync is older than this (seconds); the data stays searchable.
-STALE_AFTER = {"pacman": 14 * 86400, "aur": 3 * 86400, "flatpak": 5 * 86400, "appimage": 14 * 86400}
+STALE_AFTER = {"pacman": 14 * 86400, "aur": 3 * 86400, "flatpak": 5 * 86400, "appimage": 14 * 86400, "winget": 5 * 86400}
 DEFAULT_STALE = 5 * 86400
 
 DDL = """
@@ -86,6 +86,25 @@ CREATE VIEW IF NOT EXISTS pkgs_active AS
 
 FTS_DDL = ("CREATE VIRTUAL TABLE IF NOT EXISTS pkgs_fts USING fts5("
            "name_l, title, app_id, desc, content='pkgs', content_rowid='id', tokenize='trigram')")
+
+
+if sys.platform == "win32":
+    import msvcrt
+
+    def _lock(fd):
+        msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+
+    def _unlock(fd):
+        os.lseek(fd, 0, os.SEEK_SET)
+        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+else:
+    import fcntl
+
+    def _lock(fd):
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    def _unlock(fd):
+        fcntl.flock(fd, fcntl.LOCK_UN)
 
 
 class Busy(Exception):
@@ -454,7 +473,7 @@ class RefreshLock:
         os.makedirs(CACHE, exist_ok=True)
         self.fd = os.open(LOCK_PATH, os.O_RDWR | os.O_CREAT, 0o600)
         try:
-            fcntl.flock(self.fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            _lock(self.fd)
             return True
         except OSError:
             os.close(self.fd)
@@ -463,7 +482,7 @@ class RefreshLock:
 
     def release(self) -> None:
         if self.fd is not None:
-            fcntl.flock(self.fd, fcntl.LOCK_UN)
+            _unlock(self.fd)
             os.close(self.fd)
             self.fd = None
 

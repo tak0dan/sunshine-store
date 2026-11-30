@@ -288,6 +288,36 @@ def _remember_miss(key: str) -> None:
         os.replace(MISSES + ".tmp", MISSES)
 
 
+def windows_icon(title: str) -> str:
+    """The .exe or .ico that Windows shows for an installed program ("path,index" in the registry)."""
+    try:
+        import winreg
+    except ImportError:
+        return ""
+    want = re.sub(r"[^a-z0-9]+", "", title.lower())
+    if not want:
+        return ""
+    base = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"
+    for hive, path in ((winreg.HKEY_LOCAL_MACHINE, base), (winreg.HKEY_CURRENT_USER, base),
+                       (winreg.HKEY_LOCAL_MACHINE, base.replace("SOFTWARE\\", "SOFTWARE\\WOW6432Node\\"))):
+        try:
+            with winreg.OpenKey(hive, path) as root:
+                for n in range(winreg.QueryInfoKey(root)[0]):
+                    try:
+                        with winreg.OpenKey(root, winreg.EnumKey(root, n)) as key:
+                            shown = winreg.QueryValueEx(key, "DisplayName")[0]
+                            if re.sub(r"[^a-z0-9]+", "", shown.lower()) != want:
+                                continue
+                            icon = winreg.QueryValueEx(key, "DisplayIcon")[0].split(",")[0].strip().strip('"')
+                            if os.path.isfile(icon):
+                                return icon
+                    except OSError:
+                        continue
+        except OSError:
+            continue
+    return ""
+
+
 def resolve(source: str, name: str, download: bool = True) -> str:
     """Path of an icon for a pacman or AUR package, or "". Safe to call from a worker thread."""
     if source not in ("pacman", "aur") or not NAME.match(name):

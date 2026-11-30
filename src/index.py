@@ -462,6 +462,29 @@ def by_category(cats: list, source: str | None = None, limit: int = 12) -> list:
         db.close()
 
 
+def category(cats: list, prefixes: list = (), limit: int = 60) -> list:
+    """Apps in any of these categories (or repository packages with these name prefixes), best known first:
+    those with an icon, then those offered by more sources, then by popularity."""
+    if not exists() or not (cats or prefixes):
+        return []
+    db = _db()
+    try:
+        g = cat.active_generation(db)
+        wanted, args = [], [g]
+        if cats:
+            wanted.append("(p.is_app=1 AND (" + " OR ".join("(',' || p.cats || ',') LIKE ?" for _ in cats) + "))")
+            args += [f"%,{c},%" for c in cats]
+        if prefixes:
+            wanted.append("(p.source='pacman' AND (" + " OR ".join("p.name_l LIKE ?" for _ in prefixes) + "))")
+            args += [x + "%" for x in prefixes]
+        sql = (f"{_SEL} LEFT JOIN identities i ON i.gen=? AND i.ident=m.ident WHERE ({' OR '.join(wanted)}) "
+               "ORDER BY (p.icon<>'') DESC, COALESCE(i.count,1) DESC, p.pop DESC, length(p.name_l), p.name_l LIMIT ?")
+        args.insert(1, g)
+        return db.execute(sql, args + [limit]).fetchall()
+    finally:
+        db.close()
+
+
 def trending(source: str, n: int) -> list:
     if not exists():
         return []

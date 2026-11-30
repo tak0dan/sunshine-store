@@ -7,6 +7,59 @@ Built for [Sunshine OS](https://github.com/tak0dan); works on any Arch system.
 
 ![Home](screenshots/store-home.png)
 
+**Website:** [tak0dan.github.io/sunshine-store](https://tak0dan.github.io/sunshine-store/): try the layouts and themes,
+and get the install commands.
+
+## Layouts
+Pick one in *Settings → Layout*; every layout works with every theme.
+
+| Modern (default) | Classic |
+|---|---|
+| ![Modern](screenshots/layout-modern.png) | ![Classic](screenshots/layout-classic.png) |
+| **Sleek** | **Minimalistic** |
+| ![Sleek](screenshots/layout-sleek.png) | ![Minimalistic](screenshots/layout-minimal.png) |
+| **Gaming**: tilted panels for news and suggestions | **Magazine** |
+| ![Gaming](screenshots/layout-gaming.png) | ![Magazine](screenshots/layout-magazine.png) |
+| **Compact** | **Dock** |
+| ![Compact](screenshots/layout-compact.png) | ![Dock](screenshots/layout-dock.png) |
+
+## In the terminal
+`sunshine-store-tui` (or `sunshine-store --tui`) is the whole store without a window: categories, search, installed,
+updates, queue, add-ons, news, favourites, profiles and settings. Keys: `/` search, `a` queue, `i` install,
+`f` favourite, `u` update all, `q` quit. Commands run in your terminal, so password prompts work as usual.
+On Arch it needs `python-textual`.
+
+![Terminal: categories](screenshots/tui-explore.png)
+
+| An app | Add-ons |
+|---|---|
+| ![Terminal: app details](screenshots/tui-detail.png) | ![Terminal: add-ons](screenshots/tui-addons.png) |
+
+## New in 0.6
+- **Windows.** The store now runs on Windows 10 and 11, as one front end for **winget**, the **Microsoft Store** and
+  **Flatpak** (inside WSL), in that order of preference. Search is instant over winget's published index; Microsoft Store
+  results are fetched live. *Update all* updates winget and Microsoft Store apps (and Flatpak, if enabled).
+- **Eight layouts** and a **terminal interface** (above).
+- **News** on the front page, from the Arch Linux feed and project releases. **Favourites**, a *Surprise me* button,
+  keyboard shortcuts (F1 lists them) and **export your apps as an install script**.
+- **12 categories with 69 subcategories**, written from the freedesktop.org menu specification.
+- **Add-ons** from the KDE Store: icons, cursors, global themes, Plasma styles, colour schemes, window decorations,
+  widgets, splash screens, window effects and scripts, wallpaper plugins, emoticons, GTK and GNOME Shell themes,
+  terminal colours and wallpapers (wallpapers only on Windows). Installed for your
+  user, checksum-checked, unpacked safely, never overwriting what the store did not install. Widgets and global themes
+  can contain code, so the store asks first.
+- **Profiles.** Save your settings, imported themes and app list; export, import and load them. Loading never installs by
+  itself: missing apps are offered for the queue.
+- **Themes.** New *Midnight* (translucent), the five Sunshine OS website palettes, Rosé Pine (three variants) and Gruvbox
+  (dark and light). Import and export theme files.
+- **Settings.** Corner roundness, window opacity, the order of sources, start page and every other setting, also editable
+  as text. The Sunshine OS card on the Explore page can be closed or turned off.
+
+![Add-ons](screenshots/store-addons.png)
+![Categories](screenshots/store-categories.png)
+![Midnight, square corners](screenshots/store-midnight.png)
+![Settings](screenshots/store-settings.png)
+
 ## New in 0.5
 - **Redesign** in a GNOME Software layout: a header bar with *Explore · Installed · Updates · Windows*, a featured carousel,
   category tiles, rounded app tiles and a centred app page. All 20 themes still apply.
@@ -57,7 +110,16 @@ Built for [Sunshine OS](https://github.com/tak0dan); works on any Arch system.
 ![Themes](screenshots/store-themes.png)
 
 ## Install
+
+**Windows 10 / 11** (PowerShell, no administrator rights):
+
+```powershell
+irm https://raw.githubusercontent.com/tak0dan/sunshine-store/main/install.ps1 | iex
+```
+
+**Arch Linux**
 Arch / AUR: `yay -S sunshine-store`  (the AUR package is updated at each release)
+After changing themes, layouts or screenshots, rebuild the website with `python3 tools/build-site.py`.
 From source: clone [UNI](https://github.com/tak0dan/UNI-pkg-manager) next to this repository, then `sudo make install`
 (or `sudo make install UNI_DIR=/path/to/UNI-pkg-manager`). Tests: `make test`.
 
@@ -88,4 +150,8 @@ per-source freshness, `--discover` prints what is related to a search); `sunshin
 an AppImage into `~/Applications` with a menu entry; `sunshine-store-windows list | add | remove` manages Windows app menu entries.
 
 ## License
-GPL-3.0-or-later
+GPL-3.0-or-later. See [LICENSE](LICENSE).
+
+The interface is original code for this project. Its layout takes the general ideas common to app stores such as GNOME
+Software and KDE Discover (a view switcher, category tiles, app cards), and the category names come from the
+freedesktop.org Desktop Menu Specification. No source code or artwork of those programs is included.

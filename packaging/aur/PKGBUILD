@@ -21,7 +21,9 @@ optdepends=('libjxl: icons of repository apps'
             'icoutils: program icons for Windows apps'
             'snapd: install Snap packages'
             'inter-font: interface font'
-            'ttf-cormorant: heading font')
+            'ttf-cormorant: heading font'
+            'python-textual: the terminal interface (sunshine-store-tui)'
+            'python-rich: the terminal interface')
 source=("$pkgname-$pkgver.tar.gz::https://codeload.github.com/tak0dan/sunshine-store/tar.gz/refs/tags/v$pkgver"
         "uni-$_univer.tar.gz::https://codeload.github.com/tak0dan/UNI-pkg-manager/tar.gz/refs/tags/v$_univer")
 sha256sums=('34d52ae496d7a49b59533a9a8b0e3164449c587055cc6d57454233da8f4327bd'

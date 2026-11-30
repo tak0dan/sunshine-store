@@ -17,6 +17,14 @@ install:
 	install -Dm644 src/appimage.py $(LIB)/appimage.py
 	install -Dm644 src/actions.py  $(LIB)/actions.py
 	install -Dm644 src/icons.py    $(LIB)/icons.py
+	install -Dm644 src/addons.py   $(LIB)/addons.py
+	install -Dm644 src/categories.py $(LIB)/categories.py
+	install -Dm644 src/prefs.py    $(LIB)/prefs.py
+	install -Dm644 src/themes_extra.py $(LIB)/themes_extra.py
+	install -Dm644 src/layouts.py    $(LIB)/layouts.py
+	install -Dm644 src/layouts_ui.py $(LIB)/layouts_ui.py
+	install -Dm644 src/news.py       $(LIB)/news.py
+	install -Dm644 src/tui.py        $(LIB)/tui.py
 	install -Dm755 src/sunstore_helper.py $(LIB)/sunstore-helper
 	test -f $(UNI_DIR)/uni/queue.py || { echo "UNI not found in $(UNI_DIR): set UNI_DIR=" >&2; exit 1; }
 	install -dm755 $(LIB)/vendor/uni/data
@@ -30,6 +38,8 @@ install:
 	printf '#!/bin/sh\nexec python3 $(PREFIX)/lib/sunshine-store/index.py "$$@"\n'    > $(DESTDIR)$(PREFIX)/bin/sunshine-store-index
 	printf '#!/bin/sh\nexec python3 $(PREFIX)/lib/sunshine-store/appimage.py "$$@"\n' > $(DESTDIR)$(PREFIX)/bin/sunshine-store-appimage
 	printf '#!/bin/sh\nexec python3 $(PREFIX)/lib/sunshine-store/windows.py "$$@"\n' > $(DESTDIR)$(PREFIX)/bin/sunshine-store-windows
+	printf '#!/bin/sh\nexec python3 $(PREFIX)/lib/sunshine-store/tui.py "$$@"\n'      > $(DESTDIR)$(PREFIX)/bin/sunshine-store-tui
+	chmod 755 $(DESTDIR)$(PREFIX)/bin/sunshine-store-tui
 	chmod 755 $(DESTDIR)$(PREFIX)/bin/sunshine-store $(DESTDIR)$(PREFIX)/bin/sunshine-store-index $(DESTDIR)$(PREFIX)/bin/sunshine-store-appimage $(DESTDIR)$(PREFIX)/bin/sunshine-store-windows
 	install -Dm644 data/sunshine-store.desktop $(DESTDIR)$(PREFIX)/share/applications/sunshine-store.desktop
 	install -Dm644 data/sunshine-store.png     $(DESTDIR)$(PREFIX)/share/icons/hicolor/256x256/apps/sunshine-store.png

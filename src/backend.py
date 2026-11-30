@@ -6,17 +6,23 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import time
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
 
+import actions
 import appimage
+import categories
 import identity
 import index
+import prefs
 import windows
 
-SOURCES = ("aur", "pacman", "flatpak", "appimage", "snap", "wine")
+WINDOWS = sys.platform == "win32"
+NO_WINDOW = {"creationflags": 0x08000000} if WINDOWS else {}   # no console flashing up behind the app
+SOURCES = prefs.ALL_SOURCES
 ORDERS = {
     "aur-first": ("aur", "pacman", "flatpak", "appimage", "snap", "wine"),
     "arch-first": ("pacman", "aur", "flatpak", "appimage", "snap", "wine"),
@@ -27,23 +33,25 @@ ORDER_LABELS = {
     "arch-first": "Pacman → AUR → Flatpak → AppImage → Snap  (official Arch packages first)",
     "pacman-flatpak": "Pacman → Flatpak → AppImage → AUR → Snap  (safest first)",
 }
-DEFAULT_ORDER = ORDERS["aur-first"]
+DEFAULT_ORDER = SOURCES if WINDOWS else ORDERS["aur-first"]
+
+
+def source_order(cfg: dict) -> tuple:
+    """The user's hierarchy; settings saved before 0.6 named one of three fixed orders."""
+    if "hierarchy" not in cfg and cfg.get("order") in ORDERS and not WINDOWS:
+        return ORDERS[cfg["order"]]
+    return prefs.hierarchy(cfg)
 VARIANT_SUFFIXES = index.SUFFIXES
 AUR_RPC = "https://aur.archlinux.org/rpc/v5"
 
 CONFIG_PATH = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")), "sunshine-store", "config.json")
 
 # Interests asked on first launch: id, emoji, label, curated apps, AppStream categories.
-INTERESTS = [
-    ("web", "🌐", "Browsing & chat", ["firefox", "brave-bin", "chromium", "thunderbird", "telegram-desktop", "discord", "signal-desktop"], ["Network"]),
-    ("media", "🎬", "Movies & music", ["vlc", "mpv", "spotify", "obs-studio", "audacious", "strawberry"], ["AudioVideo", "Audio", "Video"]),
-    ("games", "🎮", "Games", ["steam", "lutris", "heroic-games-launcher-bin", "prismlauncher", "retroarch", "bottles"], ["Game"]),
-    ("create", "🎨", "Drawing, photo & video", ["gimp", "krita", "inkscape", "blender", "kdenlive", "darktable", "godot"], ["Graphics"]),
-    ("study", "📚", "Study & office", ["libreoffice-fresh", "obsidian", "okular", "zotero", "anki", "calibre", "onlyoffice-bin"], ["Office", "Education"]),
-    ("code", "💻", "Programming", ["visual-studio-code-bin", "neovim", "jetbrains-toolbox", "docker", "git", "postman-bin"], ["Development"]),
-    ("science", "🔬", "Science & maths", ["octave", "geogebra", "stellarium", "qalculate-gtk", "kalzium"], ["Science", "Math"]),
-    ("tools", "🧰", "Handy tools", ["timeshift", "bleachbit", "gparted", "keepassxc", "bitwarden", "ark"], ["Utility", "System"]),
-]
+# The first-run page and the home shelves use the main categories.
+INTERESTS = [(c.id, c.emoji, c.label, list(c.winget if WINDOWS else c.featured), list(c.cats))
+             for c in categories.CATEGORIES if c.id not in ("fonts", "accessibility")]
+# ids saved by versions before 0.6
+OLD_INTERESTS = {"web": "internet", "create": "graphics", "study": "office", "code": "development", "tools": "utilities"}
 
 
 class NoCatalog(Exception):
@@ -178,6 +186,8 @@ def _systemctl(*args):
 
 
 def service_enabled() -> bool:
+    if WINDOWS:
+        return False
     r = _systemctl("is-enabled", UNIT)
     return bool(r and r.stdout.strip() == "enabled")
 
@@ -187,7 +197,7 @@ def set_service(on: bool) -> bool:
     return bool(r and r.returncode == 0)
 
 
-SOURCE_LABEL = {"aur": "AUR", "pacman": "Pacman", "flatpak": "Flathub", "appimage": "AppImage", "snap": "Snap"}
+SOURCE_LABEL = {"winget": "winget", "msstore": "Microsoft Store", "aur": "AUR", "pacman": "Pacman", "flatpak": "Flathub", "appimage": "AppImage", "snap": "Snap"}
 
 
 def _age(hours) -> str:
@@ -231,11 +241,49 @@ _cache: dict = {}
 
 
 def _run(cmd, timeout=45) -> str:
+    if WINDOWS:
+        return actions.unib.run(cmd, timeout)[1]
     try:
         return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
                               env={"LC_ALL": "C", "PATH": "/usr/bin:/bin:/usr/local/bin"}).stdout
     except (OSError, subprocess.SubprocessError):
         return ""
+
+
+def winget_programs(fresh: bool = False) -> list:
+    """What `winget list` reports. It takes seconds, so the answer is kept for a few minutes."""
+    if not WINDOWS:
+        return []
+    t, v = _cache.get("winget", (0, []))
+    if fresh or time.time() - t > 300:
+        v = actions.unib._parse_winget_table(_run(["winget", "list", "--accept-source-agreements"], 180))
+        _cache["winget"] = (time.time(), v)
+    return v
+
+
+def installed_winget(source: str = "") -> set:
+    return {r["Id"] for r in winget_programs() if not source or r.get("Source", "").lower() == source}
+
+
+def wsl_flatpak() -> bool:
+    """Flatpak exists on Windows only inside WSL. Asking takes a moment, so the answer is kept."""
+    if "wslfp" not in _cache:
+        _cache["wslfp"] = (time.time(), WINDOWS and actions.unib.FlatpakBackend().available())
+    return _cache["wslfp"][1]
+
+
+def msstore_search(query: str) -> list:
+    """Live Microsoft Store results as (key, Pkg). The store publishes no index to search offline."""
+    if not WINDOWS:
+        return []
+    have = installed_winget()
+    out = []
+    for r in actions.unib.MsStoreBackend()._rows(query)[:30]:
+        name = r.get("Name") or r["Id"]
+        out.append((index.normalize(name), Pkg(name=r["Id"], source="msstore", title=name, repo="Microsoft Store",
+                                               version="" if r.get("Version") in (None, "Unknown") else r["Version"],
+                                               desc="From the Microsoft Store", installed=r["Id"] in have)))
+    return out
 
 
 def installed_pacman(fresh=False) -> set:
@@ -247,11 +295,11 @@ def installed_pacman(fresh=False) -> set:
 
 
 def installed_flatpak(fresh=False) -> set:
-    if not shutil.which("flatpak"):
+    if not (wsl_flatpak() if WINDOWS else shutil.which("flatpak")):
         return set()
     t, v = _cache.get("fp", (0, set()))
     if fresh or time.time() - t > 60:
-        v = set(_run(["flatpak", "list", "--app", "--columns=application"]).split())
+        v = set(_run((["wsl", "-e"] if WINDOWS else []) + ["flatpak", "list", "--app", "--columns=application"]).split())
         _cache["fp"] = (time.time(), v)
     return v
 
@@ -284,6 +332,10 @@ def windows_pkgs(fresh: bool = False) -> list:
 
 
 def refresh_installed():
+    if WINDOWS:
+        _cache.pop("winget", None)
+        _cache.pop("fp", None)
+        return
     installed_pacman(True)
     installed_flatpak(True)
     windows_pkgs(True)
@@ -296,6 +348,8 @@ def _pkg(row, hp, hf) -> Pkg:
         inst = row["app_id"] in hf
     elif src == "appimage":
         inst = row["app_id"] in installed_appimage()
+    elif src == "winget":
+        inst = row["name"] in installed_winget()
     else:
         inst = row["name"] in hp
     nm = row["app_id"] and row["name"] or row["name"]
@@ -452,21 +506,43 @@ def resolve(names: list) -> list:
     return apps
 
 
+def category_apps(cid: str, sub: str = "", limit: int = 60) -> tuple:
+    """(title, [App...]) for a category or one of its subcategories: hand-picked apps, then the catalogue."""
+    cid = OLD_INTERESTS.get(cid, cid)
+    top, node = categories.get(cid), categories.get(cid, sub)
+    if top is None or node is None:
+        return cid, []
+    apps = [] if sub else resolve(list(top.winget if WINDOWS else top.featured))[:limit]
+    seen = {a.key for a in apps}
+    cats, prefixes = list(node.cats), [] if WINDOWS else list(node.prefixes)
+    if not apps and not cats and not prefixes and not WINDOWS:
+        return node.label, []
+    rows = index.category(cats, prefixes, limit * 5)
+    if WINDOWS and not cats:                       # fonts: winget has only the tag
+        rows = [r for r in index.search("font", 400)]
+    for a in rows_to_apps(rows, limit=limit * 3):
+        if len(apps) >= limit:
+            break
+        if a.key not in seen:
+            seen.add(a.key)
+            apps.append(a)
+    title = f"{top.emoji}  {top.label}" + (f"  ·  {node.label}" if sub else "")
+    return title, apps
+
+
+def favourite_apps(entries: list) -> list:
+    """App cards for the saved favourites that this catalogue still knows."""
+    if not entries or not index.exists():
+        return []
+    rows = []
+    for entry in entries[-24:]:
+        rows += [r for r in index.search(entry["ref"], 40)
+                 if r["source"] == entry["source"] and entry["ref"] in (r["name"], r["app_id"])][:1]
+    return rows_to_apps(rows)
+
+
 def interest_shelf(iid: str, per: int = 10) -> tuple:
-    """(title, [App...]) for one interest: curated apps first, then repo apps from matching categories."""
-    for i, emoji, label, names, cats in INTERESTS:
-        if i == iid:
-            apps = resolve(names)
-            seen = {a.key for a in apps}
-            hp, hf = installed_pacman(), installed_flatpak()
-            for r in index.by_category(cats, "pacman", per * 2):
-                if r["ident"] not in seen and len(apps) < per:
-                    a = App(r["ident"])
-                    a.items["pacman"] = _pkg(r, hp, hf)
-                    apps.append(a)
-                    seen.add(r["ident"])
-            return f"{emoji}  {label}", apps[:per]
-    return iid, []
+    return category_apps(iid, "", per)
 
 
 def trending_aur(n: int = 12) -> list:
@@ -510,6 +586,8 @@ def live_aur(name: str) -> dict:
 # ---------------------------------------------------------------- actions
 def run_command_for(p: Pkg) -> str:
     """What to type in a terminal to start the app once installed."""
+    if p.source in ("winget", "msstore"):
+        return f"Open the Start menu and type: {p.label}"
     if p.source == "flatpak":
         return f"flatpak run {p.app_id}"
     if p.source == "snap":
@@ -534,6 +612,8 @@ _APPIMAGE_PY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "appimag
 
 
 def command_for(p: Pkg, remove: bool = False) -> str:
+    if p.source in ("winget", "msstore"):
+        return f"winget {'uninstall' if remove else 'install'} --id {p.name} --exact --source {p.source}"
     if p.source == "wine":
         return f'sunshine-store-windows remove "{p.app_id}"' if remove else run_command_for(p)
     if p.source == "appimage":
@@ -552,6 +632,14 @@ def command_for(p: Pkg, remove: bool = False) -> str:
 # ---------------------------------------------------------------- updates (the commands themselves are in actions.py)
 def list_updates() -> dict:
     """What can be updated right now: {'pacman': [...], 'aur': [...], 'flatpak': [...]} (lines of 'name old -> new')."""
+    if WINDOWS:
+        found = {}
+        for source in ("winget", "msstore"):
+            rows = actions.unib._parse_winget_table(
+                _run(["winget", "upgrade", "--source", source, "--accept-source-agreements"], 180))
+            found[source] = [f"{r.get('Name', r['Id'])}  {r.get('Version', '')} -> {r.get('Available', '')}"
+                             for r in rows if r.get("Available")]
+        return found
     out = {"pacman": [], "aur": [], "flatpak": []}
     if shutil.which("checkupdates"):
         out["pacman"] = [l for l in _run(["checkupdates"], 90).splitlines() if l.strip()]
@@ -599,7 +687,36 @@ def _pacman_infos() -> dict:
     return infos
 
 
+def live_winget(name: str) -> dict:
+    """Description, publisher and licence from `winget show`, which the index does not carry."""
+    out = _run(["winget", "show", "--id", name, "--exact", "--accept-source-agreements"], 60)
+    fields, key = {}, ""
+    for line in out.splitlines():
+        m = re.match(r"^([A-Z][A-Za-z ]+):\s*(.*)$", line.rstrip())
+        if m:
+            key = m.group(1)
+            fields[key] = m.group(2)
+        elif key == "Description" and line.startswith("  "):
+            fields[key] = (fields[key] + " " + line.strip()).strip()
+    found = {"desc": fields.get("Description", ""), "maintainer": fields.get("Publisher", ""), "url": fields.get("Homepage", "")}
+    return {k: v for k, v in found.items() if v}
+
+
 def list_installed(apps_only: bool = True) -> list:
+    if WINDOWS:
+        out = []
+        for r in winget_programs(True):
+            source = r.get("Source", "").lower()
+            managed = source in ("winget", "msstore")
+            if apps_only and not managed:
+                continue
+            name = r.get("Name") or r["Id"]
+            out.append(Pkg(name=r["Id"], source="msstore" if source == "msstore" else "winget", title=name,
+                           version=r.get("Version", ""), installed=True,
+                           desc="Updates are handled by winget" if managed else "Not tracked by a package manager"))
+        for fid in sorted(installed_flatpak(True)):
+            out.append(Pkg(name=fid.rsplit(".", 1)[-1], source="flatpak", app_id=fid, repo="flathub", installed=True))
+        return sorted(out, key=lambda p: p.label.lower())
     infos = _pacman_infos()
     foreign = set(_run(["pacman", "-Qmq"]).split())
     explicit = set(_run(["pacman", "-Qeq"]).split())

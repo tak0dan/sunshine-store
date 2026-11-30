@@ -244,7 +244,7 @@ def resolve(rows, enrichment: dict | None = None, curated: dict | None = None) -
         if r["source"] not in rec["sources"]:
             rec["sources"].append(r["source"])
         title = _get(r, "title")
-        if title and (ident not in best_title or r["source"] in ("flatpak", "pacman")):
+        if title and (ident not in best_title or r["source"] in ("flatpak", "pacman", "winget")):
             best_title[ident] = title
         src = r["source"]
         strength = 2 if (src in ("pacman", "flatpak", "appimage") and _get(r, "is_app", 0)) else \

@@ -2,13 +2,14 @@
 manager, in a GNOME Software layout with its own themes."""
 from __future__ import annotations
 
+import codecs
 import dataclasses
+import json
 import datetime
-import fcntl
 import hashlib
 import os
-import pty
 import queue
+import random
 import re
 import shlex
 import shutil
@@ -16,32 +17,43 @@ import signal
 import struct
 import subprocess
 import sys
-import termios
 import threading
 import time
 import urllib.request
 
-from PyQt6.QtCore import QObject, QRect, QSize, Qt, QThread, QTimer, pyqtSignal, QProcess
-from PyQt6.QtGui import (QColor, QFont, QGuiApplication, QIcon, QImageReader, QKeySequence, QLinearGradient, QPainter,
+if sys.platform != "win32":                          # Windows has no pseudo-terminal: see PipeReader
+    import fcntl
+    import pty
+    import termios
+
+from PyQt6.QtCore import QFileInfo, QObject, QRect, QUrl, QSize, Qt, QThread, QTimer, pyqtSignal, QProcess
+from PyQt6.QtGui import (QDesktopServices, QColor, QFont, QGuiApplication, QIcon, QImageReader, QKeySequence, QLinearGradient, QPainter,
                          QPixmap, QRadialGradient, QPen, QShortcut, QTextCharFormat, QTextCursor)
-from PyQt6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QHBoxLayout, QLabel, QLineEdit, QMenu,
+from PyQt6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QHBoxLayout, QLabel, QLineEdit, QMenu, QMessageBox, QFileIconProvider, QSlider, QSpinBox, QInputDialog,
                              QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy, QSplitter, QStackedWidget, QToolButton, QVBoxLayout, QWidget,
                              QFileDialog)
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import actions  # noqa: E402
+import addons  # noqa: E402
 import backend as bk  # noqa: E402
+import categories  # noqa: E402
 import icons  # noqa: E402
+import layouts  # noqa: E402
+import layouts_ui  # noqa: E402
+import news  # noqa: E402
+import prefs  # noqa: E402
 import index  # noqa: E402
 import windows  # noqa: E402
 
 # ---- theme engine --------------------------------------------------------------------------------------------
 import themes  # noqa: E402
+import themes_extra  # noqa: E402
 
 SERIF = '"Cormorant Garamond","Noto Serif","DejaVu Serif",Georgia,serif'
 SANS = '"Inter","Noto Sans","DejaVu Sans",sans-serif'
-SRC_NAME = {"aur": "AUR", "pacman": "Pacman", "flatpak": "Flatpak", "appimage": "AppImage", "snap": "Snap", "wine": "Wine / Proton"}
-SRC_KIND = {"aur": "AUR package", "pacman": "Arch package", "flatpak": "Flatpak app", "appimage": "AppImage", "snap": "Snap", "wine": "Windows app"}
+SRC_NAME = {"msstore": "MS Store", "winget": "winget", "addon": "KDE Store", "aur": "AUR", "pacman": "Pacman", "flatpak": "Flatpak", "appimage": "AppImage", "snap": "Snap", "wine": "Wine / Proton"}
+SRC_KIND = {"msstore": "Microsoft Store app", "winget": "Windows app", "aur": "AUR package", "pacman": "Arch package", "flatpak": "Flatpak app", "appimage": "AppImage", "snap": "Snap", "wine": "Windows app"}
 ICON_CACHE = os.path.join(index.CACHE, "icons")
 JXL_OK = b"jxl" in [bytes(f).lower() for f in QImageReader.supportedImageFormats()]
 
@@ -86,6 +98,38 @@ def qcolor(c: str, alpha: int = 255) -> QColor:
     return QColor(r, g, b, alpha)
 
 
+RADIUS, WINDOW_ALPHA = prefs.DEFAULT_RADIUS, 1.0
+LAYOUT = layouts.get("modern")
+
+
+def set_layout(cfg: dict) -> None:
+    global LAYOUT
+    LAYOUT = layouts.get(prefs.get(cfg, "layout"))
+
+
+def R(px: float) -> int:
+    """A corner radius under the user's roundness setting. Designs are drawn for the default, 12."""
+    return int(round(px * RADIUS / prefs.DEFAULT_RADIUS))
+
+
+def rounded(qss: str) -> str:
+    """Scale every corner radius in a style sheet."""
+    return re.sub(r"(border(?:-[a-z]+){0,2}-radius:\s*)(\d+)px", lambda m: f"{m.group(1)}{R(int(m.group(2)))}px", qss)
+
+
+def set_shape(cfg: dict, theme: dict) -> None:
+    global RADIUS, WINDOW_ALPHA
+    RADIUS = prefs.get(cfg, "radius")
+    chosen = prefs.get(cfg, "opacity")
+    WINDOW_ALPHA = max(40, chosen or theme.get("opacity", 100)) / 100
+
+
+def all_themes(cfg: dict) -> list:
+    """The user's own first, then the hand-made ones, then the generated set."""
+    custom = cfg.get("custom_theme")
+    return ([custom] if isinstance(custom, dict) else []) + prefs.user_themes(cfg) + themes_extra.THEMES + themes.THEMES
+
+
 # current palette (module globals, rewritten by apply_theme)
 THEME_ID = ""
 IS_DARK = True
@@ -112,7 +156,7 @@ def apply_theme(t: dict) -> None:
     GOLD_B = mix(brand, text, 0.30)
     if contrast(GOLD_B, bg) < 3.5:
         GOLD_B = text
-    GOLD_DIM = mix(brand, bg, 0.5)
+    GOLD_DIM = mix(brand, bg, 0.5 if dark else 0.28)     # washed-out small labels are unreadable on light themes
     PARCH, PARCH_DIM, MUTED = text, mix(text, bg, 0.30), mix(text, bg, 0.52)
     BURGUNDY = mix(bg, accent, 0.20)
     CHERRY, CHERRY_B = mix(surface, accent, 0.55), mix(surface, accent, 0.75)
@@ -125,13 +169,12 @@ def apply_theme(t: dict) -> None:
     DANGER = "#e88a98" if dark else "#b3261e"
     FRAME = {"aur": "#6b9de0" if dark else "#2f6fcf", "pacman": mix(text, bg, 0.22), "flatpak": mix(text, bg, 0.55),
              "appimage": "#a78bd9" if dark else "#7a52c4", "snap": "#d9a05b" if dark else "#b56a12",
-             "wine": "#d9858f" if dark else "#b3404f"}
+             "wine": "#d9858f" if dark else "#b3404f", "winget": "#4cc2ff" if dark else "#0067c0", "msstore": "#9ad05a" if dark else "#3b7d00",
+             "addon": brand}
 
 
-def theme_by_id(tid: str, custom: dict | None = None) -> dict:
-    if tid == "custom" and custom:
-        return custom
-    return next((t for t in themes.THEMES if t["id"] == tid), themes.THEMES[0])
+def theme_by_id(tid: str, cfg: dict | None = None) -> dict:
+    return next((t for t in all_themes(cfg or {}) if t.get("id") == tid), themes.THEMES[0])
 
 
 def palette_from_image(path: str) -> dict | None:
@@ -161,6 +204,58 @@ def palette_from_image(path: str) -> dict | None:
 
 
 def build_qss() -> str:
+    return rounded(_qss() + _layout_qss())
+
+
+def _layout_qss() -> str:
+    side = f"""
+QFrame#sidebar {{ background: {OVERLAY}; border-right: 1px solid {LINE}; }}
+QFrame#dock {{ background: {SURFACE_RGBA}; border-top: 1px solid {LINE}; }}
+QPushButton#side {{ border: none; background: transparent; text-align: left; padding: 11px 16px; border-radius: 10px; color: {PARCH_DIM}; font-size: 14px; }}
+QPushButton#side:hover {{ background: {OVERLAY}; color: {PARCH}; }}
+QPushButton#side:checked {{ background: {rgba(GOLD, 0.16)}; color: {GOLD_B}; font-weight: 700; }}
+QPushButton#rail {{ border: none; background: transparent; border-radius: 14px; padding: 0; font-size: 20px; min-width: 52px; max-width: 52px; min-height: 48px; max-height: 48px; }}
+QPushButton#rail:hover {{ background: {OVERLAY_H}; }}
+QPushButton#rail:checked {{ background: {rgba(GOLD, 0.24)}; }}
+QPushButton#dockitem {{ border: none; background: transparent; border-radius: 16px; padding: 6px 22px; color: {PARCH_DIM}; font-size: 12px; font-weight: 600; }}
+QPushButton#dockitem:hover {{ background: {OVERLAY}; }}
+QPushButton#dockitem:checked {{ background: {rgba(GOLD, 0.20)}; color: {GOLD_B}; }}
+QLabel#brand {{ font-family: {SERIF}; font-style: italic; font-weight: 700; font-size: 22px; color: {GOLD_B}; padding: 6px 12px 14px; }}
+"""
+    flat_tabs = f"""
+QFrame#switcher {{ background: transparent; }}
+QPushButton#view {{ border-radius: 0px; border: none; border-bottom: 2px solid transparent; padding: 8px 14px; }}
+QPushButton#view:checked {{ background: transparent; border-bottom: 2px solid {GOLD}; color: {GOLD_B}; }}
+"""
+    serif = f"""
+QLabel#h1 {{ font-family: {SERIF}; font-style: italic; }}
+QLabel#h2 {{ font-family: {SERIF}; font-size: 24px; }}
+"""
+    extra = {
+        "classic": serif + "QPushButton#side { border-radius: 2px; } QPushButton#side:checked { border-left: 2px solid " + GOLD + "; }",
+        "sleek": flat_tabs + f"QFrame#header {{ background: transparent; }} QLabel#h2 {{ font-weight: 600; font-size: 21px; }}"
+                             f"QLineEdit#search {{ border-radius: 22px; padding: 12px 20px; }}",
+        "minimal": flat_tabs + f"""
+QFrame#header {{ background: transparent; border: none; }}
+QPushButton#update, QPushButton#queue {{ background: transparent; border: none; color: {GOLD_B}; }}
+QLineEdit#search {{ background: transparent; border: none; border-bottom: 1px solid {LINE}; border-radius: 0px; }}
+QLabel#h2 {{ font-size: 15px; font-weight: 600; color: {PARCH_DIM}; }}
+QLabel#step {{ letter-spacing: 0px; }}
+""",
+        "gaming": f"""
+QLabel#h1 {{ font-weight: 900; font-style: italic; font-size: 34px; }}
+QLabel#h2 {{ font-weight: 900; font-style: italic; font-size: 20px; letter-spacing: 2px; }}
+QFrame#sidebar {{ background: {mix(VOID, "#000000", 0.35)}; border-right: 2px solid {GOLD}; }}
+QPushButton#rail:checked {{ border-left: 4px solid {GOLD}; }}
+""",
+        "magazine": serif + flat_tabs + f"QFrame#header {{ border-bottom: 3px double {GOLD_DIM}; }}",
+        "compact": "QWidget { font-size: 12px; } QLabel#h2 { font-size: 15px; } QPushButton#pill { padding: 5px 10px; }",
+        "dock": "QPushButton#pill { padding: 10px 18px; }",
+    }
+    return side + extra.get(LAYOUT.id, "")
+
+
+def _qss() -> str:
     return f"""
 * {{ font-family: {SANS}; }}
 QWidget {{ background: transparent; color: {PARCH}; font-size: 13px; }}
@@ -208,11 +303,15 @@ QPushButton#primary {{ background: {CHERRY}; border: 1px solid {GOLD}; border-ra
 QPushButton#primary:hover {{ background: {CHERRY_B}; }}
 QScrollArea {{ border: none; background: transparent; }}
 QScrollArea > QWidget > QWidget {{ background: transparent; }}
-QScrollBar:vertical {{ background: {VOID}; width: 10px; }}
+QScrollBar:vertical {{ background: {rgba(VOID, WINDOW_ALPHA)}; width: 10px; }}
 QScrollBar::handle:vertical {{ background: {rgba(GOLD, 0.30)}; border-radius: 4px; min-height: 30px; }}
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}
-QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ background: {VOID}; }}
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ background: transparent; }}
 QPlainTextEdit {{ background: #14161c; color: #d8d8d2; border: 1px solid {LINE}; border-radius: 10px; font-family: "JetBrains Mono","DejaVu Sans Mono",monospace; }}
+QSlider::groove:horizontal {{ height: 6px; background: {OVERLAY_H}; border-radius: 3px; }}
+QSlider::sub-page:horizontal {{ background: {GOLD_DIM}; border-radius: 3px; }}
+QSlider::handle:horizontal {{ width: 18px; margin: -6px 0; border-radius: 9px; background: {GOLD}; }}
+QSpinBox {{ background: {OVERLAY}; border: 1px solid {LINE}; border-radius: 8px; padding: 6px 10px; color: {PARCH}; }}
 QMenu {{ background: {VOID2}; color: {PARCH}; border: 1px solid {LINE}; padding: 6px; }}
 QMenu::item {{ padding: 8px 22px; }}
 QMenu::item:selected {{ background: {BURGUNDY}; color: {GOLD_B}; }}
@@ -280,7 +379,7 @@ def letter_pixmap(text: str, color: str, size: int) -> QPixmap:
     g.setColorAt(1, qcolor(BURGUNDY))
     p.setBrush(g)
     p.setPen(QPen(qcolor(GOLD_DIM), 1))
-    p.drawRoundedRect(1, 1, size - 2, size - 2, 6, 6)
+    p.drawRoundedRect(1, 1, size - 2, size - 2, R(6), R(6))
     p.setPen(qcolor(GOLD_B))
     f = QFont("Noto Serif", int(size * 0.40))
     f.setItalic(True)
@@ -388,10 +487,12 @@ class IconLabel(QLabel):
         icon = app.icon or pkg.icon
         self.set_pkg(app.label, icon)
         if not icon:
-            for source in ("pacman", "aur"):
+            for source in ("pacman", "aur", "winget"):
                 item = app.items.get(source)
                 if item is not None:
-                    icon_service().request(source, item.name, self._loaded)
+                    # Windows knows installed programs by their display name, Linux by package name.
+                    if source != "winget" or item.installed:
+                        icon_service().request(source, item.label if source == "winget" else item.name, self._loaded)
                     break
 
     def set_pkg(self, name: str, icon: str):
@@ -416,6 +517,9 @@ class IconLabel(QLabel):
         if isinstance(path, Exception):
             return
         try:
+            if path.lower().endswith(".exe"):
+                self._apply(QFileIconProvider().icon(QFileInfo(path)).pixmap(self.px, self.px))
+                return
             self._apply(QPixmap(path))
         except RuntimeError:                         # label already deleted
             pass
@@ -438,7 +542,7 @@ class Panel(QFrame):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setBrush(qcolor(VOID2, (215 if self.strong else 185) if IS_DARK else 235))
         p.setPen(QPen(qcolor(GOLD, 55), 1))
-        p.drawRoundedRect(self.rect().adjusted(0, 0, -1, -1), 14, 14)
+        p.drawRoundedRect(self.rect().adjusted(0, 0, -1, -1), R(14), R(14))
         g = QLinearGradient(0, 0, self.width(), 0)
         g.setColorAt(0, qcolor(GOLD, 0))
         g.setColorAt(0.5, qcolor(GOLD, 150))
@@ -466,42 +570,96 @@ def elide(text: str, n: int) -> str:
 
 # ---------------------------------------------------------------------------------------------- cards
 class Card(QFrame):
-    """An app tile: icon, name, one-line summary, where it comes from."""
+    """An app, drawn the way the current layout draws apps (see layouts.Layout.card)."""
     clicked = pyqtSignal(object)
 
     def __init__(self, app: bk.App, order, parent=None):
         super().__init__(parent)
         self.app = app
         pkg = app.pick(order)
+        style = LAYOUT.card
         self.setObjectName("card")
-        self.setStyleSheet(f"QFrame#card {{ border: 1px solid {LINE}; border-radius: 14px; background: {SURFACE_RGBA}; }}"
-                           f"QFrame#card:hover {{ background: {HOVER_RGBA}; border-color: {GOLD_DIM}; }} QLabel {{ background: transparent; border: none; }}")
-        self.setFixedHeight(104)
+        self.setStyleSheet(rounded(self._frame(style, app, pkg)))
+        self.setFixedHeight(LAYOUT.card_height)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        lay = QHBoxLayout(self)
-        lay.setContentsMargins(16, 14, 16, 14)
-        lay.setSpacing(14)
-        ic = IconLabel(64)
-        ic.set_app(app, pkg)
-        lay.addWidget(ic, 0, Qt.AlignmentFlag.AlignVCenter)
-        c = QVBoxLayout()
-        c.setSpacing(3)
-        t = lbl(elide(app.label, 28), "h3")
-        d = lbl(elide(pkg.desc or "No description", 70), "dim", wrap=True)
-        d.setStyleSheet("font-size: 12px;")
-        d.setMaximumHeight(34)
-        d.setAlignment(Qt.AlignmentFlag.AlignTop)
-        tags = [f"<span style='color:{FRAME[x] if x != 'pacman' else PARCH_DIM}'>●</span> {SRC_NAME[x]}" for x in app.sources[:3]]
+        self.setToolTip(pkg.desc if style in ("compact", "poster") else "")
+        icon = IconLabel({"tile": 64, "framed": 60, "soft": 64, "line": 40, "compact": 36, "poster": 104, "story": 56}[style])
+        icon.set_app(app, pkg)
+        tags = [f"<span style='color:{FRAME[x] if x != 'pacman' else PARCH_DIM}'>●</span> {SRC_NAME[x]}"
+                for x in app.sources[:2 if style in ("poster", "compact") else 3]]
         if app.installed:
             tags.insert(0, f"<span style='color:{GREEN}'>✔ Installed</span>")
         if app.is_new:
             tags.insert(0, f"<span style='color:{GOLD_B}'>★ NEW</span>")
         foot = lbl("&nbsp;&nbsp;".join(tags))
+        foot.setTextFormat(Qt.TextFormat.RichText)
         foot.setStyleSheet(f"font-size: 10px; color: {MUTED};")
-        c.addWidget(t)
-        c.addWidget(d, 1)
-        c.addWidget(foot)
-        lay.addLayout(c, 1)
+        chars = max(14, LAYOUT.card_width // 11)
+        title = lbl(elide(app.label, chars), "h3")
+        words = {"line": 90, "story": 150, "soft": 80}.get(style, 70)
+        desc = lbl(elide(pkg.desc or "No description", words), "dim", wrap=style != "line")
+        desc.setStyleSheet("font-size: 12px;")
+        desc.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+        for label in (title, desc, foot):
+            label.setMinimumWidth(0)
+            label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+
+        if style == "poster":
+            column = QVBoxLayout(self)
+            column.setContentsMargins(10, 14, 10, 10)
+            column.addWidget(icon, 0, Qt.AlignmentFlag.AlignHCenter)
+            column.addStretch(1)
+            title.setText(elide(app.label, 20))
+            title.setStyleSheet("font-weight: 900; font-style: italic; font-size: 14px;")
+            for label in (title, foot):
+                label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                column.addWidget(label)
+        elif style == "story":
+            column = QVBoxLayout(self)
+            column.setContentsMargins(18, 16, 18, 14)
+            column.addWidget(icon, 0, Qt.AlignmentFlag.AlignLeft)
+            title.setStyleSheet(f"font-family: {SERIF}; font-size: 19px; font-weight: 700;")
+            column.addWidget(title)
+            desc.setMaximumHeight(52)
+            column.addWidget(desc, 1)
+            column.addWidget(foot)
+        else:
+            row = QHBoxLayout(self)
+            row.setContentsMargins(*{"line": (4, 8, 4, 8), "compact": (10, 6, 10, 6)}.get(style, (16, 12, 16, 12)))
+            row.setSpacing(10 if style == "compact" else 14)
+            row.addWidget(icon, 0, Qt.AlignmentFlag.AlignVCenter)
+            column = QVBoxLayout()
+            column.setSpacing(2)
+            column.addWidget(title)
+            if style != "compact":
+                desc.setMaximumHeight(18 if style == "line" else 34)
+                column.addWidget(desc, 1)
+            if style != "line":
+                column.addWidget(foot)
+            row.addLayout(column, 1)
+            if style == "line":
+                foot.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
+                row.addWidget(foot)
+
+    @staticmethod
+    def _frame(style, app, pkg) -> str:
+        base = "QLabel { background: transparent; border: none; }"
+        if style == "framed":
+            return (f"QFrame#card {{ border: 1px solid {frame_color(app, pkg)}; border-radius: 3px; background: {SURFACE_RGBA}; }}"
+                    f"QFrame#card:hover {{ background: {HOVER_RGBA}; }}" + base)
+        if style == "soft":
+            return (f"QFrame#card {{ border: none; border-radius: 18px; background: {OVERLAY}; }}"
+                    f"QFrame#card:hover {{ background: {OVERLAY_H}; }}" + base)
+        if style == "line":
+            return (f"QFrame#card {{ border: none; border-bottom: 1px solid {LINE}; background: transparent; }}"
+                    f"QFrame#card:hover {{ background: {OVERLAY}; }}" + base)
+        if style == "poster":
+            return (f"QFrame#card {{ border: 1px solid {LINE}; border-bottom: 4px solid {GOLD}; border-radius: 6px; background: "
+                    f"qlineargradient(x1:0,y1:0,x2:0.7,y2:1, stop:0 {mix(VOID2, GOLD, 0.22)}, stop:0.55 {VOID2}, stop:1 {VOID}); }}"
+                    f"QFrame#card:hover {{ border: 2px solid {GOLD}; border-bottom: 4px solid {GOLD}; }}" + base)
+        radius = 8 if style == "compact" else 14
+        return (f"QFrame#card {{ border: 1px solid {LINE}; border-radius: {radius}px; background: {SURFACE_RGBA}; }}"
+                f"QFrame#card:hover {{ background: {HOVER_RGBA}; border-color: {GOLD_DIM}; }}" + base)
 
     def mousePressEvent(self, e):
         self.clicked.emit(self.app)
@@ -549,8 +707,8 @@ class Row(QFrame):
         pkg = app.pick(order)
         self.pkg = pkg
         self.setObjectName("row")
-        self.setStyleSheet(f"QFrame#row {{ border: 1px solid {LINE}; border-radius: 12px; background: {SURFACE_RGBA}; }}"
-                           f"QFrame#row:hover {{ background: {HOVER_RGBA}; border-color: {GOLD_DIM}; }} QLabel {{ background: transparent; border: none; }}")
+        self.setStyleSheet(rounded(f"QFrame#row {{ border: 1px solid {LINE}; border-radius: 12px; background: {SURFACE_RGBA}; }}"
+                                   f"QFrame#row:hover {{ background: {HOVER_RGBA}; border-color: {GOLD_DIM}; }} QLabel {{ background: transparent; border: none; }}"))
         self.setFixedHeight(84)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         lay = QHBoxLayout(self)
@@ -600,7 +758,8 @@ class Row(QFrame):
         self.clicked.emit(self.app)
 
 
-PAGE_WIDTH = 1080
+UPDATE_TEXT = ("One button updates everything winget manages." if sys.platform == "win32" else
+               "One button updates the system, the AUR and Flatpak together.") + " The terminal below shows everything that happens."
 
 
 class Page(QScrollArea):
@@ -616,7 +775,7 @@ class Page(QScrollArea):
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
-        side = max(24, (e.size().width() - PAGE_WIDTH) // 2)
+        side = max(24, (e.size().width() - LAYOUT.page_width) // 2)
         m = self.v.contentsMargins()
         if m.left() != side:
             self.v.setContentsMargins(side, m.top(), side, m.bottom())
@@ -646,6 +805,7 @@ class Page(QScrollArea):
 
     def cards(self, apps, order, on_click):
         flow = CardFlow()
+        flow.MIN_W, flow.GAP = LAYOUT.card_width, LAYOUT.gap
         for a in apps:
             c = Card(a, order, flow)
             c.clicked.connect(on_click)
@@ -666,6 +826,42 @@ class Page(QScrollArea):
 ANSI_RE = re.compile(r"\x1b\[([0-9;?]*)([A-Za-z])|\x1b\][^\x07]*\x07|\x1b[()][A-Z0-9]")
 ANSI_COLORS = {30: "#555555", 31: "#e06c75", 32: "#7fae6a", 33: "#e5c07b", 34: "#61afef", 35: "#c678dd", 36: "#56b6c2", 37: "#d8cdb8",
                90: "#7a6f63", 91: "#ff8a94", 92: "#9fd18a", 93: "#f0d594", 94: "#8ec5ff", 95: "#dba0ee", 96: "#7fd3df", 97: "#f5ecda"}
+
+
+def _signed(code: int) -> int:
+    """Windows exit codes are unsigned 32-bit; a Qt int signal is signed."""
+    return code - (1 << 32) if code >= (1 << 31) else code
+
+
+class PipeReader(QThread):
+    """The terminal on Windows: the command's output through a pipe, typed answers into its input."""
+    data = pyqtSignal(bytes)
+    ended = pyqtSignal(int)
+
+    def __init__(self, argv):
+        super().__init__()
+        env = dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8")
+        self.proc = subprocess.Popen(actions.unib.resolve_argv(argv), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                     stderr=subprocess.STDOUT, env=env, creationflags=0x08000000)     # no console window
+
+    def run(self):
+        while True:
+            chunk = self.proc.stdout.read1(4096)
+            if not chunk:
+                break
+            self.data.emit(chunk)
+        self.ended.emit(_signed(self.proc.wait()))
+
+    def send(self, text: str):
+        try:
+            self.proc.stdin.write(text.replace("\n", "\r\n").encode())
+            self.proc.stdin.flush()
+        except OSError:
+            pass
+
+    def stop(self):
+        # /T takes the installers that winget started along with it.
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(self.proc.pid)], capture_output=True, creationflags=0x08000000)
 
 
 class PtyReader(QThread):
@@ -860,12 +1056,13 @@ class TerminalPanel(Panel):
         self.title.setText(title)
         self.say("\n$ " + " ".join(argv) + "\n", "#e8c98e")
         try:
-            self.reader = PtyReader(argv)
+            self.reader = (PipeReader if bk.WINDOWS else PtyReader)(argv)
         except OSError as e:
             self.say(f"Could not start: {e}\n", "#e06c75")
             self.reader = None
             return False
-        self.reader.data.connect(lambda b: self.feed(b.decode(errors="replace")))
+        decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
+        self.reader.data.connect(lambda b: self.feed(decoder.decode(b)))
         self.reader.ended.connect(self._ended)
         self.reader.start()
         self.stop_btn.setEnabled(True)
@@ -889,8 +1086,10 @@ class TerminalPanel(Panel):
         if self.busy:
             self.reader.send(text + "\n")             # the pty echoes it back itself
         elif text.strip():
-            shell = os.environ.get("SHELL", "/bin/bash")
-            self.run([shell, "-c", text], "your command")
+            if bk.WINDOWS:
+                self.run(["powershell", "-NoProfile", "-Command", text], "your command")
+            else:
+                self.run([os.environ.get("SHELL", "/bin/bash"), "-c", text], "your command")
 
     def stop(self):
         if self.reader:
@@ -1003,10 +1202,11 @@ class Hero(Panel):
     """The featured banner: a carousel that turns by itself and with the arrows."""
     opened = pyqtSignal(object)
 
-    def __init__(self, apps: list, order, start: int = 0):
+    def __init__(self, apps: list, order, start: int = 0, height: int = 230, icon: int = 128):
         super().__init__(strong=True)
         self.apps, self.order, self.index = apps, order, start % len(apps)
-        self.setFixedHeight(230)
+        self.icon_size = icon
+        self.setFixedHeight(height)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         outer = QHBoxLayout(self)
         outer.setContentsMargins(14, 18, 14, 12)
@@ -1038,7 +1238,7 @@ class Hero(Panel):
         h = QHBoxLayout(w)
         h.setContentsMargins(20, 6, 20, 0)
         h.setSpacing(26)
-        ic = IconLabel(128)
+        ic = IconLabel(self.icon_size)
         ic.set_app(app, pkg)
         h.addWidget(ic)
         c = QVBoxLayout()
@@ -1070,14 +1270,54 @@ class Hero(Panel):
         g.setColorAt(1, qcolor(mix(VOID, CHERRY, 0.25), 240))
         p.setBrush(g)
         p.setPen(QPen(qcolor(GOLD, 80), 1))
-        p.drawRoundedRect(self.rect().adjusted(0, 0, -1, -1), 18, 18)
+        p.drawRoundedRect(self.rect().adjusted(0, 0, -1, -1), R(18), R(18))
 
     def mousePressEvent(self, e):
         self.opened.emit(self.apps[self.index])
 
 
-TILE_COLORS = {"web": "#2f7fd0", "media": "#a347ba", "games": "#2f9e63", "create": "#d1662b", "study": "#b8912a",
-               "code": "#4a5fc1", "science": "#1f949a", "tools": "#68737d"}
+TILE_COLORS = {**{c.id: c.color for c in categories.CATEGORIES}, "addons": "#c04f7c"}
+
+
+class SunshineCard(QFrame):
+    """A small, closable note about Sunshine OS. Settings → Behaviour brings it back."""
+
+    def __init__(self, store):
+        super().__init__()
+        self.store = store
+        self.setObjectName("boxed")
+        h = QHBoxLayout(self)
+        h.setContentsMargins(16, 10, 10, 10)
+        h.setSpacing(12)
+        sun = lbl("☀")
+        sun.setStyleSheet(f"font-size: 24px; color: {GOLD_B};")
+        h.addWidget(sun)
+        c = QVBoxLayout()
+        c.setSpacing(0)
+        c.addWidget(lbl("Sunshine OS", "h3"))
+        t = lbl("An Arch-based Linux system with a configured desktop, from the makers of this store.", "dim", wrap=True)
+        t.setStyleSheet("font-size: 12px;")
+        c.addWidget(t)
+        h.addLayout(c, 1)
+        for text, url in (("Website", prefs.SUNSHINE_SITE), ("GitHub", prefs.SUNSHINE_GITHUB)):
+            b = QPushButton(text)
+            b.setObjectName("pill")
+            b.setToolTip(url)
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.clicked.connect(lambda _, u=url: QDesktopServices.openUrl(QUrl(u)))
+            h.addWidget(b)
+        x = QPushButton("✕")
+        x.setObjectName("round")
+        x.setToolTip("Hide this")
+        x.clicked.connect(self.dismiss)
+        h.addWidget(x)
+
+    def dismiss(self):
+        self.store.cfg["show_sunshine_ad"] = False
+        bk.save_config(self.store.cfg)
+        self.hide()
+        self.store.toast("Hidden. You can turn it back on in Settings → Behaviour.")
+        self.store.rebuild_settings()
 
 
 class CategoryTile(QPushButton):
@@ -1086,10 +1326,10 @@ class CategoryTile(QPushButton):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFixedHeight(76)
         base = TILE_COLORS.get(iid, "#68737d")
-        self.setStyleSheet(
+        self.setStyleSheet(rounded(
             f"QPushButton {{ border: none; border-radius: 14px; color: white; font-size: 15px; font-weight: 700;"
             f" background: qlineargradient(x1:0,y1:0,x2:1,y2:1, stop:0 {mix(base, '#ffffff', 0.10)}, stop:1 {mix(base, '#000000', 0.30)}); }}"
-            f"QPushButton:hover {{ background: {base}; }}")
+            f"QPushButton:hover {{ background: {base}; }}"))
 
 
 class TileFlow(CardFlow):
@@ -1210,6 +1450,11 @@ class Detail(QWidget):
         act.addWidget(self.btn)
         act.addWidget(self.arrow)
         act.addSpacing(12)
+        self.heart = QPushButton("♡")
+        self.heart.setObjectName("round")
+        self.heart.clicked.connect(self.toggle_heart)
+        act.addWidget(self.heart)
+        act.addSpacing(8)
         self.queue_btn = QPushButton()
         self.queue_btn.setObjectName("queue")
         self.queue_btn.clicked.connect(self.queue_current)
@@ -1242,7 +1487,7 @@ class Detail(QWidget):
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
-        side = max(24, (e.size().width() - PAGE_WIDTH) // 2)
+        side = max(24, (e.size().width() - LAYOUT.page_width) // 2)
         self.layout().setContentsMargins(side, 14, side, 14)
 
     # ---- content
@@ -1273,7 +1518,10 @@ class Detail(QWidget):
         self.rm.setText("Remove from menu" if p.source == "wine" else "Uninstall")
         self.rm.setVisible(p.installed)
         self.sync_queue()
+        self.sync_heart()
         self.tab(0)
+        if p.source == "winget":
+            spawn(bk.live_winget, p.name, on_done=lambda r, p=p: self.live(p, r))
         if p.source == "aur":                        # catalog is a few hours old at most: freshen this one package
             spawn(bk.live_aur, p.name, on_done=lambda r, p=p: self.live(p, r))
 
@@ -1292,6 +1540,23 @@ class Detail(QWidget):
         for k, v in r.items():
             setattr(p, k, v)
         self.fill_meta()
+        if self._idx == 0:
+            self.tab(0)
+
+    def _ref(self):
+        return self.pkg.app_id if self.pkg.source in ("flatpak", "appimage") else self.pkg.name
+
+    def toggle_heart(self):
+        added = prefs.toggle_favourite(self.store.cfg, self.pkg.source, self._ref(), self.pkg.label)
+        bk.save_config(self.store.cfg)
+        self.store.toast(("Added to your favourites: " if added else "Removed from your favourites: ") + self.pkg.label)
+        self.sync_heart()
+
+    def sync_heart(self):
+        on = prefs.is_favourite(self.store.cfg, self.pkg.source, self._ref())
+        self.heart.setVisible(self.pkg.source != "wine")
+        self.heart.setText("♥" if on else "♡")
+        self.heart.setToolTip("Remove from favourites" if on else "Add to favourites")
 
     def queue_current(self):
         self.store.toggle_queue(self.pkg, remove=self.pkg.installed)
@@ -1391,6 +1656,279 @@ class Detail(QWidget):
             apps.append(a)
         self.body.cards(apps, self.store.order, lambda a: self.show_app(a, a.items["aur"]))
         self.body.end()
+
+
+class Preview(QLabel):
+    """A screenshot from the web, scaled to fill its box."""
+
+    def __init__(self, w: int, h: int, url: str, text: str = ""):
+        super().__init__(text)
+        self.box = (w, h)
+        self.setFixedSize(w, h)
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.setStyleSheet(rounded(f"background: {OVERLAY}; border-radius: 10px; color: {MUTED};"))
+        if url.startswith("https://"):
+            spawn(_fetch_icon, url, on_done=self._loaded)
+
+    def _loaded(self, path):
+        if isinstance(path, Exception):
+            return
+        reader = QImageReader(path)
+        reader.setDecideFormatFromContent(True)
+        image = reader.read()
+        if image.isNull():
+            return
+        try:
+            pm = QPixmap.fromImage(image).scaled(*self.box, Qt.AspectRatioMode.KeepAspectRatioByExpanding,
+                                                 Qt.TransformationMode.SmoothTransformation)
+            self.setPixmap(pm.copy((pm.width() - self.box[0]) // 2, (pm.height() - self.box[1]) // 2, *self.box))
+        except RuntimeError:                         # label already deleted
+            pass
+
+
+def _count(n: int) -> str:
+    return f"{n / 1_000_000:.1f}M" if n >= 1_000_000 else f"{n / 1000:.0f}k" if n >= 1000 else str(n)
+
+
+class AddonCard(QFrame):
+    clicked = pyqtSignal(object)
+
+    def __init__(self, addon, installed: bool, parent=None):
+        super().__init__(parent)
+        self.addon = addon
+        self.setObjectName("card")
+        self.setStyleSheet(rounded(f"QFrame#card {{ border: 1px solid {GREEN if installed else LINE}; border-radius: 14px; background: {SURFACE_RGBA}; }}"
+                                   f"QFrame#card:hover {{ background: {HOVER_RGBA}; border-color: {GOLD_DIM}; }} QLabel {{ border: none; }}"))
+        self.setFixedHeight(224)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        v = QVBoxLayout(self)
+        v.setContentsMargins(10, 10, 10, 10)
+        v.setSpacing(4)
+        v.addWidget(Preview(268, 140, addon.preview, "no preview"), 0, Qt.AlignmentFlag.AlignHCenter)
+        v.addWidget(lbl(elide(addon.name, 32), "h3"))
+        by = lbl(elide(f"by {addon.author}" if addon.author else "", 38), "dim")
+        by.setStyleSheet("font-size: 12px;")
+        v.addWidget(by)
+        foot = [f"⬇ {_count(addon.downloads)}", f"★ {addon.score / 10:.1f}"] + ([f"<span style='color:{GREEN}'>✔ Installed</span>"] if installed else [])
+        info = lbl("&nbsp;&nbsp;&nbsp;".join(foot))
+        info.setTextFormat(Qt.TextFormat.RichText)
+        info.setStyleSheet(f"font-size: 11px; color: {MUTED};")
+        v.addWidget(info)
+
+    def mousePressEvent(self, e):
+        self.clicked.emit(self.addon)
+
+
+class AddonFlow(CardFlow):
+    GAP, MIN_W = 14, 290
+
+
+class AddonsPage(Page):
+    """Themes, icons, wallpapers and more from the KDE Store."""
+
+    def __init__(self, store):
+        super().__init__()
+        self.store = store
+        self.kind = addons.available_kinds()[0].id
+        self.sort, self.query, self.page_no = "down", "", 0
+        self.found: list = []
+        self.total = 0
+        self._request = 0
+
+    def build(self):
+        self.clear()
+        self.heading("Add-ons", "Wallpapers from the KDE Store." if bk.WINDOWS else
+                     "Themes, icons, cursors, wallpapers and more from the KDE Store. They are installed for you only, without a password.")
+        kinds = FlowRow()
+        for k in addons.available_kinds():
+            b = QPushButton(f"{k.emoji}  {k.label}")
+            b.setObjectName("pill")
+            b.setCheckable(True)
+            b.setChecked(k.id == self.kind)
+            b.clicked.connect(lambda _, k=k.id: self.pick(k))
+            kinds.add(b)
+        self.v.addWidget(kinds)
+        bar = QHBoxLayout()
+        self.search = QLineEdit(self.query)
+        self.search.setObjectName("search")
+        self.search.setPlaceholderText(f"Search {addons.BY_ID[self.kind].label.lower()}…  (press Enter)")
+        self.search.returnPressed.connect(self.run_search)
+        bar.addWidget(self.search, 1)
+        self.order = QComboBox()
+        for key, label in addons.SORTS:
+            self.order.addItem(label, key)
+        self.order.setCurrentIndex([k for k, _ in addons.SORTS].index(self.sort))
+        self.order.currentIndexChanged.connect(lambda i: (setattr(self, "sort", self.order.itemData(i)), self.reload()))
+        bar.addWidget(self.order)
+        self.v.addLayout(bar)
+        self.holder = QVBoxLayout()
+        self.v.addLayout(self.holder)
+        self.end()
+        self.reload()
+
+    def pick(self, kind):
+        self.kind, self.query = kind, ""
+        self.build()
+
+    def run_search(self):
+        self.query = self.search.text().strip()
+        self.reload()
+
+    def reload(self):
+        self.page_no, self.found = 0, []
+        self.fetch()
+
+    def fetch(self):
+        self._request += 1
+        mine = self._request
+        self.show_results("Asking the KDE Store…")
+
+        def done(res):
+            if mine != self._request:
+                return
+            if isinstance(res, Exception):
+                self.show_results(str(res))
+                return
+            items, self.total = res
+            have = {a.id for a in self.found}
+            self.found += [a for a in items if a.id not in have]
+            self.show_results("" if self.found else "Nothing found.")
+        spawn(addons.browse, self.kind, self.query, self.sort, self.page_no, on_done=done)
+
+    def more(self):
+        self.page_no += 1
+        self.fetch()
+
+    def show_results(self, message=""):
+        self._drop(self.holder)
+        if self.found:
+            installed = addons.load()
+            flow = AddonFlow()
+            for a in self.found:
+                card = AddonCard(a, a.id in installed, flow)
+                card.clicked.connect(self.store.open_addon)
+                flow.add(card)
+            self.holder.addWidget(flow)
+        if message:
+            self.holder.addWidget(lbl(message, "muted", wrap=True, align=Qt.AlignmentFlag.AlignCenter))
+        elif len(self.found) < self.total:
+            b = QPushButton(f"Show more  ({len(self.found)} of {self.total:,})")
+            b.setObjectName("pill")
+            b.clicked.connect(self.more)
+            self.holder.addWidget(b, 0, Qt.AlignmentFlag.AlignHCenter)
+
+
+class AddonDetail(Page):
+    def __init__(self, store):
+        super().__init__()
+        self.store = store
+        self.addon = None
+
+    def show_addon(self, addon):
+        self.addon = addon
+        kind = addons.BY_ID[addon.kind]
+        entry = addons.load().get(addon.id)
+        self.clear()
+        self.verticalScrollBar().setValue(0)
+        self.v.addWidget(lbl(addon.name, "h1", wrap=True))
+        self.v.addWidget(lbl("  ·  ".join(x for x in (kind.label, f"by {addon.author}" if addon.author else "",
+                                                     f"⬇ {_count(addon.downloads)}", f"★ {addon.score / 10:.1f}", addon.version) if x), "dim"))
+        shots = FlowRow()
+        for url in addon.previews[:4]:
+            shots.add(Preview(300, 170, url))
+        self.v.addWidget(shots)
+        if kind.runs_code:
+            warn = lbl("⚠  This kind of add-on can contain code that runs inside your desktop. It is made by a KDE Store user, "
+                       "not by Sunshine Store. Install it only if you trust the author.", "dim", wrap=True)
+            self.v.addWidget(warn)
+        if entry:
+            bar = QHBoxLayout()
+            rm = QPushButton("Remove")
+            rm.setObjectName("danger")
+            rm.clicked.connect(lambda: self.store.run_changes([actions.addon_change(addon, remove=True)], self.refresh))
+            bar.addWidget(rm)
+            if bk.WINDOWS and addons.wallpaper_image(addon.id):
+                use = QPushButton("Set as wallpaper")
+                use.setObjectName("primary")
+                use.clicked.connect(lambda: self.store.toast(
+                    "Wallpaper changed." if addons.set_windows_wallpaper(addons.wallpaper_image(addon.id)) else "Windows refused that picture."))
+                bar.addWidget(use)
+            bar.addStretch(1)
+            self.v.addLayout(bar)
+            if not bk.WINDOWS and kind.hint:
+                self.v.addWidget(lbl(f"Installed. Choose it in {kind.hint}.", "muted", wrap=True))
+        self.v.addSpacing(8)
+        self.v.addWidget(lbl("Files", "h2"))
+        box = QFrame()
+        box.setObjectName("boxed")
+        v = QVBoxLayout(box)
+        v.setContentsMargins(16, 10, 12, 10)
+        for f in addon.files[:30]:
+            line = QHBoxLayout()
+            line.addWidget(lbl(elide(f.name, 70), "h3"))
+            size = f"{f.size_kb / 1024:.1f} MB" if f.size_kb >= 1024 else f"{f.size_kb} KB"
+            line.addWidget(lbl(size, "muted"), 1)
+            here = bool(entry) and entry.get("file") == f.name
+            b = QPushButton("✔ Installed" if here else "Install")
+            b.setObjectName("pill")
+            b.clicked.connect(lambda _, n=f.number: self.install(n))
+            line.addWidget(b)
+            v.addLayout(line)
+        if not addon.files:
+            v.addWidget(lbl("This add-on has no direct download. Open its web page.", "dim"))
+        self.v.addWidget(box)
+        if addon.page:
+            link = lbl(f"<a style='color:{GOLD_B}' href='{addon.page}'>Open the add-on's web page</a>")
+            link.setOpenExternalLinks(addon.page.startswith("https://"))
+            self.v.addWidget(link)
+        text = addon.description or addon.summary
+        if text:
+            self.v.addSpacing(8)
+            d = lbl(text[:4000], "dim", wrap=True)
+            d.setTextFormat(Qt.TextFormat.PlainText)
+            self.v.addWidget(d)
+        self.end()
+
+    def confirm_code(self) -> bool:
+        if not addons.BY_ID[self.addon.kind].runs_code:
+            return True
+        return QMessageBox.question(self, "This add-on can run code",
+                                    f"“{self.addon.name}” by {self.addon.author or 'an unknown author'} can run code on your desktop. "
+                                    "Install it?") == QMessageBox.StandardButton.Yes
+
+    def install(self, number):
+        if self.confirm_code():
+            self.store.run_changes([actions.addon_change(self.addon, number)], self.refresh)
+
+    def refresh(self):
+        if self.store.stack.currentWidget() is self:
+            self.show_addon(self.addon)
+
+
+class FlowRow(QWidget):
+    """Widgets of different widths that wrap onto the next line."""
+    GAP = 8
+
+    def __init__(self):
+        super().__init__()
+        self.items: list = []
+
+    def add(self, widget):
+        widget.setParent(self)
+        self.items.append(widget)
+        widget.show()
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        x = y = line = 0
+        for w in self.items:
+            size = w.sizeHint().expandedTo(w.minimumSize())
+            if x and x + size.width() > self.width():
+                x, y, line = 0, y + line + self.GAP, 0
+            w.setGeometry(x, y, size.width(), size.height())
+            x += size.width() + self.GAP
+            line = max(line, size.height())
+        self.setMinimumHeight(y + line)
 
 
 class DropZone(QFrame):
@@ -1548,115 +2086,487 @@ class Settings(QScrollArea):
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         inner = QWidget()
         self.setWidget(inner)
-        outer = QVBoxLayout(inner)
-        outer.setContentsMargins(32, 8, 32, 24)
-        outer.setSpacing(14)
-        outer.addWidget(lbl("PREFERENCES", "step"))
-        outer.addWidget(lbl("Settings", "h2"))
+        self.outer = QVBoxLayout(inner)
+        self.outer.setContentsMargins(32, 8, 32, 24)
+        self.outer.setSpacing(14)
+        self.outer.addWidget(lbl("PREFERENCES", "step"))
+        self.outer.addWidget(lbl("Settings", "h2"))
+        self._layouts()
+        self._appearance()
+        self._sources()
+        self._profiles()
+        self._behaviour()
+        self._catalogue()
+        if not bk.WINDOWS:                               # Windows asks through its own prompt, per installer
+            self._password()
+        self._command_line()
+        self._advanced()
+        self.outer.addStretch(1)
 
+    # ---- building blocks
+    def panel(self, title, text=""):
         pa = Panel()
         v = QVBoxLayout(pa)
         v.setContentsMargins(22, 18, 22, 18)
-        v.addWidget(lbl("Appearance", "h3"))
-        v.addWidget(lbl("Pick a look; it applies right away. The Sunshine themes come from your wallpapers, the others are palettes from the Ingama Textil theme set.", "dim", wrap=True))
+        v.setSpacing(8)
+        v.addWidget(lbl(title, "h3"))
+        if text:
+            v.addWidget(lbl(text, "dim", wrap=True))
+        self.outer.addWidget(pa)
+        return v
+
+    def button(self, text, action, name="pill"):
+        b = QPushButton(text)
+        b.setObjectName(name)
+        b.setCursor(Qt.CursorShape.PointingHandCursor)
+        b.clicked.connect(lambda _: action())
+        return b
+
+    def line(self, v, *widgets, stretch=True):
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        for w in widgets:
+            row.addWidget(w)
+        if stretch:
+            row.addStretch(1)
+        v.addLayout(row)
+        return row
+
+    def check(self, v, key, text, after=None):
+        box = QCheckBox(text)
+        box.setChecked(prefs.get(self.store.cfg, key))
+
+        def changed(on):
+            self.set_flag(key, on)
+            if after:
+                after(on)
+        box.toggled.connect(changed)
+        v.addWidget(box)
+        return box
+
+    def set_flag(self, key, value):
+        self.store.cfg[key] = value
+        bk.save_config(self.store.cfg)
+
+    def say(self, text):
+        self.store.toast(text)
+
+    def attempt(self, work):
+        """Run a file operation and show why it failed."""
+        try:
+            work()
+        except prefs.PrefsError as exc:
+            QMessageBox.warning(self, "Sunshine Store", str(exc))
+
+    # ---- layouts
+    def _layouts(self):
+        v = self.panel("Layout", "Where navigation sits, what the first page shows and how apps are drawn. Works with every theme.")
+        grid = CardFlow()
+        grid.MIN_W, grid.GAP = 250, 10
+        current = prefs.get(self.store.cfg, "layout")
+        for layout in layouts.LAYOUTS:
+            b = QPushButton()
+            b.setObjectName("choice")
+            b.setCheckable(True)
+            b.setChecked(layout.id == current)
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.setFixedHeight(96)
+            b.setToolTip(layout.about)
+            inside = QVBoxLayout(b)
+            inside.setContentsMargins(14, 8, 14, 8)
+            for text, name in ((layout.label, "h3"), (layout.about, "muted")):
+                label = lbl(text, name, wrap=True)
+                label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+                if name == "muted":
+                    label.setStyleSheet("font-size: 11px;")
+                inside.addWidget(label)
+            b.clicked.connect(lambda _, i=layout.id: self.store.set_layout_id(i))
+            grid.add(b)
+        v.addWidget(grid)
+        self.check(v, "show_news", "Show news on the Explore page (from the Arch Linux and project release feeds)" if not bk.WINDOWS
+                   else "Show news on the Explore page (from the project release feeds)")
+
+    # ---- appearance
+    def _appearance(self):
+        v = self.panel("Appearance", "Pick a theme; it applies right away. “Midnight” lets the desktop shine through.")
         flow = SwatchFlow()
-        custom = store.cfg.get("custom_theme")
-        for t in ([custom] if custom else []) + themes.THEMES:
+        current = self.store.cfg.get("theme", themes.DEFAULT_THEME)
+        for t in all_themes(self.store.cfg):
+            if t["id"] == "gruvbox" and current != "gruvbox":
+                continue                             # superseded by Gruvbox Dark; kept for those who use it
             sw = Swatch(t)
-            sw.clicked.connect(lambda _, t=t: store.set_theme(t["id"], t if t.get("id") == "custom" else None))
+            sw.setToolTip(t.get("source", "") or "Your theme")
+            sw.clicked.connect(lambda _, t=t: self.store.set_theme(t["id"]))
             flow.add(sw)
         v.addWidget(flow)
-        wp = QPushButton("🖼  Build a theme from a wallpaper…")
-        wp.setFixedWidth(300)
-        wp.clicked.connect(store.theme_from_wallpaper)
-        v.addWidget(wp, 0, Qt.AlignmentFlag.AlignLeft)
-        outer.addWidget(pa)
+        widgets = [self.button("Import theme…", self.import_theme), self.button("Export this theme…", self.export_theme),
+                   self.button("Build from a wallpaper…", self.store.theme_from_wallpaper)]
+        if current.startswith("user-"):
+            widgets.append(self.button("Delete this imported theme", self.delete_theme, "danger"))
+        self.line(v, *widgets)
 
-        p1 = Panel()
-        v = QVBoxLayout(p1)
-        v.setContentsMargins(22, 18, 22, 18)
-        v.addWidget(lbl("Fast search catalog", "h3"))
-        v.addWidget(lbl("The store keeps a local copy of every app list so searches are instant. A small background service keeps it fresh: "
-                        "every 5 hours of active use, or every 36 hours in total, whichever comes first.", "dim", wrap=True))
+        v.addSpacing(6)
+        v.addWidget(lbl("Roundness of corners", "h3"))
+        self.radius, self.radius_text = self.slider(0, prefs.MAX_RADIUS, prefs.get(self.store.cfg, "radius"),
+                                                    lambda n: "square" if n == 0 else f"{n} px", "radius")
+        self.line(v, self.radius, self.radius_text)
+        v.addWidget(lbl("Window opacity", "h3"))
+        value = prefs.get(self.store.cfg, "opacity")
+        self.opacity, self.opacity_text = self.slider(35, 100, value or 35,
+                                                      lambda n: "as the theme says" if n < 40 else f"{n}%", "opacity",
+                                                      stored=lambda n: 0 if n < 40 else n)
+        self.line(v, self.opacity, self.opacity_text)
+        if not bk.WINDOWS:
+            v.addWidget(lbl("Transparency needs a compositor, such as the one in Hyprland or Plasma.", "muted"))
+
+    def slider(self, low, high, value, describe, key, stored=lambda n: n):
+        s = QSlider(Qt.Orientation.Horizontal)
+        s.setRange(low, high)
+        s.setValue(value)
+        s.setFixedWidth(320)
+        text = lbl(describe(value), "dim")
+        timer = QTimer(s)
+        timer.setSingleShot(True)
+        timer.setInterval(120)                       # restyling the whole window on every pixel would stutter
+
+        def commit():
+            self.set_flag(key, stored(s.value()))
+            self.store.apply_look()
+        timer.timeout.connect(commit)
+        s.valueChanged.connect(lambda n: (text.setText(describe(n)), timer.start()))
+        return s, text
+
+    def import_theme(self):
+        path, _ = QFileDialog.getOpenFileName(self, "Import a theme", os.path.expanduser("~"), "Theme files (*.json)")
+        if path:
+            self.attempt(lambda: self.add_theme_file(path))
+
+    def add_theme_file(self, path):
+        theme = prefs.import_theme(path)
+        prefs.add_theme(self.store.cfg, theme)
+        self.store.set_theme(theme["id"])
+
+    def export_theme(self):
+        theme = theme_by_id(self.store.cfg.get("theme", themes.DEFAULT_THEME), self.store.cfg)
+        suggested = os.path.join(os.path.expanduser("~"), prefs.slug(theme["label"]) + ".sunshine-theme.json")
+        path, _ = QFileDialog.getSaveFileName(self, "Export this theme", suggested, "Theme files (*.json)")
+        if path:
+            self.attempt(lambda: (prefs.export_theme(theme, path), self.say("Theme saved to " + path)))
+
+    def delete_theme(self):
+        prefs.delete_theme(self.store.cfg, self.store.cfg.get("theme", ""))
+        self.store.set_theme(themes.DEFAULT_THEME)
+
+    # ---- sources
+    def _sources(self):
+        v = self.panel("Sources and their order", "When a program is offered by several sources, the one higher in this list is picked. "
+                       "Untick a source to leave it out of search results.")
+        order = list(self.store.order)
+        on = self.store._src_on
+        for position, source in enumerate(order):
+            box = QCheckBox(f"{position + 1}.  {SRC_NAME[source]}")
+            box.setChecked(source in on)
+            box.toggled.connect(lambda ticked, s=source: self.include(s, ticked))
+            box.setMinimumWidth(220)
+            up, down = self.button("▲", lambda s=source: self.move(s, -1), "round"), self.button("▼", lambda s=source: self.move(s, 1), "round")
+            up.setEnabled(position > 0)
+            down.setEnabled(position < len(order) - 1)
+            self.line(v, box, up, down)
+        if bk.WINDOWS:
+            self.check(v, "msstore_search", "Search the Microsoft Store as you type (live; needs a connection)")
+            v.addWidget(lbl("Flatpak appears here after you enable it in WSL:  sunstore enable flatpak", "muted"))
+        self.line(v, self.button("Default order", self.default_order), self.button("Use this order in uni / sunstore too", self.sync_uni))
+
+    def include(self, source, ticked):
+        self.store._src_on = (self.store._src_on | {source}) if ticked else (self.store._src_on - {source})
+        self.set_flag("sources", [s for s in bk.SOURCES if s in self.store._src_on])
+
+    def move(self, source, step):
+        order = list(self.store.order)
+        at = order.index(source)
+        to = max(0, min(len(order) - 1, at + step))
+        order[at], order[to] = order[to], order[at]
+        self.save_order(order)
+
+    def save_order(self, order):
+        self.set_flag("hierarchy", order)
+        self.store.order = tuple(order)
+        self.store.rebuild_settings()
+
+    def default_order(self):
+        self.save_order(list(prefs.ALL_SOURCES))
+
+    def sync_uni(self):
+        """Give the command line tool the same preference. Only the order changes there, nothing is switched on."""
+        from uni import config as uniconfig, configfile
+        native = "winget" if bk.WINDOWS else "pacman"
+        names = ["native" if (s == native and not bk.WINDOWS) else s for s in self.store.order if s != "wine"]
+        try:
+            uniconfig.ensure_user_config()
+            for position, name in enumerate(names, 1):
+                configfile.set_source(name, priority=position)
+        except (uniconfig.ConfigError, OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Sunshine Store", f"Could not update the uni settings: {exc}")
+            return
+        self.say("uni and sunstore now prefer sources in this order.")
+
+    # ---- profiles
+    def folder(self):
+        return prefs.profiles_dir(bk.CONFIG_PATH)
+
+    def _profiles(self):
+        v = self.panel("Profiles", "A profile holds your settings, your imported themes and the list of your apps. Save one before "
+                       "reinstalling, or export it to set up another computer. Loading a profile never installs anything by itself: "
+                       "missing apps are offered for the queue.")
+        self.profile_name = QLineEdit()
+        self.profile_name.setObjectName("search")
+        self.profile_name.setPlaceholderText("Name of a new profile, for example “Laptop”")
+        self.profile_name.setFixedWidth(420)
+        self.line(v, self.profile_name, self.button("Create from this computer", self.create_profile, "primary"))
+        self.line(v, self.button("Import a profile…", self.import_profile),
+                  self.button("Export my apps as an install script…", self.export_script))
+        saved = prefs.list_profiles(self.folder())
+        if not saved:
+            v.addWidget(lbl("No profiles yet.", "muted"))
+        for path, profile in saved:
+            text = lbl(f"{profile['name']}", "h3")
+            info = lbl(f"{len(profile['apps'])} apps  ·  {len(profile['themes'])} own themes  ·  from {profile['system'].title()}", "muted")
+            row = self.line(v, text, info)
+            for label, action, kind in (("Load", self.load_profile, "pill"), ("Update", self.update_profile, "pill"),
+                                        ("Export…", self.export_profile, "pill"), ("Delete", self.delete_profile, "danger")):
+                row.addWidget(self.button(label, lambda a=action, p=path: a(p), kind))
+
+    def create_profile(self):
+        self.capture(self.profile_name.text())
+
+    def capture(self, name, done=None):
+        """Read the installed apps in the background (it takes a few seconds), then save."""
+        if not prefs.clean_text(name):
+            self.say("Give the profile a name first.")
+            return
+        cfg = dict(self.store.cfg)
+        store = self.store
+        store.toast("Reading your installed apps…")
+
+        def finish(pkgs):
+            if isinstance(pkgs, Exception):
+                store.toast(f"Could not read the installed apps: {pkgs}")
+                return
+            apps = [{"source": p.source, "ref": p.app_id if p.source in ("flatpak", "appimage") else p.name, "label": p.label}
+                    for p in pkgs]
+            try:
+                profile = prefs.make_profile(name, cfg, apps)
+                prefs.save_profile(profile, prefs.profiles_dir(bk.CONFIG_PATH))
+            except prefs.PrefsError as exc:
+                store.toast(str(exc))
+                return
+            store.toast(f"Saved the profile “{profile['name']}” with {len(profile['apps'])} apps.")
+            store.rebuild_settings()
+            if done:
+                done(profile)
+        spawn(bk.list_installed, True, on_done=finish)
+
+    def export_script(self):
+        name = "my-apps.ps1" if bk.WINDOWS else "my-apps.sh"
+        target, _ = QFileDialog.getSaveFileName(self, "Export an install script", os.path.join(os.path.expanduser("~"), name))
+        if not target:
+            return
+        store = self.store
+        store.toast("Reading your installed apps…")
+
+        def done(pkgs):
+            if isinstance(pkgs, Exception):
+                store.toast(f"Could not read the installed apps: {pkgs}")
+                return
+            apps = [{"source": p.source, "ref": p.app_id if p.source in ("flatpak", "appimage") else p.name, "label": p.label}
+                    for p in pkgs]
+            try:
+                with open(target, "w", encoding="utf-8", newline="\n") as f:
+                    f.write(prefs.install_script(apps))
+                store.toast("Script saved to " + target)
+            except OSError as exc:
+                store.toast(f"Could not save the script: {exc}")
+        spawn(bk.list_installed, True, on_done=done)
+
+    def update_profile(self, path):
+        self.attempt(lambda: self.capture(prefs.import_profile(path)["name"]))
+
+    def export_profile(self, path):
+        def work():
+            profile = prefs.import_profile(path)
+            suggested = os.path.join(os.path.expanduser("~"), prefs.slug(profile["name"]) + ".sunshine-profile.json")
+            target, _ = QFileDialog.getSaveFileName(self, "Export the profile", suggested, "Profiles (*.json)")
+            if target:
+                prefs.export_profile(profile, target)
+                self.say("Profile saved to " + target)
+        self.attempt(work)
+
+    def import_profile(self):
+        path, _ = QFileDialog.getOpenFileName(self, "Import a profile", os.path.expanduser("~"), "Profiles (*.json)")
+        if path:
+            self.attempt(lambda: self.keep_profile(path))
+
+    def keep_profile(self, path):
+        profile = prefs.import_profile(path)
+        taken = {p["name"].lower() for _, p in prefs.list_profiles(self.folder())}
+        base, n = profile["name"], 2
+        while profile["name"].lower() in taken:
+            profile["name"], n = f"{base} ({n})", n + 1
+        prefs.save_profile(profile, self.folder())
+        note = f" {profile['skipped']} damaged app entries were left out." if profile["skipped"] else ""
+        self.say(f"Imported “{profile['name']}”. Press Load to use it.{note}")
+        self.store.rebuild_settings()
+
+    def delete_profile(self, path):
+        if QMessageBox.question(self, "Delete the profile", "Delete this saved profile? Your apps are not touched.") == QMessageBox.StandardButton.Yes:
+            try:
+                os.remove(path)
+            except OSError as exc:
+                self.say(str(exc))
+            self.store.rebuild_settings()
+
+    def load_profile(self, path):
+        def work():
+            profile = prefs.import_profile(path)
+            if QMessageBox.question(self, "Load the profile",
+                                    f"Replace your current settings with “{profile['name']}”?") != QMessageBox.StandardButton.Yes:
+                return
+            store = self.store
+            prefs.apply_profile(store.cfg, profile)
+            store.apply_settings()
+            store.toast("Settings loaded. Checking which apps are missing…")
+
+            def compare(pkgs):
+                if isinstance(pkgs, Exception):
+                    store.toast(f"Could not read the installed apps: {pkgs}")
+                    return
+                installed = {(p.source, p.app_id if p.source in ("flatpak", "appimage") else p.name) for p in pkgs}
+                # The same package counts as installed whether it came from the repositories or the AUR.
+                installed |= {(other, ref) for source, ref in installed for other in ("pacman", "aur") if source in ("pacman", "aur")}
+                missing, foreign = prefs.missing_apps(profile, installed)
+                store.offer_apps(profile["name"], missing, len(foreign))
+            spawn(bk.list_installed, False, on_done=compare)
+        self.attempt(work)
+
+    # ---- behaviour
+    def _behaviour(self):
+        v = self.panel("Behaviour")
+        pages = [("home", "Explore"), ("installed", "Installed"), ("updates", "Updates"), ("addons", "Add-ons"), ("queue", "Queue")]
+        combo = QComboBox()
+        for key, label in pages:
+            combo.addItem(label, key)
+        combo.setCurrentIndex([k for k, _ in pages].index(prefs.get(self.store.cfg, "start_page")))
+        combo.currentIndexChanged.connect(lambda i: self.set_flag("start_page", combo.itemData(i)))
+        self.line(v, lbl("Open the store on", "dim"), combo)
+        self.check(v, "check_updates", "Look for updates when the store starts")
+        self.check(v, "auto_terminal", "Open the terminal automatically when something installs")
+        height = QSpinBox()
+        height.setRange(150, 2000)
+        height.setSingleStep(20)
+        height.setSuffix(" px")
+        height.setValue(prefs.get(self.store.cfg, "term_height"))
+        height.valueChanged.connect(lambda n: self.set_flag("term_height", n))
+        self.line(v, lbl("Terminal height", "dim"), height)
+        self.check(v, "show_sunshine_ad", "Show the Sunshine OS card on the Explore page")
+        self.check(v, "fetch_icons", "Find missing icons (may download small packages, up to 30 MB each)",
+                   lambda on: (setattr(icon_service(), "download", on), icon_service().known.clear()))
+        self.line(v, self.button("Change interests…", self.store.show_onboarding))
+
+    # ---- catalogue
+    def _catalogue(self):
+        v = self.panel("Fast search catalog", "The store keeps a local copy of the app lists so searches are instant."
+                       + ("" if bk.WINDOWS else " A small background service keeps it fresh: every 5 hours of active use, or every 36 hours "
+                          "in total, whichever comes first."))
         self.svc = QCheckBox("Keep the catalog fresh in the background")
         self.svc.setChecked(bk.service_enabled())
         self.svc.toggled.connect(self.toggle_service)
         v.addWidget(self.svc)
+        self.svc.setVisible(not bk.WINDOWS)            # the background service is a systemd timer
         self.summary = lbl(bk.catalog_summary(), "muted")
         v.addWidget(self.summary)
         self.srcs = lbl("", "muted", wrap=True)
         v.addWidget(self.srcs)
-        r = QHBoxLayout()
-        self.refresh_btn = QPushButton("Refresh now")
-        self.refresh_btn.clicked.connect(store.refresh_catalog)
+        self.refresh_btn = self.button("Refresh now", self.store.refresh_catalog)
         self.refresh_msg = lbl("", "muted")
-        r.addWidget(self.refresh_btn)
-        r.addWidget(self.refresh_msg, 1)
-        v.addLayout(r)
-        outer.addWidget(p1)
+        self.line(v, self.refresh_btn, self.refresh_msg)
 
-        p2 = Panel()
-        v = QVBoxLayout(p2)
-        v.setContentsMargins(22, 18, 22, 18)
-        v.addWidget(lbl("Where apps come from", "h3"))
-        v.addWidget(lbl("When the same app is available from several places, this is the order the store picks from.", "dim", wrap=True))
-        self.order = QComboBox()
-        for k, label in bk.ORDER_LABELS.items():
-            self.order.addItem(label, k)
-        self.order.setCurrentIndex(max(0, list(bk.ORDER_LABELS).index(store.cfg.get("order", "aur-first"))))
-        self.order.currentIndexChanged.connect(self.set_order)
-        v.addWidget(self.order)
-        outer.addWidget(p2)
-
-        p2b = Panel()
-        v = QVBoxLayout(p2b)
-        v.setContentsMargins(22, 18, 22, 18)
-        v.addWidget(lbl("Terminal", "h3"))
-        v.addWidget(lbl("Installs and removals run in the terminal at the bottom of the window, so you can see exactly what happens.", "dim", wrap=True))
-        self.auto_term = QCheckBox("Open the terminal automatically when something installs")
-        self.auto_term.setChecked(store.cfg.get("auto_terminal", True))
-        self.auto_term.toggled.connect(lambda on: (store.cfg.__setitem__("auto_terminal", on), bk.save_config(store.cfg)))
-        v.addWidget(self.auto_term)
-        outer.addWidget(p2b)
-
-        pq = Panel()
-        v = QVBoxLayout(pq)
-        v.setContentsMargins(22, 18, 22, 18)
-        v.addWidget(lbl("Password and downloads", "h3"))
-        v.addWidget(lbl("Your password is never stored. With this on, the system's own authorisation service remembers that you approved "
-                        "the store for a few minutes. AUR builds may still ask again, because the AUR helper asks on its own.", "dim", wrap=True))
-        self.remember = QCheckBox("Keep my authorisation for a few minutes")
-        self.remember.setChecked(store.cfg.get("remember_auth", True) and actions.helper_ready())
-        self.remember.setEnabled(actions.helper_ready())
+    def _password(self):
+        v = self.panel("Password", "Your password is never stored. With this on, the system's own authorisation service remembers that "
+                       "you approved the store for a few minutes. AUR builds may still ask again, because the AUR helper asks on its own.")
+        box = self.check(v, "remember_auth", "Keep my authorisation for a few minutes")
         if not actions.helper_ready():
-            self.remember.setToolTip("Available when the store is installed as a package.")
-        self.remember.toggled.connect(lambda on: self.set_flag("remember_auth", on))
-        v.addWidget(self.remember)
-        self.fetch_icons = QCheckBox("Find missing icons (may download small packages, up to 30 MB each)")
-        self.fetch_icons.setChecked(store.cfg.get("fetch_icons", True))
-        self.fetch_icons.toggled.connect(lambda on: (self.set_flag("fetch_icons", on), setattr(icon_service(), "download", on), icon_service().known.clear()))
-        v.addWidget(self.fetch_icons)
-        outer.addWidget(pq)
+            box.setEnabled(False)
+            box.setToolTip("Available when the store is installed as a package.")
 
-        p3 = Panel()
-        v = QVBoxLayout(p3)
-        v.setContentsMargins(22, 18, 22, 18)
-        v.addWidget(lbl("Your interests", "h3"))
-        v.addWidget(lbl("Choose again what the Home page highlights.", "dim"))
-        b = QPushButton("Change interests…")
-        b.setFixedWidth(200)
-        b.clicked.connect(store.show_onboarding)
-        v.addWidget(b, 0, Qt.AlignmentFlag.AlignLeft)
-        outer.addWidget(p3)
-        outer.addStretch(1)
+    def _command_line(self):
+        """Switches of the uni engine that live in its own config file."""
+        from uni import config as uniconfig, configfile
+        v = self.panel("Command line (uni / sunstore)", f"Saved in {uniconfig.default_config_path()}. Everything else there is in "
+                       "the menu:  sunstore options")
+        try:
+            current = uniconfig.load()
+        except uniconfig.ConfigError as exc:
+            v.addWidget(lbl(str(exc), "muted", wrap=True))
+            return
+        switches = [("safety", "snapper", "Snapshot around changes (needs snapper)"), ("resolver", "repology", "Look up package names on repology.org"),
+                    ("syntax", "notice", "Explain translated commands"), ("general", "log", "Keep an activity log")]
+        for section, key, label in switches[1:] if bk.WINDOWS else switches:
+            box = QCheckBox(label)
+            box.setChecked(current[section][key])
 
-    def set_flag(self, key, on):
-        self.store.cfg[key] = on
-        bk.save_config(self.store.cfg)
+            def changed(on, section=section, key=key):
+                try:
+                    uniconfig.ensure_user_config()
+                    configfile.set_value(section, key, on)
+                except (OSError, ValueError) as exc:
+                    self.say(f"Could not save: {exc}")
+            box.toggled.connect(changed)
+            v.addWidget(box)
+
+    # ---- everything, as text
+    def _advanced(self):
+        v = self.panel("All settings", "Every setting of the store as text. Edit and press Apply; values that are not valid are refused "
+                       "and named. Reset puts everything back to the defaults and keeps your queue, themes and profiles.")
+        self.raw = QPlainTextEdit()
+        self.raw.setFixedHeight(280)
+        self.raw.setPlainText(self.settings_text())
+        v.addWidget(self.raw)
+        self.line(v, self.button("Apply", self.apply_raw, "primary"), self.button("Reload", lambda: self.raw.setPlainText(self.settings_text())),
+                  self.button("Reset all settings", self.reset_all, "danger"))
+
+    def settings_text(self):
+        values = {key: prefs.get(self.store.cfg, key) for key in prefs.SETTINGS}
+        values["hierarchy"] = list(self.store.order)
+        values["theme"] = self.store.cfg.get("theme", themes.DEFAULT_THEME)
+        return json.dumps(values, indent=2)
+
+    def apply_raw(self):
+        try:
+            data = json.loads(self.raw.toPlainText())
+            if not isinstance(data, dict):
+                raise ValueError("the text must be one { … } object")
+        except ValueError as exc:
+            QMessageBox.warning(self, "Sunshine Store", f"That is not valid: {exc}")
+            return
+        good = prefs.clean_settings(data)
+        bad = sorted(set(data) - set(good))
+        if bad:
+            QMessageBox.warning(self, "Sunshine Store", "Nothing was changed. These are unknown or have a value that is not allowed:\n"
+                                + ", ".join(bad))
+            return
+        self.store.cfg.update(good)
+        self.store.apply_settings()
+        self.say("Settings applied.")
+
+    def reset_all(self):
+        if QMessageBox.question(self, "Reset settings", "Put every setting back to its default?") == QMessageBox.StandardButton.Yes:
+            prefs.reset(self.store.cfg)
+            self.store.apply_settings()
+            self.say("Settings are back to their defaults.")
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
-        side = max(24, (e.size().width() - 880) // 2)
+        side = max(24, (e.size().width() - 900) // 2)
         self.widget().layout().setContentsMargins(side, 16, side, 24)
 
     def toggle_service(self, on):
@@ -1668,13 +2578,6 @@ class Settings(QScrollArea):
         else:
             self.store.toast("Background catalog updates " + ("enabled." if on else "disabled."))
 
-    def set_order(self, i):
-        key = self.order.itemData(i)
-        self.store.cfg["order"] = key
-        bk.save_config(self.store.cfg)
-        self.store.order = bk.ORDERS[key]
-        self.store.toast("Source order saved.")
-
     def refresh_summary(self):
         self.summary.setText(bk.catalog_summary())
         col = {"available": GREEN, "stale": GOLD_B, "unavailable": MUTED}
@@ -1685,29 +2588,42 @@ class Settings(QScrollArea):
 class Store(QWidget):
     def __init__(self):
         super().__init__()
+        layouts_ui.init(sys.modules[__name__])
         self.setWindowTitle("Sunshine Store")
+        if not bk.WINDOWS:
+            self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.resize(1240, 800)
         self.cfg = bk.load_config()
-        self.order = bk.ORDERS.get(self.cfg.get("order", "aur-first"), bk.DEFAULT_ORDER)
+        self.order = bk.source_order(self.cfg)
         self.procs, self._results, self._query = [], [], ""
-        self._src_on = {s for s in self.cfg.get("sources", list(bk.SOURCES)) if s in bk.SOURCES} or set(bk.SOURCES)
+        self._src_on = set(prefs.get(self.cfg, "sources")) or set(bk.SOURCES)
         self._building = False
         self._gen, self._gen_seen_at, self._first_build, self._ticks = index.generation(), time.time(), False, 0
         self._rel_open: set = set()
         self._was_running = False
+        self._home_data, self._news_busy = None, False
 
         self.chain = None                           # the steps being run, if any
         self.queue = [actions.Change(**c) for c in self.cfg.get("queue", []) if isinstance(c, dict)]
         icon_service().download = self.cfg.get("fetch_icons", True)
 
-        main = QVBoxLayout(self)
+        shell = QHBoxLayout(self)
+        shell.setContentsMargins(0, 0, 0, 0)
+        shell.setSpacing(0)
+        self.sidebar = QFrame()
+        self.sidebar.setObjectName("sidebar")
+        self.side_box = QVBoxLayout(self.sidebar)
+        self.brand = lbl("☀ Sunshine", "brand")
+        shell.addWidget(self.sidebar)
+        main = QVBoxLayout()
         main.setContentsMargins(0, 0, 0, 0)
         main.setSpacing(0)
+        shell.addLayout(main, 1)
         header = QFrame()
         header.setObjectName("header")
-        top = QHBoxLayout(header)
-        top.setContentsMargins(14, 10, 14, 10)
-        top.setSpacing(8)
+        self.header_box = QHBoxLayout(header)
+        self.header_box.setContentsMargins(14, 10, 14, 10)
+        self.header_box.setSpacing(8)
 
         def round_button(text, tip, checkable=False):
             b = QPushButton(text)
@@ -1722,48 +2638,39 @@ class Store(QWidget):
         self.back_btn.setEnabled(False)
         self.search_btn = round_button("🔍", "Search (Ctrl+F)", True)
         self.search_btn.setChecked(True)
-        left = QHBoxLayout()
-        left.setSpacing(8)
-        left.addWidget(self.back_btn)
-        left.addWidget(self.search_btn)
-        left.addStretch(1)
 
-        switcher = QFrame()
-        switcher.setObjectName("switcher")
-        sw = QHBoxLayout(switcher)
-        sw.setContentsMargins(4, 4, 4, 4)
-        sw.setSpacing(2)
-        self.nav = {}
-        for key, label in (("home", "Explore"), ("installed", "Installed"), ("updates", "Updates"), ("windows", "Windows")):
-            b = QPushButton(label)
-            b.setObjectName("view")
+        self.switcher = QFrame()
+        self.switcher.setObjectName("switcher")
+        self.switch_box = QHBoxLayout(self.switcher)
+        self.switch_box.setContentsMargins(4, 4, 4, 4)
+        self.switch_box.setSpacing(2)
+        views = [("home", "🧭", "Explore"), ("installed", "✔", "Installed"), ("updates", "⬆", "Updates"), ("addons", "✨", "Add-ons")]
+        if not bk.WINDOWS:
+            views.append(("windows", "🪟", "Windows"))     # running Windows programs with Wine
+        self.views, self.update_count, self.nav = views, 0, {}
+        for key, _emoji, _label in views:
+            b = QPushButton()
             b.setCheckable(True)
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             b.clicked.connect(lambda _, k=key: self.go(k))
-            sw.addWidget(b)
             self.nav[key] = b
 
-        right = QHBoxLayout()
-        right.setSpacing(8)
-        right.addStretch(1)
         self.queue_nav = QPushButton("Queue")
         self.queue_nav.setObjectName("queue")
         self.queue_nav.setCheckable(True)
         self.queue_nav.clicked.connect(lambda: self.go("queue"))
-        right.addWidget(self.queue_nav)
         self.update_btn = QPushButton("⟳  Update all")
         self.update_btn.setObjectName("update")
         self.update_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.update_btn.setToolTip("Update system packages, AUR and Flatpak apps in one go (runs in the terminal below)")
+        self.update_btn.setToolTip("Update everything in one go (runs in the terminal below)")
         self.update_btn.clicked.connect(self.full_update)
-        right.addWidget(self.update_btn)
         self.nav["settings"] = round_button("⚙", "Settings", True)
         self.nav["settings"].clicked.connect(lambda: self.go("settings"))
-        right.addWidget(self.nav["settings"])
-        top.addLayout(left, 1)
-        top.addWidget(switcher)
-        top.addLayout(right, 1)
         main.addWidget(header)
+        self.dock = QFrame()
+        self.dock.setObjectName("dock")
+        self.dock_box = QHBoxLayout(self.dock)
+        self.dock_box.setContentsMargins(10, 6, 10, 8)
 
         self.search_bar = QWidget()
         sb = QHBoxLayout(self.search_bar)
@@ -1806,11 +2713,14 @@ class Store(QWidget):
         self.queue_page = Page()
         self.category_page = Page()
         self.windows_page = WindowsPage(self)
+        self.addons_page = AddonsPage(self)
+        self.addon_detail = AddonDetail(self)
+        self._addon_prev = self.addons_page
         self.settings = Settings(self)
         self.detail = Detail(self)
         self.detail.back.connect(self.go_back)
         for w in (self.welcome, self.home, self.results, self.installed_page, self.windows_page, self.updates_page, self.queue_page,
-                  self.category_page, self.settings, self.detail):
+                  self.category_page, self.addons_page, self.addon_detail, self.settings, self.detail):
             self.stack.addWidget(w)
         self.stack.currentChanged.connect(self.page_changed)
         self.split = QSplitter(Qt.Orientation.Vertical)
@@ -1837,7 +2747,14 @@ class Store(QWidget):
         self.fill_legend()
         bar.insertWidget(0, self.legend)
         main.addLayout(bar)
+        main.addWidget(self.dock)
         QShortcut(QKeySequence("Ctrl+`"), self, activated=lambda: self.term_btn.toggle())
+        self.arrange()
+        for number, (key, _emoji, _label) in enumerate(self.views, 1):
+            QShortcut(QKeySequence(f"Ctrl+{number}"), self, activated=lambda k=key: self.go(k))
+        QShortcut(QKeySequence("Ctrl+,"), self, activated=lambda: self.go("settings"))
+        QShortcut(QKeySequence("Ctrl+R"), self, activated=self.surprise)
+        QShortcut(QKeySequence("F1"), self, activated=self.show_shortcuts)
         self.sync_queue_button()
 
         self._debounce = QTimer(self)
@@ -1855,16 +2772,22 @@ class Store(QWidget):
         self._watch.setInterval(3000)
         self._watch.timeout.connect(self.check_catalogue)
         self._watch.start()
-        QTimer.singleShot(7000, self.refresh_update_count)
+        if prefs.get(self.cfg, "check_updates"):
+            QTimer.singleShot(7000, self.refresh_update_count)
         if not self.cfg.get("onboarded"):
             self.show_onboarding()
         else:
-            self.go("home")
+            self.go(prefs.get(self.cfg, "start_page"))
 
     # ---- painting
     def paintEvent(self, e):
         p = QPainter(self)
-        p.fillRect(self.rect(), qcolor(VOID))
+        # On Linux only the backdrop is see-through, so text and cards stay crisp. Windows can only
+        # fade a whole window (see apply_look).
+        alpha = 255 if bk.WINDOWS else int(255 * WINDOW_ALPHA)
+        p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
+        p.fillRect(self.rect(), qcolor(VOID, alpha))
+        p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
         w, h = self.width(), self.height()
         g = QRadialGradient(w * 0.15, -h * 0.05, max(w, h) * 0.7)
         glow = BURGUNDY if IS_DARK else mix(VOID, GOLD, 0.15)
@@ -1898,18 +2821,108 @@ class Store(QWidget):
         bk.save_config(self.cfg)
         super().closeEvent(e)
 
+    def arrange(self):
+        """Put navigation where the layout wants it. The widgets are the same ones; only their home changes."""
+        where = LAYOUT.nav
+        for box in (self.header_box, self.side_box, self.dock_box, self.switch_box):
+            while box.count():
+                item = box.takeAt(0)
+                inner = item.layout()
+                if inner is not None:
+                    while inner.count():
+                        inner.takeAt(0)
+        for key, _emoji, _label in self.views:
+            self.nav[key].setObjectName({"top": "view", "side": "side", "rail": "rail", "bottom": "dockitem"}[where])
+            self.switch_box.addWidget(self.nav[key])
+        self.switcher.setObjectName("switcher" if where == "top" else "plain")
+        self.switch_box.setDirection(QHBoxLayout.Direction.TopToBottom if where in ("side", "rail") else QHBoxLayout.Direction.LeftToRight)
+
+        left, right = QHBoxLayout(), QHBoxLayout()
+        left.setSpacing(8)
+        right.setSpacing(8)
+        left.addWidget(self.back_btn)
+        left.addWidget(self.search_btn)
+        left.addStretch(1)
+        right.addStretch(1)
+        right.addWidget(self.queue_nav)
+        right.addWidget(self.update_btn)
+        self.nav["settings"].setObjectName("round")
+        self.nav["settings"].setText("⚙")
+        self.header_box.addLayout(left, 1)
+        if where == "top":
+            self.header_box.addWidget(self.switcher)
+        if where in ("top", "bottom"):
+            right.addWidget(self.nav["settings"])
+        self.header_box.addLayout(right, 1)
+
+        self.sidebar.setVisible(where in ("side", "rail"))
+        self.dock.setVisible(where == "bottom")
+        self.brand.setVisible(where == "side")
+        if where in ("side", "rail"):
+            self.sidebar.setFixedWidth(214 if where == "side" else 76)
+            self.side_box.setContentsMargins(*((10, 12, 10, 12) if where == "side" else (12, 12, 12, 12)))
+            self.side_box.addWidget(self.brand)
+            self.side_box.addWidget(self.switcher, 0, Qt.AlignmentFlag.AlignTop)
+            self.side_box.addStretch(1)
+            if where == "rail":
+                self.nav["settings"].setObjectName("rail")
+            else:
+                self.nav["settings"].setObjectName("side")
+                self.nav["settings"].setText("⚙  Settings")
+            self.side_box.addWidget(self.nav["settings"])
+        elif where == "bottom":
+            self.dock_box.addStretch(1)
+            self.dock_box.addWidget(self.switcher)
+            self.dock_box.addStretch(1)
+        self.legend.setVisible(LAYOUT.legend)
+        self.label_nav()
+        for widget in [self.switcher, *self.nav.values()]:
+            widget.style().unpolish(widget)
+            widget.style().polish(widget)
+
+    def label_nav(self):
+        for key, emoji, label in self.views:
+            count = f"  {self.update_count}" if key == "updates" and self.update_count else ""
+            text = {"top": label + count, "side": f"{emoji}   {label}{count}", "rail": emoji,
+                    "bottom": f"{emoji}\n{label}{count}"}[LAYOUT.nav]
+            self.nav[key].setText(text.replace("&", "&&"))
+            self.nav[key].setToolTip(label + count if LAYOUT.nav == "rail" else "")
+
+    def set_layout_id(self, layout_id):
+        self.cfg["layout"] = layout_id
+        bk.save_config(self.cfg)
+        self.apply_settings()
+        for page in (self.home, self.results, self.installed_page, self.category_page):
+            page.clear()
+        self.toast("Layout: " + LAYOUT.label)
+
+    def surprise(self):
+        """Open a random app from a random category."""
+        pool = [c for c in categories.CATEGORIES if c.id not in ("fonts", "accessibility")]
+
+        def done(res):
+            if not isinstance(res, Exception) and res[1]:
+                self.open_app(random.choice(res[1]))
+        spawn(bk.category_apps, random.choice(pool).id, "", 40, on_done=done)
+
+    def show_shortcuts(self):
+        QMessageBox.information(self, "Keyboard shortcuts", "\n".join(
+            [f"Ctrl+{n}    {label}" for n, (_k, _e, label) in enumerate(self.views, 1)] +
+            ["Ctrl+F    Search", "Alt+Left    Back", "Ctrl+,    Settings", "Ctrl+R    Surprise me", "Ctrl+`    Terminal",
+             "F1    This list"]))
+
     def fill_legend(self):
         c = FRAME
-        dots = [("aur", "AUR"), ("pacman", "Pacman"), ("flatpak", "Flatpak"), ("appimage", "AppImage"), ("snap", "Snap"), ("wine", "Wine")]
+        dots = [("winget", "winget")] if bk.WINDOWS else [("aur", "AUR"), ("pacman", "Pacman"), ("flatpak", "Flatpak"), ("appimage", "AppImage"), ("snap", "Snap"), ("wine", "Wine")]
         self.legend.setText("&nbsp;&nbsp;&nbsp;".join(f"<span style='color:{c[k]}'>●</span> {name}" for k, name in dots)
                             + f"&nbsp;&nbsp;&nbsp;<span style='color:{GREEN}'>●</span> Installed")
         self.legend.setStyleSheet("font-size: 10px;")
 
     def page_changed(self, _=0):
         page = self.stack.currentWidget()
-        self.back_btn.setEnabled(page in (self.detail, self.category_page))
+        self.back_btn.setEnabled(page in (self.detail, self.category_page, self.addon_detail))
         # An app page and the first-run page have the window to themselves.
-        self.search_bar.setVisible(self.search_btn.isChecked() and page not in (self.detail, self.welcome))
+        self.search_bar.setVisible(self.search_btn.isChecked() and page not in (self.detail, self.welcome, self.addons_page, self.addon_detail))
         self.pill_w.setVisible(page is self.results and self.pillbar.count() > 0)
 
     def show_search(self, on):
@@ -1925,15 +2938,48 @@ class Store(QWidget):
         self.search.setFocus()
         self.search.selectAll()
 
-    def set_theme(self, tid, custom=None):
-        t = theme_by_id(tid, custom or self.cfg.get("custom_theme"))
-        apply_theme(t)
+    def apply_look(self):
+        """Colours, roundness and transparency from the settings, everywhere."""
+        theme = theme_by_id(self.cfg.get("theme", themes.DEFAULT_THEME), self.cfg)
+        apply_theme(theme)
+        set_shape(self.cfg, theme)
+        set_layout(self.cfg)
+        if bk.WINDOWS:
+            self.setWindowOpacity(WINDOW_ALPHA)
         QApplication.instance().setStyleSheet(build_qss())
-        self.cfg["theme"] = tid
+        self.fill_legend()
+        self.update()
+
+    def apply_settings(self):
+        """After settings changed in bulk (profile, reset, advanced editor)."""
+        self.order = bk.source_order(self.cfg)
+        self._src_on = set(prefs.get(self.cfg, "sources")) or set(bk.SOURCES)
+        icon_service().download = prefs.get(self.cfg, "fetch_icons")
+        icon_service().known.clear()
+        bk.save_config(self.cfg)
+        self.apply_look()
+        self.arrange()
+        self.rebuild_settings()
+
+    def rebuild_settings(self):
+        """The settings page is rebuilt so every control shows the current value, at the same scroll position."""
+        old = self.settings
+        idx, was, at = self.stack.indexOf(old), self.stack.currentWidget() is old, old.verticalScrollBar().value()
+        self.settings = Settings(self)
+        self.stack.insertWidget(idx, self.settings)
+        if was:
+            self.stack.setCurrentWidget(self.settings)
+            self.settings.refresh_summary()
+            QTimer.singleShot(0, lambda: self.settings.verticalScrollBar().setValue(at))
+        self.stack.removeWidget(old)
+        old.deleteLater()
+
+    def set_theme(self, tid, custom=None):
         if custom:
             self.cfg["custom_theme"] = custom
+        self.cfg["theme"] = tid
         bk.save_config(self.cfg)
-        self.fill_legend()
+        self.apply_look()
         cur = self.stack.currentWidget()
         if cur is self.home:
             self.build_home()
@@ -1943,15 +2989,8 @@ class Store(QWidget):
             self.render_results(self._query)
         elif cur is self.detail and self.detail.app:
             self.detail.show_app(self.detail.app, self.detail.pkg)
-        idx, was = self.stack.indexOf(self.settings), cur is self.settings
-        self.stack.removeWidget(self.settings)
-        self.settings.deleteLater()
-        self.settings = Settings(self)
-        self.stack.insertWidget(idx, self.settings)
-        if was:
-            self.stack.setCurrentWidget(self.settings)
-        self.update()
-        self.toast("Theme: " + t.get("label", tid))
+        self.rebuild_settings()
+        self.toast("Theme: " + theme_by_id(tid, self.cfg).get("label", tid))
 
     def theme_from_wallpaper(self):
         start = os.path.expanduser("~/Pictures/wallpapers")
@@ -1976,6 +3015,8 @@ class Store(QWidget):
     def go_back(self):
         if self.stack.currentWidget() is self.detail:
             self.stack.setCurrentWidget(self._prev if self._prev is not self.detail else self.home)
+        elif self.stack.currentWidget() is self.addon_detail:
+            self.stack.setCurrentWidget(self._addon_prev)
         elif self.stack.currentWidget() is self.category_page:
             self.stack.setCurrentWidget(self._category_prev)
 
@@ -1983,6 +3024,18 @@ class Store(QWidget):
         for k, b in self.nav.items():
             b.setChecked(k == key)
         self.queue_nav.setChecked(key == "queue")
+
+    def open_addon(self, addon):
+        self._addon_prev = self.stack.currentWidget()
+        self.stack.setCurrentWidget(self.addon_detail)
+        self.addon_detail.show_addon(addon)
+
+    def run_changes(self, changes, after=None):
+        def done(failed):
+            self.toast("Done." if not failed else "That did not work. The terminal below shows what happened.")
+            if after:
+                after()
+        self.run_steps(actions.plan(changes, self.cfg.get("remember_auth", True)), done)
 
     # ---- catalog
     def refresh_catalog(self, first=False, quiet=False):
@@ -2096,6 +3149,9 @@ class Store(QWidget):
         elif key == "updates":
             self.stack.setCurrentWidget(self.updates_page)
             self.build_updates()
+        elif key == "addons":
+            self.stack.setCurrentWidget(self.addons_page)
+            self.addons_page.build()
         elif key == "queue":
             self.stack.setCurrentWidget(self.queue_page)
             self.build_queue()
@@ -2110,11 +3166,30 @@ class Store(QWidget):
             pg.message("Preparing the app catalog…\nThis only happens once and takes a few seconds.")
             return
         pg.message("Loading your shelves…")
-        ids = self.cfg.get("interests") or [i[0] for i in bk.INTERESTS[:3]]
+        ids = [bk.OLD_INTERESTS.get(i, i) for i in self.cfg.get("interests") or [i[0] for i in bk.INTERESTS[:3]]]
+        favourites = prefs.favourites(self.cfg)
+        size = LAYOUT.shelf_size
+
         def work():
-            shelves = [bk.interest_shelf(i, 9) for i in ids[:5]]
-            return shelves, bk.trending_aur(9)
+            shelves = [bk.interest_shelf(i, size) for i in ids[:5]]
+            return shelves, bk.trending_aur(size), bk.favourite_apps(favourites)
         spawn(work, on_done=self.home_ready)
+        self.fetch_news()
+
+    def fetch_news(self):
+        """The front page shows cached news at once; a newer answer redraws it."""
+        if not prefs.get(self.cfg, "show_news") or LAYOUT.news == "none" or news.fresh() or self._news_busy:
+            return
+        self._news_busy = True
+        before = news.cached()
+
+        def done(res):
+            self._news_busy = False
+            if not isinstance(res, Exception) and res != before and self._home_data and self.stack.currentWidget() is self.home:
+                at = self.home.verticalScrollBar().value()
+                self.home_ready(self._home_data)
+                QTimer.singleShot(0, lambda: self.home.verticalScrollBar().setValue(at))
+        spawn(news.latest, on_done=done)
 
     def home_ready(self, res):
         pg = self.home
@@ -2122,58 +3197,173 @@ class Store(QWidget):
         if isinstance(res, Exception):
             pg.message(f"Could not load the catalog: {res}")
             return
-        shelves, trending = res
-        feats = [a for t, apps in shelves for a in apps[:1]]
-        if feats:
-            hero = Hero(feats, self.order, datetime.date.today().toordinal())
+        self._home_data = res
+        shelves, trending, favourites = res
+        items = news.cached() if prefs.get(self.cfg, "show_news") else []
+        feats, seen = [], set()
+        for _title, apps in shelves:                 # one per shelf first, then more, so there are always enough
+            for a in apps[:1]:
+                feats.append(a)
+                seen.add(a.key)
+        for _title, apps in shelves:
+            for a in apps[1:3]:
+                if len(feats) < 6 and a.key not in seen:
+                    feats.append(a)
+                    seen.add(a.key)
+
+        def heading(text):
+            pg.v.addSpacing(12)
+            pg.v.addWidget(lbl(text, "h2"))
+
+        style = LAYOUT.hero
+        if feats and style in ("carousel", "wide"):
+            wide = style == "wide"
+            hero = Hero(feats, self.order, datetime.date.today().toordinal(), 290 if wide else 230, 168 if wide else 128)
             hero.opened.connect(self.open_app)
             pg.v.addWidget(hero)
+        elif feats and style == "tilted":
+            heading("PICKED FOR YOU")
+            start = datetime.date.today().toordinal() % len(feats)
+            pg.v.addWidget(layouts_ui.tilted_suggestions((feats[start:] + feats[:start]), self.order, self.open_app))
+        elif len(feats) >= 3 and style == "mosaic":
+            tiles = layouts_ui.mosaic(feats, self.order, self.open_app)
+            if items and LAYOUT.news == "column":
+                row = QHBoxLayout()
+                row.setSpacing(14)
+                row.addWidget(tiles, 5)
+                side = layouts_ui.news_panel(items, 4, compact=True)
+                side.setFixedHeight(tiles.height())
+                row.addWidget(side, 2)
+                pg.v.addLayout(row)
+            else:
+                pg.v.addWidget(tiles)
+        if items and LAYOUT.news == "tilted":
+            heading("NEWS")
+            pg.v.addWidget(layouts_ui.tilted_news(items))
+        if items and LAYOUT.news == "ticker":
+            pg.v.addWidget(layouts_ui.NewsTicker(items))
+        if prefs.get(self.cfg, "show_sunshine_ad"):
+            pg.v.addWidget(SunshineCard(self))
+
         pg.v.addSpacing(12)
-        pg.v.addWidget(lbl("Categories", "h2"))
-        tiles = TileFlow()
-        for iid, emoji, label, _names, _cats in bk.INTERESTS:
-            tile = CategoryTile(iid, emoji, label)
-            tile.clicked.connect(lambda _, i=iid: self.open_category(i))
-            tiles.add(tile)
-        pg.v.addWidget(tiles)
+        bar = QHBoxLayout()
+        bar.addWidget(lbl("CATEGORIES" if LAYOUT.id == "gaming" else "Categories", "h2"))
+        bar.addStretch(1)
+        lucky = QPushButton("🎲  Surprise me")
+        lucky.setObjectName("pill")
+        lucky.clicked.connect(lambda _: self.surprise())
+        bar.addWidget(lucky)
+        pg.v.addLayout(bar)
+        pg.v.addWidget(self.category_block())
+
+        if favourites:
+            heading("♥  Your favourites")
+            pg.cards(favourites, self.order, self.open_app)
+        if items and LAYOUT.news == "panel":
+            pg.v.addSpacing(12)
+            pg.v.addWidget(layouts_ui.news_panel(items, 4))
         for title, apps in shelves:
             if apps:
-                pg.v.addSpacing(10)
-                pg.v.addWidget(lbl(title, "h2"))
+                heading(title.upper() if LAYOUT.id == "gaming" else title)
                 pg.cards(apps, self.order, self.open_app)
         if trending:
-            pg.v.addSpacing(10)
-            pg.v.addWidget(lbl("🔥  Trending in the AUR", "h2"))
+            heading("🔥  Trending in the AUR")
             pg.cards(trending, self.order, self.open_app)
         pg.end()
 
-    def open_category(self, iid):
-        self._category_prev = self.stack.currentWidget()
+    def category_block(self) -> QWidget:
+        entries = [(c.id, c.emoji, c.label) for c in categories.CATEGORIES]
+        entries.append(("addons", "✨", "Themes & wallpapers" if not bk.WINDOWS else "Wallpapers"))
+
+        def opener(iid):
+            return (lambda *_: self.go("addons")) if iid == "addons" else (lambda *_, i=iid: self.open_category(i))
+        if LAYOUT.categories == "chips":
+            row = FlowRow()
+            for iid, emoji, label in entries:
+                b = QPushButton((label if LAYOUT.id == "minimal" else f"{emoji}  {label}").replace("&", "&&"))
+                b.setObjectName("pill")
+                b.clicked.connect(opener(iid))
+                row.add(b)
+            return row
+        if LAYOUT.categories == "tilted":
+            grid = layouts_ui.TiltGrid(210)
+            for iid, emoji, label in entries:
+                card = layouts_ui.TiltCard(f"{emoji}  {label}", tint=TILE_COLORS.get(iid, "#68737d"), height=62, centred=True)
+                card.clicked.connect(opener(iid))
+                grid.add(card)
+            return grid
+        tiles = TileFlow()
+        for iid, emoji, label in entries:
+            tile = CategoryTile(iid, emoji, label)
+            tile.clicked.connect(opener(iid))
+            tiles.add(tile)
+        return tiles
+
+    def open_category(self, iid, sub=""):
+        if self.stack.currentWidget() is not self.category_page:
+            self._category_prev = self.stack.currentWidget()
         pg = self.category_page
+        top = categories.get(iid)
         pg.clear()
         pg.message("Loading…")
+        pg.end()
         self.stack.setCurrentWidget(pg)
         self.check_nav("")
-        self._category = iid
+        self._category = (iid, sub)
 
         def done(res):
-            if self._category != iid:
+            if self._category != (iid, sub):
                 return
             pg.clear()
             if isinstance(res, Exception):
                 pg.message(f"Could not load this category: {res}")
+                pg.end()
                 return
             title, apps = res
-            pg.heading(title, f"{len(apps)} picks")
-            pg.cards(apps, self.order, self.open_app)
+            pg.heading(f"{top.emoji}  {top.label}")
+            if top.subs:
+                row = FlowRow()
+                for node_id, label in [("", "All")] + [(x.id, x.label) for x in top.subs]:
+                    b = QPushButton(label.replace("&", "&&"))
+                    b.setObjectName("pill")
+                    b.setCheckable(True)
+                    b.setChecked(node_id == sub)
+                    b.clicked.connect(lambda _, n=node_id: self.open_category(iid, n))
+                    row.add(b)
+                pg.v.addWidget(row)
+            if apps:
+                pg.cards(apps, self.order, self.open_app)
+            else:
+                pg.message("Nothing in this category yet. The catalogue may still be loading.")
             pg.end()
-        spawn(bk.interest_shelf, iid, 48, on_done=done)
+        spawn(bk.category_apps, iid, sub, 90, on_done=done)
 
     # ---- the queue
     def save_queue(self):
         self.cfg["queue"] = [dataclasses.asdict(c) for c in self.queue]
         bk.save_config(self.cfg)
         self.sync_queue_button()
+
+    def offer_apps(self, profile_name, missing, foreign):
+        note = f" {foreign} come from sources this system does not have." if foreign else ""
+        if not missing:
+            self.toast(f"“{profile_name}” is loaded. All of its apps are already here.{note}")
+            return
+        names = ", ".join(a["label"] for a in missing[:12]) + ("…" if len(missing) > 12 else "")
+        if QMessageBox.question(self, "Apps from this profile",
+                                f"{len(missing)} app(s) are not installed:\n{names}\n\nAdd them to the queue? You can review the queue "
+                                f"before anything is installed.{note}") != QMessageBox.StandardButton.Yes:
+            return
+        self.queue_apps(missing)
+
+    def queue_apps(self, apps):
+        have = {c.key for c in self.queue}
+        for a in apps:
+            change = actions.Change(a["source"], a["ref"], a["label"])
+            if change.key not in have:
+                self.queue.append(change)
+        self.save_queue()
+        self.go("queue")
 
     def sync_queue_button(self):
         n = len(self.queue)
@@ -2205,8 +3395,9 @@ class Store(QWidget):
     def build_queue(self):
         pg = self.queue_page
         pg.clear()
-        pg.heading("Queue", "Collect what you want to change, then apply it in one go. Packages that need your password are "
-                   "installed together, so you are asked once for them.")
+        pg.heading("Queue", "Collect what you want to change, then apply it in one go. " + (
+            "Windows may ask for permission for each installer." if bk.WINDOWS else
+            "Packages that need your password are installed together, so you are asked once for them."))
         if not self.queue:
             pg.message("Nothing is queued.\nPress + next to an app, or “Add to queue” on its page.")
             pg.end()
@@ -2296,7 +3487,7 @@ class Store(QWidget):
             self.toast(step.title + "…")
 
         def ended(step, code):
-            if code == 0:
+            if code == 0 or code in step.ok_codes:
                 if step_done:
                     step_done(step)
             else:
@@ -2338,7 +3529,7 @@ class Store(QWidget):
     def build_updates(self):
         pg = self.updates_page
         pg.clear()
-        pg.heading("Updates", "One button updates the system, the AUR and Flatpak together. The terminal below shows everything that happens.", "KEEP IT FRESH")
+        pg.heading("Updates", UPDATE_TEXT, "KEEP IT FRESH")
         b = QPushButton("⟳  Update everything now")
         b.setObjectName("primary")
         b.setFixedWidth(280)
@@ -2351,7 +3542,7 @@ class Store(QWidget):
             if self.stack.currentWidget() is not pg:
                 return
             pg.clear()
-            pg.heading("Updates", "One button updates the system, the AUR and Flatpak together. The terminal below shows everything that happens.", "KEEP IT FRESH")
+            pg.heading("Updates", UPDATE_TEXT, "KEEP IT FRESH")
             b2 = QPushButton("⟳  Update everything now")
             b2.setObjectName("primary")
             b2.setFixedWidth(280)
@@ -2363,7 +3554,8 @@ class Store(QWidget):
                 total = sum(len(v) for v in res.values())
                 pg.v.addSpacing(6)
                 pg.v.addWidget(lbl("Everything is up to date." if not total else f"{total} updates available", "h2"))
-                for title, key in (("System packages", "pacman"), ("AUR packages", "aur"), ("Flatpak apps", "flatpak")):
+                for title, key in (("System packages", "pacman"), ("AUR packages", "aur"), ("Flatpak apps", "flatpak"),
+                                   ("Windows apps (winget)", "winget")):
                     items = res.get(key, [])
                     if items:
                         pg.v.addWidget(lbl(f"{title}  ·  {len(items)}", "h3"))
@@ -2372,7 +3564,8 @@ class Store(QWidget):
                         box.setStyleSheet("font-family: monospace; font-size: 12px;")
                         pg.v.addWidget(box)
                 self._updates = res
-                self.nav["updates"].setText("Updates" + (f"  {total}" if total else ""))
+                self.update_count = total
+                self.label_nav()
             pg.end()
         spawn(bk.list_updates, on_done=done)
 
@@ -2402,8 +3595,14 @@ class Store(QWidget):
 
     def start_snap(self, q):
         """Snap Store results arrive after the local ones are on screen (a live request must never delay the catalogue)."""
-        if not shutil.which("snap"):
-            return
+        if bk.WINDOWS:
+            if not prefs.get(self.cfg, "msstore_search"):
+                return
+            source, search, args = "msstore", bk.msstore_search, (q,)
+        else:
+            if not shutil.which("snap"):
+                return
+            source, search, args = "snap", bk.snap_extra, (q, [])
         def fin(extra):
             if q != self._query or isinstance(extra, Exception) or not extra or not isinstance(self._results, list):
                 return
@@ -2413,9 +3612,9 @@ class Store(QWidget):
                 if a is None:
                     a = by_key[k] = bk.App(k)
                     self._results.append(a)
-                a.items.setdefault("snap", p)
+                a.items.setdefault(source, p)
             self._keep_scroll(lambda: self.render_results(q))
-        spawn(bk.snap_extra, q, [], on_done=fin)
+        spawn(search, *args, on_done=fin)
 
     def show_results(self, q, res, ms=0):
         if isinstance(res, bk.NoCatalog):
@@ -2528,7 +3727,8 @@ class Store(QWidget):
                 return
             n = sum(len(v) for v in res.values())
             self._updates = res
-            self.nav["updates"].setText("Updates" + (f"  {n}" if n else ""))
+            self.update_count = n
+            self.label_nav()
             self.update_btn.setText("⟳  Update all" + (f"  ({n})" if n else ""))
         spawn(bk.list_updates, on_done=done)
 
@@ -2583,14 +3783,30 @@ class Store(QWidget):
 
 
 def main():
+    layouts_ui.init(sys.modules[__name__])
     app = QApplication(sys.argv)
     app.setDesktopFileName("sunshine-store")
+    if bk.WINDOWS:                                     # its own taskbar entry and icon, not Python's
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("tak0dan.SunshineStore")
+        app.setWindowIcon(QIcon(os.path.join(os.path.dirname(os.path.abspath(__file__)), "sunshine-store.png")))
     cfg0 = bk.load_config()
     tid = sys.argv[sys.argv.index("--theme") + 1] if "--theme" in sys.argv else cfg0.get("theme", themes.DEFAULT_THEME)
-    apply_theme(theme_by_id(tid, cfg0.get("custom_theme")))
+    if "--layout" in sys.argv:
+        cfg0["layout"] = sys.argv[sys.argv.index("--layout") + 1]
+    first = theme_by_id(tid, cfg0)
+    apply_theme(first)
+    set_shape(cfg0, first)
+    set_layout(cfg0)
     app.setStyleSheet(build_qss())
     app.setFont(QFont("Inter", 10))
     w = Store()
+    if "--theme" in sys.argv:
+        w.cfg["theme"] = tid
+    if "--layout" in sys.argv:
+        w.cfg["layout"] = cfg0["layout"]
+    if bk.WINDOWS:
+        w.setWindowOpacity(WINDOW_ALPHA)
     if "--size" in sys.argv:
         sw, sh = sys.argv[sys.argv.index("--size") + 1].split("x")
         w.resize(int(sw), int(sh))
@@ -2598,12 +3814,17 @@ def main():
     if "--shot" in sys.argv:                          # test helper
         arg = lambda k, d="": sys.argv[sys.argv.index(k) + 1] if k in sys.argv else d  # noqa: E731
         out, page, q = arg("--shot"), arg("--page", "home"), arg("--query")
+        if arg("--scroll"):
+            QTimer.singleShot(int(arg("--wait", "9000")) - 1500,
+                              lambda: w.stack.currentWidget().verticalScrollBar().setValue(int(arg("--scroll"))))
         def setup():
             w.cfg.setdefault("interests", ["games", "create", "media"]) if page != "onboarding" else None
             if page == "onboarding":
                 w.show_onboarding()
             elif page == "settings":
                 w.go("settings")
+                if q:                                 # "settings" --query 900 scrolls down
+                    QTimer.singleShot(900, lambda: w.settings.verticalScrollBar().setValue(int(q)))
             elif page == "queue":
                 w.queue = [actions.Change("pacman", "htop", "htop"), actions.Change("flatpak", "com.spotify.Client", "Spotify"),
                            actions.Change("aur", "netflix", "Netflix"), actions.Change("pacman", "nano", "nano", True)]
@@ -2611,7 +3832,11 @@ def main():
                 w.save_queue = lambda: w.sync_queue_button()
                 w.go("queue")
             elif page == "category":
-                w.open_category("games")
+                w.open_category(q or "games")
+            elif page in ("addons", "addon"):
+                w.go("addons")
+                if page == "addon":
+                    QTimer.singleShot(5000, lambda: w.addons_page.found and w.open_addon(w.addons_page.found[0]))
             elif page == "installed":
                 w.go("installed")
             elif page == "updates":
@@ -2654,4 +3879,7 @@ def main():
 
 
 if __name__ == "__main__":
+    if "--tui" in sys.argv:
+        import tui
+        sys.exit(tui.main([a for a in sys.argv[1:] if a != "--tui"]))
     sys.exit(main())

@@ -14,10 +14,14 @@ import io
 import json
 import os
 import re
+import sqlite3
 import subprocess
+import sys
+import tempfile
 import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
+import zipfile
 
 from identity import normalize
 
@@ -243,5 +247,80 @@ class AppImage(Source):
         return rows, new
 
 
+# ------------------------------------------------------------------------------------------------ winget (Windows)
+WINGET_INDEX = "https://cdn.winget.microsoft.com/cache/source2.msix"
+_WINGET_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]*$")
+
+
+def categories_for_tags(tags: set) -> str:
+    """winget has free-form tags; translate them into the freedesktop names the category pages use."""
+    import categories
+
+    found = []
+    for top in categories.CATEGORIES:
+        subs = [s for s in top.subs if s.cats and tags.intersection(s.tags)]
+        if subs or tags.intersection(top.tags):
+            found += [top.cats[0]] if top.cats else []
+            found += [s.cats[0] for s in subs]
+    return ",".join(dict.fromkeys(found))
+
+
+def parse_winget_index(path: str, icons: dict) -> list:
+    """Rows from the index database inside winget's published source package."""
+    db = sqlite3.connect(path)
+    try:
+        tags: dict = {}
+        for package, tag in db.execute("SELECT m.package, t.tag FROM tags2_map m JOIN tags2 t ON t.rowid = m.tag"):
+            tags.setdefault(package, []).append(tag)
+        rows = []
+        for rowid, pid, name, moniker, version in db.execute("SELECT rowid, id, name, moniker, latest_version FROM packages"):
+            if not pid or not _WINGET_ID.match(pid):
+                continue
+            mine = {t.lower() for t in tags.get(rowid, [])}
+            words = [t for t in sorted(mine) if t.isascii()][:5]
+            publisher = pid.split(".")[0]
+            key = normalize(name or pid)
+            rows.append(row("winget", pid, version or "", " · ".join([f"by {publisher}", ", ".join(words)]).strip(" ·"),
+                            repo="winget", maintainer=publisher, icon=icons.get(key, ""), cats=categories_for_tags(mine),
+                            is_app=1, title=name or pid, key=key))
+        return rows
+    finally:
+        db.close()
+
+
+class Winget(Source):
+    """winget publishes its whole index as a small signed package holding an SQLite database."""
+    name, label, min_rows, min_interval = "winget", "Reading the winget index…", 1000, 12 * 3600
+
+    def _flathub_icons(self) -> dict:
+        """winget has almost no icons. Flathub publishes icons for many of the same programs."""
+        try:
+            rows, _ = Flathub().fetch(None, True)
+        except Exception:                                   # icons are optional: never fail the catalogue
+            return {}
+        return {r[3]: r[14] for r in rows if r[14]}
+
+    def fetch(self, validator, force=False):
+        data, new = _http(WINGET_INDEX, validator, force)
+        if data is None:
+            return UNCHANGED, None
+        with tempfile.TemporaryDirectory() as tmp:
+            try:
+                with zipfile.ZipFile(io.BytesIO(data)) as package:
+                    blob = package.read("Public/index.db")
+                path = os.path.join(tmp, "index.db")
+                with open(path, "wb") as f:
+                    f.write(blob)
+                rows = parse_winget_index(path, self._flathub_icons())
+            except (zipfile.BadZipFile, KeyError, sqlite3.Error, OSError) as e:
+                raise SourceUnavailable(f"bad winget index: {e}")
+        return rows, new
+
+
 def default_sources() -> list:
+    if sys.platform == "win32":
+        # Flathub is only worth indexing when Flatpak was enabled in WSL (`sunstore enable flatpak`).
+        from uni import backends as unib
+
+        return [Winget(), Flathub()] if unib.FlatpakBackend().available() else [Winget()]
     return [Pacman(), Aur(), Flathub(), AppImage()]

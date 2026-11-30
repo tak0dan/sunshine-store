@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sunshine Store</title>
+<meta name="description" content="One app store for Arch Linux and Windows: pacman, AUR, Flatpak, AppImage, Snap, winget and the Microsoft Store. In a window or in the terminal.">
+<link rel="icon" href="img/icon.png">
+<style>
+:root{--bg:#101521;--surface:#171d2b;--primary:#e2b977;--text:#e9e2d3;--accent:#c18f55;--r:12px;
+  --dim:color-mix(in srgb,var(--text) 68%,var(--bg));--line:color-mix(in srgb,var(--primary) 28%,transparent);
+  --soft:color-mix(in srgb,var(--text) 7%,transparent);--btn:color-mix(in srgb,var(--accent) 55%,var(--surface))}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:radial-gradient(1000px 600px at 10% -10%,color-mix(in srgb,var(--accent) 22%,transparent),transparent),var(--bg);
+  color:var(--text);font:15px/1.55 Inter,"Noto Sans",system-ui,sans-serif;transition:background-color .35s,color .35s}
+a{color:var(--primary)}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+header.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+header.top .wrap{display:flex;align-items:center;gap:18px;min-height:62px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;margin-right:auto}
+.logo img{width:30px;height:30px}
+header.top a.l{text-decoration:none;color:var(--dim);font-weight:600}
+header.top a.l:hover{color:var(--text)}
+button{font:inherit;color:var(--text);background:var(--soft);border:1px solid var(--line);border-radius:var(--r);padding:8px 16px;cursor:pointer}
+button:hover{border-color:var(--primary)}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+button.get{background:var(--btn);border-color:var(--primary);font-weight:700}
+button.big{font-size:17px;padding:13px 34px;border-radius:999px}
+.hero{text-align:center;padding:64px 0 28px}
+.hero h1{font-size:clamp(32px,5.4vw,58px);line-height:1.08;margin:0 0 14px;letter-spacing:-.02em}
+.hero h1 em{color:var(--primary);font-style:normal}
+.hero p{max-width:700px;margin:0 auto 24px;color:var(--dim);font-size:18px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.chip{border:1px solid var(--line);border-radius:999px;padding:4px 13px;font-size:13px;color:var(--dim)}
+h2{font-size:28px;margin:64px 0 6px}
+.sub{color:var(--dim);margin:0 0 18px}
+.controls{display:grid;gap:14px;margin:0 0 18px}
+.control{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.control>span{width:74px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.control button.on{background:color-mix(in srgb,var(--primary) 22%,transparent);border-color:var(--primary);color:var(--primary);font-weight:700}
+.swatch{width:34px;height:34px;padding:0;border-radius:50%;border:2px solid var(--line)}
+.swatch.on{border-color:var(--text);box-shadow:0 0 0 3px var(--primary)}
+input[type=range]{accent-color:var(--primary);width:220px}
+/* ------------- the live preview ------------- */
+.stage{border:1px solid var(--line);border-radius:calc(var(--r) + 6px);overflow:hidden;box-shadow:0 30px 70px #0007;
+  background:repeating-linear-gradient(45deg,#8883 0 14px,#8881 14px 28px)}
+.win{display:grid;grid-template-columns:auto 1fr;height:620px;background:color-mix(in srgb,var(--bg) var(--opacity,100%),transparent)}
+.side{display:none;flex-direction:column;gap:4px;padding:12px;border-right:1px solid var(--line);background:var(--soft)}
+.side .brand{font:italic 700 20px Georgia,serif;color:var(--primary);padding:4px 10px 12px}
+.main{display:flex;flex-direction:column;min-width:0;min-height:0;grid-column:2}
+.bar{display:flex;align-items:center;justify-content:center;gap:4px;padding:10px 14px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--surface) 70%,transparent)}
+.bar .q{margin-left:auto}
+.tab{border:0;background:transparent;color:var(--dim);font-weight:600;font-size:13px;padding:6px 14px;border-radius:999px;white-space:nowrap}
+.tab.on{background:color-mix(in srgb,var(--primary) 20%,transparent);color:var(--primary)}
+.page{flex:1;overflow:auto;padding:16px max(16px,calc((100% - var(--page,960px))/2))}
+.dock{display:none;justify-content:center;gap:6px;padding:8px;border-top:1px solid var(--line);background:color-mix(in srgb,var(--surface) 70%,transparent)}
+.pv-h{margin:16px 0 8px;font-weight:800;font-size:16px;color:var(--primary)}
+.feature{display:flex;gap:22px;align-items:center;padding:24px;border:1px solid var(--line);border-radius:calc(var(--r) + 4px);
+  background:linear-gradient(120deg,color-mix(in srgb,var(--primary) 28%,var(--surface)),var(--surface))}
+.feature .ic{width:92px;height:92px;font-size:46px}
+.feature b{font-size:26px;display:block}
+.ic{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:var(--r);color:#fff;font-weight:800;font-size:20px}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(var(--card,230px),1fr))}
+.card{display:flex;gap:12px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:var(--r);background:color-mix(in srgb,var(--surface) 82%,transparent);min-width:0}
+.card div{min-width:0}
+.card b,.card small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card small{color:var(--dim);font-size:12px}
+.tiles{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+.tile{padding:17px 8px;text-align:center;color:#fff;font-weight:800;font-size:13px;border-radius:var(--r)}
+.cchips{display:flex;flex-wrap:wrap;gap:6px}
+.cchips span{border:1px solid var(--line);border-radius:var(--r);padding:5px 11px;font-size:12px;background:var(--soft)}
+.news{border:1px solid var(--line);border-radius:var(--r);padding:12px 16px;background:color-mix(in srgb,var(--surface) 70%,transparent)}
+.news p{margin:6px 0;font-size:13px}.news small{display:block;color:var(--dim);font-size:10px;letter-spacing:.14em;text-transform:uppercase}
+.slant{display:grid;grid-template-columns:repeat(4,1fr);gap:0}
+.slant>div{clip-path:polygon(22px 0,100% 0,calc(100% - 22px) 100%,0 100%);margin-right:-14px;padding:14px 30px 14px 34px;min-height:132px;display:flex;flex-direction:column;justify-content:flex-end;gap:3px;color:#fff;font-style:italic;font-weight:800;transition:filter .2s}
+.slant>div:hover{filter:brightness(1.25)}
+.slant small{font-size:10px;letter-spacing:.18em;color:#ffe9a8;font-style:normal}
+.slant .ic{margin-bottom:auto}
+.slant.tiles-s{grid-template-columns:repeat(6,1fr);row-gap:8px}
+.slant.tiles-s>div{min-height:54px;justify-content:center;text-align:center;padding:6px 24px;font-size:12px}
+.mosaic{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:10px}
+.story{border:1px solid var(--line);border-radius:var(--r);padding:18px;display:flex;flex-direction:column;justify-content:flex-end;min-height:230px;background:linear-gradient(150deg,color-mix(in srgb,var(--primary) 24%,var(--surface)),var(--surface))}
+.story b{font:700 24px Georgia,serif}
+.stack{display:grid;gap:10px}.stack .story{min-height:0}.stack .story b{font-size:17px}
+.ticker{border:1px solid var(--line);border-radius:var(--r);padding:7px 14px;font-size:13px;color:var(--dim);margin-bottom:8px}
+/* layout variants */
+[data-layout=classic] .side,[data-layout=gaming] .side,[data-layout=compact] .side{display:flex}
+[data-layout=classic] .bar .tab,[data-layout=gaming] .bar .tab,[data-layout=compact] .bar .tab,[data-layout=dock] .bar .tab{display:none}
+[data-layout=classic] .side{width:180px}
+[data-layout=classic] .pv-h,[data-layout=magazine] .pv-h{font-family:Georgia,serif;font-size:21px}
+[data-layout=classic] .card{border-radius:calc(var(--r)/4);border-color:var(--primary)}
+[data-layout=gaming] .side,[data-layout=compact] .side{width:62px;align-items:center}
+[data-layout=gaming] .side .tab,[data-layout=compact] .side .tab{font-size:18px;padding:9px}
+[data-layout=gaming] .side{background:#0006;border-right:2px solid var(--primary)}
+[data-layout=gaming] .pv-h{text-transform:uppercase;font-style:italic;letter-spacing:.1em}
+[data-layout=gaming] .card{flex-direction:column;text-align:center;padding:18px 8px;border-bottom:4px solid var(--primary);border-radius:calc(var(--r)/2);font-style:italic}
+[data-layout=gaming] .card div{width:100%}
+[data-layout=gaming] .card .ic{width:70px;height:70px;font-size:30px}
+[data-layout=gaming] .page{--page:1100px;--card:130px}
+[data-layout=sleek] .tab,[data-layout=minimal] .tab,[data-layout=magazine] .tab{border-radius:0;border-bottom:2px solid transparent;background:transparent}
+[data-layout=sleek] .tab.on,[data-layout=minimal] .tab.on,[data-layout=magazine] .tab.on{border-bottom-color:var(--primary)}
+[data-layout=sleek] .card{border:0;background:var(--soft);border-radius:calc(var(--r) + 6px);padding:16px}
+[data-layout=sleek] .feature{padding:44px 30px}
+[data-layout=minimal] .bar{background:transparent;border:0}
+[data-layout=minimal] .page{--page:620px}
+[data-layout=minimal] .grid{grid-template-columns:1fr;gap:0}
+[data-layout=minimal] .card{border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;padding:8px 2px}
+[data-layout=minimal] .ic{width:32px;height:32px;font-size:15px}
+[data-layout=minimal] .pv-h{color:var(--dim);font-size:13px}
+[data-layout=magazine] .grid{--card:250px}
+[data-layout=magazine] .card{flex-direction:column;align-items:flex-start;padding:18px}
+[data-layout=compact] .page{--page:1200px;--card:170px}
+[data-layout=compact] .card{padding:6px 9px;gap:8px}
+[data-layout=compact] .ic{width:30px;height:30px;font-size:14px}
+[data-layout=dock] .dock{display:flex}
+[data-layout=dock] .dock .tab{display:flex;flex-direction:column;align-items:center}
+/* ------------- gallery, features, get ------------- */
+.gallery{display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(330px,1fr))}
+figure{margin:0;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--surface)}
+figure img{display:block;width:100%;height:auto;cursor:zoom-in}
+figcaption{padding:10px 14px;font-size:14px}figcaption span{display:block;color:var(--dim);font-size:13px}
+.features{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.feat{border:1px solid var(--line);border-radius:var(--r);padding:18px;background:color-mix(in srgb,var(--surface) 70%,transparent)}
+.feat h3{margin:0 0 6px;font-size:17px}.feat p{margin:0;color:var(--dim);font-size:14px}
+dialog{border:1px solid var(--primary);border-radius:calc(var(--r) + 4px);background:var(--surface);color:var(--text);width:min(720px,94vw);padding:22px}
+dialog::backdrop{background:#000a}
+dialog.zoom{width:min(1400px,96vw);padding:6px}dialog.zoom img{width:100%;display:block}
+.os{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.os button.on{background:var(--btn);border-color:var(--primary);font-weight:700}
+.cmd{display:flex;gap:10px;align-items:flex-start;background:#0e1016;color:#e8c98e;border-radius:var(--r);padding:12px 12px 12px 16px;margin:8px 0}
+.cmd pre{margin:0;flex:1;white-space:pre-wrap;word-break:break-all;font:13px/1.6 "JetBrains Mono",ui-monospace,monospace}
+.cmd button{padding:5px 12px;font-size:13px;color:#e8e8e8;background:#ffffff14;border-color:#ffffff30}
+.note{color:var(--dim);font-size:13px}
+footer{margin:70px 0 0;padding:26px 0 40px;border-top:1px solid var(--line);color:var(--dim);font-size:14px}
+@media (max-width:760px){header.top a.l{display:none}.win{height:560px;grid-template-columns:1fr}.main{grid-column:1}.side{display:none!important}.bar .tab{display:none!important}.dock{display:flex}
+  .slant{grid-template-columns:repeat(2,1fr)}.slant.tiles-s{grid-template-columns:repeat(2,1fr)}.mosaic{grid-template-columns:1fr}.gallery{grid-template-columns:1fr}.control>span{width:100%}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="logo"><img src="img/icon.png" alt="">Sunshine Store</div>
+  <a class="l" href="#try">Try it</a><a class="l" href="#layouts">Layouts</a><a class="l" href="#features">Features</a>
+  <a class="l" href="https://github.com/tak0dan/sunshine-store">GitHub</a>
+  <button class="get" data-get>Get</button>
+</div></header>
+
+<main class="wrap">
+<section class="hero">
+  <h1>Every package source.<br><em>One store.</em></h1>
+  <p>An app store for Arch Linux and Windows, built on the UNI package manager. Use it in a window or in the terminal, and make it look the way you like.</p>
+  <p><button class="get big" data-get>Get Sunshine Store</button></p>
+  <div class="chips"><span class="chip">pacman</span><span class="chip">AUR</span><span class="chip">Flatpak</span><span class="chip">AppImage</span><span class="chip">Snap</span><span class="chip">winget</span><span class="chip">Microsoft Store</span></div>
+  <p class="note" id="version"></p>
+</section>
+
+<h2 id="try">Try the looks</h2>
+<p class="sub">A live preview: pick a layout, a theme and how round the corners are. It is a sketch of the app; the real screenshots are below.</p>
+<div class="controls">
+  <div class="control"><span>Layout</span><div class="control" id="layout-buttons"></div></div>
+  <div class="control"><span>Theme</span><div class="control" id="theme-buttons"></div></div>
+  <div class="control"><span>Corners</span><input type="range" id="radius" min="0" max="24" value="12" aria-label="Corner roundness"><output id="radius-out">12 px</output></div>
+  <p class="sub" id="about" aria-live="polite"></p>
+</div>
+<div class="stage" aria-label="Preview of the store"><div class="win" id="win">
+  <nav class="side" id="side"></nav>
+  <div class="main"><div class="bar" id="topbar"></div><div class="page" id="page"></div><div class="dock" id="dock"></div></div>
+</div></div>
+
+<h2 id="layouts">Eight layouts</h2>
+<p class="sub">Screenshots of the app itself. Click one to enlarge it.</p>
+<div class="gallery" id="gallery"></div>
+
+<h2>In the terminal</h2>
+<p class="sub"><code>sunshine-store-tui</code>: the whole store, with the same catalogue, queue, add-ons, profiles and themes.</p>
+<div class="gallery">
+  <figure><img loading="lazy" src="img/tui-explore.webp" alt="Terminal interface, browsing a category"><figcaption>Categories<span>Browse, queue with <b>a</b>, install with <b>i</b>.</span></figcaption></figure>
+  <figure><img loading="lazy" src="img/tui-detail.webp" alt="Terminal interface, an app's details"><figcaption>An app<span>Choose the source and see the command.</span></figcaption></figure>
+  <figure><img loading="lazy" src="img/tui-addons.webp" alt="Terminal interface, add-ons"><figcaption>Add-ons<span>Themes and wallpapers from the KDE Store.</span></figcaption></figure>
+</div>
+
+<h2 id="features">What is inside</h2>
+<div class="features">
+  <div class="feat"><h3>A queue that batches</h3><p>Collect installs and removals and apply them together. On Arch, everything that needs root goes into one privileged call. Your password is never stored.</p></div>
+  <div class="feat"><h3>Windows too</h3><p>winget first, then the Microsoft Store, then Flatpak through WSL. Update all of them with one button.</p></div>
+  <div class="feat"><h3>Categories</h3><p id="cat-count"></p></div>
+  <div class="feat"><h3>Add-ons</h3><p id="addon-list"></p></div>
+  <div class="feat"><h3>Profiles</h3><p>Save your settings, themes and app list, export them, and set up the next computer. Loading a profile only queues apps; you decide what installs.</p></div>
+  <div class="feat"><h3>Yours to change</h3><p>Layouts, themes you can import and export, corner roundness, transparency, source order, favourites and news.</p></div>
+</div>
+<div class="gallery" style="margin-top:18px">
+  <figure><img loading="lazy" src="img/store-addons.webp" alt="The add-ons page"><figcaption>Add-ons</figcaption></figure>
+  <figure><img loading="lazy" src="img/store-categories.webp" alt="A category with its subcategories"><figcaption>Categories</figcaption></figure>
+  <figure><img loading="lazy" src="img/store-queue.webp" alt="The queue and the commands it will run"><figcaption>The queue shows what will run</figcaption></figure>
+</div>
+
+<footer>
+  <p>Sunshine Store is free software under the <a href="https://github.com/tak0dan/sunshine-store/blob/main/LICENSE">GPL-3.0-or-later</a>.
+  Built on <a href="https://github.com/tak0dan/UNI-pkg-manager">UNI</a>. Also from the same makers:
+  <a href="https://tak0dan.github.io/sunshineos-site/">Sunshine OS</a>.</p>
+</footer>
+</main>
+
+<dialog id="get" aria-labelledby="get-title">
+  <form method="dialog" style="float:right"><button aria-label="Close">✕</button></form>
+  <h2 id="get-title" style="margin:0">Get Sunshine Store</h2>
+  <div class="os" id="os-buttons" role="tablist"></div>
+  <div id="steps"></div>
+</dialog>
+<dialog class="zoom" id="zoom"><img alt=""></dialog>
+
+<script src="data.js"></script>
+<script>
+(function(){
+"use strict";
+var S=window.STORE, $=function(i){return document.getElementById(i)};
+function el(tag,cls,text){var n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n}
+function save(k,v){try{localStorage.setItem("ss-"+k,v)}catch(e){}}
+function load(k){try{return localStorage.getItem("ss-"+k)}catch(e){return null}}
+var params=new URLSearchParams(location.search);
+var layout=params.get("layout")||load("layout")||"modern", theme=params.get("theme")||load("theme")||"sunshine-dusk";
+if(!S.layouts.some(function(l){return l.id===layout}))layout="modern";
+if(!S.themes.some(function(t){return t.id===theme}))theme="sunshine-dusk";
+
+/* ---- preview ---- */
+var APPS=[["Firefox","Web browser","#e66000"],["VLC","Plays everything","#e85e00"],["Steam","Games","#1b4a7a"],["Krita","Digital painting","#b0368c"],
+  ["Blender","3D creation","#e87d0d"],["Spotify","Music streaming","#1db954"],["GIMP","Image editing","#6d6253"],["OBS Studio","Recording and live","#302e31"]];
+function icon(a){var i=el("span","ic",a[0][0]);i.style.background=a[2];return i}
+function card(a){var c=el("div","card");c.appendChild(icon(a));var d=el("div");d.appendChild(el("b",null,a[0]));d.appendChild(el("small",null,a[1]));c.appendChild(d);return c}
+var NEWS=[["Sunshine Store","New layouts and a terminal interface"],["Sunshine OS","Release notes"],["Arch Linux","Distribution news appears here"]];
+function newsBox(){var n=el("div","news");n.appendChild(el("div","pv-h","News"));NEWS.forEach(function(x){var p=el("p");p.appendChild(el("small",null,x[0]));p.appendChild(document.createTextNode(x[1]));n.appendChild(p)});return n}
+function slant(items,extra){var g=el("div","slant"+(extra||""));items.forEach(function(x){var d=el("div");d.style.background="linear-gradient(135deg,"+x.color+",#000a),"+x.color;
+  if(x.icon)d.appendChild(icon(x.icon));if(x.kicker)d.appendChild(el("small",null,x.kicker));d.appendChild(el("span",null,x.title));g.appendChild(d)});return g}
+var TINT=["#6d28d9","#0f766e","#c2410c","#1d4ed8"];
+function renderPage(L){
+  var p=$("page");p.textContent="";
+  function heading(t){p.appendChild(el("div","pv-h",t))}
+  if(L.hero==="carousel"||L.hero==="wide"){var f=el("div","feature");f.appendChild(icon(APPS[2]));var d=el("div");d.appendChild(el("b",null,"Steam"));d.appendChild(el("div",null,"Featured today"));f.appendChild(d);p.appendChild(f)}
+  if(L.hero==="tilted"){heading("Picked for you");p.appendChild(slant([0,1,3,4].map(function(i,n){return{color:TINT[n],icon:APPS[i],kicker:"SUGGESTED",title:APPS[i][0]}})));
+    heading("News");p.appendChild(slant(NEWS.concat([NEWS[0]]).map(function(x){return{color:"#3f3f46",kicker:x[0].toUpperCase(),title:x[1]}})))}
+  if(L.hero==="mosaic"){var m=el("div","mosaic"),big=el("div","story");big.appendChild(el("small",null,"TODAY'S STORY"));big.appendChild(el("b",null,"Krita"));m.appendChild(big);
+    var st=el("div","stack");[APPS[4],APPS[1]].forEach(function(a){var s=el("div","story");s.appendChild(el("b",null,a[0]));st.appendChild(s)});m.appendChild(st);m.appendChild(newsBox());p.appendChild(m)}
+  if(L.news==="ticker")p.appendChild(el("div","ticker","📰  "+NEWS[0][0]+"  ·  "+NEWS[0][1]));
+  heading("Categories");
+  if(L.categories==="tiles"){var t=el("div","tiles");S.categories.slice(0,8).forEach(function(c){var x=el("div","tile",c.emoji+"  "+c.label);x.style.background=c.color;t.appendChild(x)});p.appendChild(t)}
+  else if(L.categories==="tilted"){p.appendChild(slant(S.categories.slice(0,12).map(function(c){return{color:c.color,title:c.emoji+" "+c.label}})," tiles-s"))}
+  else{var ch=el("div","cchips");S.categories.forEach(function(c){ch.appendChild(el("span",null,L.id==="minimal"?c.label:c.emoji+" "+c.label))});p.appendChild(ch)}
+  heading("Popular");var g=el("div","grid");(L.id==="compact"?APPS.concat(APPS):APPS).forEach(function(a){g.appendChild(card(a))});p.appendChild(g);
+  if(L.news==="panel"){var nb=newsBox();nb.style.marginTop="14px";p.appendChild(nb)}
+}
+var VIEWS=[["🧭","Explore"],["✔","Installed"],["⬆","Updates"],["✨","Add-ons"]];
+function renderChrome(L){
+  var side=$("side"),bar=$("topbar"),dock=$("dock");side.textContent=bar.textContent=dock.textContent="";
+  if(L.nav==="side")side.appendChild(el("div","brand","☀ Sunshine"));
+  VIEWS.forEach(function(v,i){var on=i?"":" on";
+    side.appendChild(el("span","tab"+on,L.nav==="rail"?v[0]:v[0]+"  "+v[1]));
+    bar.appendChild(el("span","tab"+on,v[1]));
+    var d=el("span","tab"+on);d.appendChild(el("span",null,v[0]));d.appendChild(el("span",null,v[1]));dock.appendChild(d)});
+  bar.appendChild(el("span","tab q","Queue"));
+}
+function setLayout(id){layout=id;var L=S.layouts.filter(function(l){return l.id===id})[0];$("win").dataset.layout=id;renderChrome(L);renderPage(L);
+  $("about").textContent=L.label+": "+L.about;save("layout",id);
+  Array.prototype.forEach.call($("layout-buttons").children,function(b){var on=b.dataset.id===id;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)})}
+function setTheme(id){theme=id;var t=S.themes.filter(function(x){return x.id===id})[0],r=document.documentElement.style;
+  r.setProperty("--bg",t.bg);r.setProperty("--surface",t.surface);r.setProperty("--primary",t.primary);r.setProperty("--text",t.secondary);r.setProperty("--accent",t.accent);
+  $("win").style.setProperty("--opacity",t.opacity+"%");save("theme",id);
+  Array.prototype.forEach.call($("theme-buttons").children,function(b){var on=b.dataset.id===id;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)})}
+S.layouts.forEach(function(l){var b=el("button",null,l.label);b.dataset.id=l.id;b.onclick=function(){setLayout(l.id)};$("layout-buttons").appendChild(b)});
+S.themes.forEach(function(t){var b=el("button","swatch");b.dataset.id=t.id;b.title=t.label;b.setAttribute("aria-label",t.label);
+  b.style.background="linear-gradient(135deg,"+t.bg+" 52%,"+t.primary+" 52%)";b.onclick=function(){setTheme(t.id)};$("theme-buttons").appendChild(b)});
+var radius=$("radius");function setRadius(v){document.documentElement.style.setProperty("--r",v+"px");$("radius-out").textContent=v==0?"square":v+" px";radius.value=v;save("radius",v)}
+radius.oninput=function(){setRadius(radius.value)};
+setTheme(theme);setLayout(layout);var saved=parseInt(load("radius"),10);setRadius(saved>=0&&saved<=24?saved:12);
+
+/* ---- gallery ---- */
+S.layouts.forEach(function(l){var f=el("figure"),i=el("img");i.loading="lazy";i.src="img/layout-"+l.id+".webp";i.alt=l.label+" layout";f.appendChild(i);
+  var c=el("figcaption",null,l.label);c.appendChild(el("span",null,l.about));f.appendChild(c);$("gallery").appendChild(f)});
+var zoom=$("zoom");document.addEventListener("click",function(e){if(e.target.matches("figure img")){zoom.querySelector("img").src=e.target.src;zoom.querySelector("img").alt=e.target.alt;zoom.showModal()}
+  else if(e.target===zoom||e.target.parentNode===zoom)zoom.close()});
+var subs=S.categories.reduce(function(n,c){return n+c.subs.length},0);
+$("cat-count").textContent=S.categories.length+" categories and "+subs+" subcategories, following the freedesktop.org menu specification.";
+$("addon-list").textContent="From the KDE Store: "+S.addons.map(function(a){return a.replace(/^\S+\s/,"").toLowerCase()}).join(", ")+". On Windows: wallpapers.";
+
+/* ---- get ---- */
+var GET={
+ "Arch Linux":[["Build the current version and install it","git clone https://github.com/tak0dan/sunshine-store\ncd sunshine-store/packaging/aur\nmakepkg -si"],
+   ["Or from the AUR, which can be a few releases behind","yay -S sunshine-store"],["Start it","sunshine-store"]],
+ "Windows 10 / 11":[["Paste into PowerShell. No administrator rights needed; Python is installed if it is missing.","irm https://raw.githubusercontent.com/tak0dan/sunshine-store/main/install.ps1 | iex"],
+   ["Then open it from the Start menu, or type","sunshine-store"]],
+ "Terminal only":[["Installing the store (see your system's tab) also installs the terminal interface","sunshine-store-tui"],
+   ["On Arch it needs Textual","sudo pacman -S python-textual"]],
+ "Just UNI":[["Windows (PowerShell): the package manager without the store","irm https://raw.githubusercontent.com/tak0dan/UNI-pkg-manager/main/install.ps1 | iex"],
+   ["Arch Linux","git clone https://github.com/tak0dan/UNI-pkg-manager\ncd UNI-pkg-manager\nmakepkg -si"],["Other Linux","pipx install git+https://github.com/tak0dan/UNI-pkg-manager.git"],["Its menu","sunstore options"]],
+ "From source":[["Both repositories side by side","git clone https://github.com/tak0dan/UNI-pkg-manager\ngit clone https://github.com/tak0dan/sunshine-store\ncd sunshine-store\nsudo make install"]]
+};
+function showOs(name){var box=$("steps");box.textContent="";GET[name].forEach(function(s){box.appendChild(el("p","note",s[0]));var c=el("div","cmd"),pre=el("pre",null,s[1]),b=el("button",null,"Copy");b.type="button";
+  b.onclick=function(){var done=function(){b.textContent="Copied";setTimeout(function(){b.textContent="Copy"},1600)};
+    var manual=function(){var r=document.createRange();r.selectNodeContents(pre);var sel=getSelection();sel.removeAllRanges();sel.addRange(r);b.textContent="Press Ctrl+C"};
+    if(navigator.clipboard)navigator.clipboard.writeText(s[1]).then(done,manual);else manual()};
+  c.appendChild(pre);c.appendChild(b);box.appendChild(c)});
+  box.appendChild(el("p","note","Read a script before you run it. The installers are plain text at the addresses shown."));
+  Array.prototype.forEach.call($("os-buttons").children,function(b){var on=b.textContent===name;b.classList.toggle("on",on);b.setAttribute("aria-selected",on)})}
+Object.keys(GET).forEach(function(name){var b=el("button",null,name);b.type="button";b.setAttribute("role","tab");b.onclick=function(){showOs(name)};$("os-buttons").appendChild(b)});
+Array.prototype.forEach.call(document.querySelectorAll("[data-get]"),function(b){b.onclick=function(){showOs(/Windows/.test(navigator.userAgent)?"Windows 10 / 11":"Arch Linux");$("get").showModal()}});
+if(params.has("get")){document.querySelector("[data-get]").click()}
+
+/* latest release, when GitHub answers */
+fetch("https://api.github.com/repos/tak0dan/sunshine-store/releases/latest").then(function(r){return r.ok?r.json():null})
+  .then(function(j){if(j&&/^v[\d.]+$/.test(j.tag_name))$("version").textContent="Latest release: "+j.tag_name.slice(1)}).catch(function(){});
+})();
+</script>
+</body>
+</html>

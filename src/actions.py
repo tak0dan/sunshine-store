@@ -27,10 +27,14 @@ for _path in (os.environ.get("UNI_PATH"), os.path.join(HERE, "vendor"),
 from uni import backends as unib  # noqa: E402
 from uni import queue as uniq     # noqa: E402
 
+from uni import update as uniu   # noqa: E402
+
+WINDOWS = sys.platform == "win32"
 HELPER = os.path.join(HERE, "sunstore-helper")
 POLICY = "/usr/share/polkit-1/actions/io.github.tak0dan.sunshinestore.policy"
 APPIMAGE_PY = os.path.join(HERE, "appimage.py")
 WINDOWS_PY = os.path.join(HERE, "windows.py")
+ADDONS_PY = os.path.join(HERE, "addons.py")
 UNI_SOURCES = ("pacman", "aur", "flatpak", "snap")
 
 
@@ -52,6 +56,18 @@ class Change:
         return "Remove" if self.remove else "Install"
 
 
+def python() -> str:
+    """The console interpreter: pythonw.exe (which starts the Windows app) has no output to show."""
+    if sys.executable.lower().endswith("pythonw.exe"):
+        return os.path.join(os.path.dirname(sys.executable), "python.exe")
+    return sys.executable
+
+
+def addon_change(addon, file_number: int = 0, remove: bool = False) -> Change:
+    """An add-on from the KDE Store. The reference is kind:content id:file number."""
+    return Change("addon", f"{addon.kind}:{addon.id}:{file_number}", addon.name, remove)
+
+
 def change_for(pkg, remove: bool = False) -> Change:
     ref = pkg.app_id if pkg.source in ("flatpak", "appimage", "wine") else pkg.name
     return Change(pkg.source, ref, pkg.label, remove, pkg.icon)
@@ -62,6 +78,7 @@ class Step:
     title: str
     argv: list
     changes: list = field(default_factory=list)  # what is done when this step succeeds
+    ok_codes: tuple = ()                         # other exit codes that mean there was nothing left to do
 
 
 def aur_helper() -> str:
@@ -123,6 +140,12 @@ def plan(changes: list, remember: bool = True, helper: str | None = None) -> lis
         "snap_install": [c.ref for c in root if not c.remove and c.source == "snap"],
     }
     steps = []
+    # winget before the Microsoft Store, as in the source hierarchy
+    for c in sorted((c for c in changes if c.source in ("winget", "msstore")), key=lambda c: c.source != "winget"):
+        backend = (unib.WingetBackend if c.source == "winget" else unib.MsStoreBackend)()
+        cands = [unib.Candidate(c.source, c.ref)]
+        made = backend.remove(cands, True) if c.remove else backend.install(cands, True)
+        steps.append(Step(_title([c]), made[0].argv, [c], made[0].ok_codes))
     if root:
         commands = privileged(request, remember)
         for number, argv in enumerate(commands):
@@ -144,22 +167,34 @@ def plan(changes: list, remember: bool = True, helper: str | None = None) -> lis
         for step in composed:
             removing = "uninstall" in step.argv
             done = [c for c in flatpak if c.remove == removing]
-            argv = [*step.argv[:2], "--noninteractive", *step.argv[2:]]
+            # after the verb, which on Windows follows the "wsl -e" prefix
+            at = step.argv.index("uninstall" if removing else "install") + 1
+            argv = [*step.argv[:at], "--noninteractive", *step.argv[at:]]
             steps.append(Step(_title(done) + " (Flatpak)", argv, done))
 
     for c in changes:
         if c.source == "appimage":
-            argv = [sys.executable, APPIMAGE_PY, "remove" if c.remove else "install", c.ref]
+            argv = [python(), APPIMAGE_PY, "remove" if c.remove else "install", c.ref]
             if not c.remove:
                 argv += [c.label, c.icon]
             steps.append(Step(_title([c]), argv, [c]))
         elif c.source == "wine" and c.remove:
-            steps.append(Step(_title([c]), [sys.executable, WINDOWS_PY, "remove", c.ref], [c]))
+            steps.append(Step(_title([c]), [python(), WINDOWS_PY, "remove", c.ref], [c]))
+        elif c.source == "addon":
+            kind, content, number = c.ref.split(":")
+            argv = [python(), ADDONS_PY, *(["remove", content] if c.remove else ["install", kind, content, number])]
+            steps.append(Step(_title([c]), argv, [c]))
     return steps
 
 
 def update_plan(remember: bool = True, helper: str | None = None) -> list:
     """Update everything: system packages, then the AUR, then Flatpak and Snap."""
+    if WINDOWS:
+        backends = {"winget": unib.WingetBackend(), "msstore": unib.MsStoreBackend()}
+        if unib.FlatpakBackend().available():
+            backends["flatpak"] = unib.FlatpakBackend()
+        found = uniu.sections(backends, yes=True)
+        return [Step(f"Updating with {source}", s.argv, [], s.ok_codes) for source, steps_ in found for s in steps_]
     helper = aur_helper() if helper is None else helper
     steps = [Step("Updating system packages", argv) for argv in privileged({"upgrade": True}, remember)]
     if helper:
