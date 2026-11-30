@@ -34,22 +34,14 @@ from PyQt6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QHBoxLa
                              QFileDialog)
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import actions  # noqa: E402
-import addons  # noqa: E402
-import backend as bk  # noqa: E402
-import categories  # noqa: E402
-import icons  # noqa: E402
+import engine  # noqa: E402,F401  (finds UNI; everything below the window comes from it)
+from uni.engine import actions, addons, categories, icons, index, news, prefs, themes, themes_extra, windows  # noqa: E402
+from uni.engine import backend as bk, widgets as widgets_engine  # noqa: E402
 import layouts  # noqa: E402
 import layouts_ui  # noqa: E402
-import news  # noqa: E402
-import prefs  # noqa: E402
 import skins  # noqa: E402
-import index  # noqa: E402
-import windows  # noqa: E402
 
 # ---- theme engine --------------------------------------------------------------------------------------------
-import themes  # noqa: E402
-import themes_extra  # noqa: E402
 
 SERIF = '"Cormorant Garamond","Noto Serif","DejaVu Serif",Georgia,serif'
 SANS = '"Inter","Noto Sans","DejaVu Sans",sans-serif'
@@ -2048,6 +2040,112 @@ class FlowRow(QWidget):
         self.setMinimumHeight(y + line)
 
 
+class WidgetsPage(Page):
+    """The desktop's widgets. UNI's widget engine does the work; this page shows it."""
+
+    def __init__(self, store):
+        super().__init__()
+        self.store = store
+        self._request = 0
+
+    def build(self):
+        self._request += 1
+        mine = self._request
+        self.clear()
+        desktop = widgets_engine.LABELS[widgets_engine.detect()]
+        self.heading("Widgets", f"Widgets for {desktop}, and ones that work on any desktop.")
+        self.message("Looking for widgets…")
+        self.end()
+
+        def done(found):
+            if mine == self._request:
+                self.show_widgets(found)
+        spawn(widgets_engine.listing, on_done=done)
+
+    def show_widgets(self, found):
+        at = self.verticalScrollBar().value()
+        self.clear()
+        desktop = widgets_engine.LABELS[widgets_engine.detect()]
+        self.heading("Widgets", f"Widgets for {desktop}, and ones that work on any desktop.")
+        if isinstance(found, Exception):
+            self.message(f"Could not read the widgets: {found}")
+            self.end()
+            return
+        for system, items, error in found:
+            self.v.addSpacing(10)
+            row = QHBoxLayout()
+            row.addWidget(lbl(system.label, "h2"))
+            row.addStretch(1)
+            if system.addon_kind:
+                more = QPushButton("Get more from the KDE Store")
+                more.setObjectName("pill")
+                more.clicked.connect(lambda _=False, k=system.addon_kind: self.get_more(k))
+                row.addWidget(more)
+            self.v.addLayout(row)
+            self.v.addWidget(lbl(system.about, "dim", wrap=True))
+            if error:
+                self.v.addWidget(lbl(error, "muted", wrap=True))
+            if items:
+                box = QFrame()
+                box.setObjectName("boxed")
+                column = QVBoxLayout(box)
+                column.setContentsMargins(16, 8, 12, 8)
+                for item in items:
+                    column.addLayout(self.line(system, item))
+                self.v.addWidget(box)
+        self.end()
+        QTimer.singleShot(0, lambda: self.verticalScrollBar().setValue(at))
+
+    def line(self, system, item):
+        row = QHBoxLayout()
+        text = QVBoxLayout()
+        text.setSpacing(0)
+        for value, name in ((item.name, "h3"), (item.about or item.note, "muted")):
+            if value:
+                label = lbl(elide(value, 120), name)
+                label.setTextFormat(Qt.TextFormat.PlainText)      # names come from files on disk
+                label.setMinimumWidth(0)
+                label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+                text.addWidget(label)
+        row.addLayout(text, 1)
+        if item.enabled:
+            on = lbl("● On")
+            on.setStyleSheet(f"color: {GREEN}; font-weight: 700;")
+            row.addWidget(on)
+        if not item.installed and item.package:
+            self.button(row, "Install", lambda: self.install(item))
+        if item.installed and item.can_enable and not (item.enabled and system.id != "plasma"):
+            self.button(row, "Add another" if item.enabled else "Turn on" if system.id != "xfce" else "Add to panel",
+                        lambda: self.switch(system, item, True))
+        if item.installed and item.can_disable and item.enabled is not False:
+            self.button(row, "Turn off", lambda: self.switch(system, item, False))
+        return row
+
+    def button(self, row, text, action):
+        b = QPushButton(text)
+        b.setObjectName("pill")
+        b.clicked.connect(lambda _=False: action())
+        row.addWidget(b)
+
+    def get_more(self, kind):
+        self.store.addons_page.kind = kind
+        self.store.go("addons")
+
+    def install(self, item):
+        change = actions.Change(item.package[0], item.package[1], item.name)
+        self.store.run_changes([change], lambda: self.store.stack.currentWidget() is self and self.build())
+
+    def switch(self, system, item, on):
+        def work():
+            return system.enable(item.id) if on else system.disable(item.id)
+
+        def done(result):
+            self.store.toast(str(result))
+            if self.store.stack.currentWidget() is self:
+                self.build()
+        spawn(work, on_done=done)
+
+
 class DropZone(QFrame):
     dropped = pyqtSignal(str)
 
@@ -2775,7 +2873,8 @@ class Store(QWidget):
         self.switch_box = QHBoxLayout(self.switcher)
         self.switch_box.setContentsMargins(4, 4, 4, 4)
         self.switch_box.setSpacing(2)
-        views = [("home", "🧭", "Explore"), ("installed", "✔", "Installed"), ("updates", "⬆", "Updates"), ("addons", "✨", "Add-ons")]
+        views = [("home", "🧭", "Explore"), ("installed", "✔", "Installed"), ("updates", "⬆", "Updates"), ("addons", "✨", "Add-ons"),
+                 ("widgets", "🧩", "Widgets")]
         if not bk.WINDOWS:
             views.append(("windows", "🪟", "Windows"))     # running Windows programs with Wine
         self.views, self.update_count, self.nav = views, 0, {}
@@ -2845,13 +2944,14 @@ class Store(QWidget):
         self.category_page = Page()
         self.windows_page = WindowsPage(self)
         self.addons_page = AddonsPage(self)
+        self.widgets_page = WidgetsPage(self)
         self.addon_detail = AddonDetail(self)
         self._addon_prev = self.addons_page
         self.settings = Settings(self)
         self.detail = Detail(self)
         self.detail.back.connect(self.go_back)
         for w in (self.welcome, self.home, self.results, self.installed_page, self.windows_page, self.updates_page, self.queue_page,
-                  self.category_page, self.addons_page, self.addon_detail, self.settings, self.detail):
+                  self.category_page, self.addons_page, self.widgets_page, self.addon_detail, self.settings, self.detail):
             self.stack.addWidget(w)
         self.stack.currentChanged.connect(self.page_changed)
         self.split = QSplitter(Qt.Orientation.Vertical)
@@ -3056,7 +3156,7 @@ class Store(QWidget):
         page = self.stack.currentWidget()
         self.back_btn.setEnabled(page in (self.detail, self.category_page, self.addon_detail))
         # An app page and the first-run page have the window to themselves.
-        self.search_bar.setVisible(self.search_btn.isChecked() and page not in (self.detail, self.welcome, self.addons_page, self.addon_detail))
+        self.search_bar.setVisible(self.search_btn.isChecked() and page not in (self.detail, self.welcome, self.addons_page, self.widgets_page, self.addon_detail))
         self.pill_w.setVisible(page is self.results and self.pillbar.count() > 0)
 
     def show_search(self, on):
@@ -3286,6 +3386,9 @@ class Store(QWidget):
         elif key == "addons":
             self.stack.setCurrentWidget(self.addons_page)
             self.addons_page.build()
+        elif key == "widgets":
+            self.stack.setCurrentWidget(self.widgets_page)
+            self.widgets_page.build()
         elif key == "queue":
             self.stack.setCurrentWidget(self.queue_page)
             self.build_queue()
@@ -3967,6 +4070,8 @@ def main():
                 w.go("queue")
             elif page == "category":
                 w.open_category(q or "games")
+            elif page == "widgets":
+                w.go("widgets")
             elif page in ("addons", "addon"):
                 w.go("addons")
                 if page == "addon":
@@ -4014,6 +4119,6 @@ def main():
 
 if __name__ == "__main__":
     if "--tui" in sys.argv:
-        import tui
-        sys.exit(tui.main([a for a in sys.argv[1:] if a != "--tui"]))
+        from uni.engine import browser
+        sys.exit(browser.main([a for a in sys.argv[1:] if a != "--tui"]))
     sys.exit(main())

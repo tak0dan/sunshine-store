@@ -12,8 +12,8 @@
     $ProgressPreference = 'SilentlyContinue'
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072
 
-    $storeRef = if ($env:SUNSTORE_REF) { $env:SUNSTORE_REF } else { 'v0.6.0' }
-    $uniRef = 'v0.3.0'
+    $storeRef = if ($env:SUNSTORE_REF) { $env:SUNSTORE_REF } else { 'v0.7.0' }
+    $uniRef = 'v0.4.0'
     $uniRoot = Join-Path $env:LOCALAPPDATA 'uni'
     $app = Join-Path $env:LOCALAPPDATA 'sunshine-store\app'
 
@@ -48,7 +48,6 @@
         if (Test-Path $app) { Remove-Item -Recurse -Force $app }
         New-Item -ItemType Directory -Force -Path $app | Out-Null
         Copy-Item (Join-Path $source 'src\*.py') $app
-        Copy-Item (Join-Path $source 'data\identities.json') $app
         Copy-Item (Join-Path $source 'data\sunshine-store.png') $app
         Copy-Item (Join-Path $source 'LICENSE') $app
     } finally {
@@ -70,7 +69,8 @@
     $shim = "@echo off`r`nstart `"`" `"%~dp0..\venv\Scripts\pythonw.exe`" `"%LOCALAPPDATA%\sunshine-store\app\app.py`" %*`r`n"
     [IO.File]::WriteAllText((Join-Path $uniRoot 'bin\sunshine-store.cmd'), $shim, [Text.Encoding]::ASCII)
 
-    $tui = "@echo off`r`n`"%~dp0..\venv\Scripts\python.exe`" `"%LOCALAPPDATA%\sunshine-store\app\tui.py`" %*`r`n"
+    # The terminal store is part of UNI.
+    $tui = "@echo off`r`n`"%~dp0..\venv\Scripts\uni.exe`" store %*`r`n"
     [IO.File]::WriteAllText((Join-Path $uniRoot 'bin\sunshine-store-tui.cmd'), $tui, [Text.Encoding]::ASCII)
 
     Write-Host ''

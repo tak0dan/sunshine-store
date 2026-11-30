@@ -13,11 +13,10 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
 
-import addons         # noqa: E402
-import categories     # noqa: E402
+import engine         # noqa: E402,F401
+from uni.engine import addons, categories, themes, themes_extra   # noqa: E402
+
 import layouts        # noqa: E402
-import themes         # noqa: E402
-import themes_extra   # noqa: E402
 
 SHOTS = [f"layout-{x.id}" for x in layouts.LAYOUTS] + [f"world-{w['skin']}" for w in themes_extra.WORLDS] + ["store-addons", "store-settings", "store-categories", "store-queue",
                                                        "tui-explore", "tui-detail", "tui-addons"]

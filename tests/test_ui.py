@@ -10,8 +10,15 @@ import unittest
 # Wayland/XCB setting makes Qt load a display plugin during unittest discovery
 # and can abort the entire test process on machines without a usable display.
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import test_catalogue as T   # noqa: E402  (also puts src/ on sys.path and sets offline mode)
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+UNI = os.path.abspath(os.environ.get("UNI_PATH") or os.path.join(ROOT, "..", "UNI-pkg-manager"))
+sys.path[:0] = [os.path.join(ROOT, "src"), UNI]
+import importlib.util   # noqa: E402
+
+# The catalogue fixtures live with the engine. Loaded by path: both projects have a "tests" folder.
+_spec = importlib.util.spec_from_file_location("uni_catalogue_fixtures", os.path.join(UNI, "tests", "test_catalogue.py"))
+T = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(T)
 
 try:
     from PyQt6.QtTest import QTest
@@ -99,7 +106,7 @@ class UiQueue(UiLive):
     """Queue two changes and apply them with harmless commands in place of the real ones."""
 
     def fake_plan(self, codes):
-        import actions
+        from uni.engine import actions
 
         def plan(changes, remember=True, helper=None):
             return [actions.Step(f"step {c.label}", ["sh", "-c", f"exit {codes[c.ref]}"], [c]) for c in changes]
@@ -108,7 +115,7 @@ class UiQueue(UiLive):
         self.addCleanup(setattr, actions, "plan", real)
 
     def queue_two(self):
-        import backend as bk
+        from uni.engine import backend as bk
         for name in ("one", "two"):
             self.store.toggle_queue(bk.Pkg(name=name, source="pacman"))
         self.assertEqual(self.store.queue_nav.text(), "Queue  2")
@@ -131,7 +138,7 @@ class UiQueue(UiLive):
         self.assertEqual([c.ref for c in self.store.queue], ["one", "two"])
 
     def test_pressing_plus_twice_takes_it_out_again(self):
-        import backend as bk
+        from uni.engine import backend as bk
         pkg = bk.Pkg(name="one", source="pacman")
         self.store.toggle_queue(pkg)
         self.store.toggle_queue(pkg)

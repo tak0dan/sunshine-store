@@ -8,11 +8,11 @@ import sys
 
 app_dir, shots = sys.argv[1], sys.argv[2]
 sys.path.insert(0, app_dir)
+import engine  # noqa: E402,F401
 os.makedirs(shots, exist_ok=True)
 
-import actions      # noqa: E402
-import backend as bk  # noqa: E402
-import index        # noqa: E402
+from uni.engine import actions, index, widgets   # noqa: E402
+from uni.engine import backend as bk               # noqa: E402
 
 result = index.refresh(print)
 print({s["source"]: (s["state"], s["count"]) for s in index.source_status()})
@@ -37,6 +37,10 @@ print("updates:", {k: len(v) for k, v in updates.items()})
 assert set(updates) == {"winget", "msstore"}
 for step in actions.plan([actions.Change("winget", "sharkdp.hyperfine", "hyperfine")]):
     print("plan:", step.argv)
+
+for system, items, error in widgets.listing():
+    print("widgets:", system.label, [(w.name, w.installed) for w in items], error)
+    assert system.id == "windows" and items and not error
 
 # a real install through the store's own planner and its Windows terminal reader
 from PyQt6.QtCore import QCoreApplication, QEventLoop, QTimer  # noqa: E402
@@ -75,6 +79,7 @@ for name, layout, theme, page, query in (("home", "modern", "sunshine-dusk", "ho
                                          ("gaming", "gaming", "world-cyberpunk", "home", ""),
                                          ("search", "modern", "world-minecraft", "results", "firefox"),
                                          ("settings", "sleek", "midnight", "settings", ""),
+                                         ("widgets", "modern", "world-hob", "widgets", ""),
                                          ("installed", "compact", "rose-pine", "installed", "")):
     cfg.update(layout=layout, theme=theme)
     bk.save_config(cfg)
