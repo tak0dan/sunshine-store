@@ -2100,7 +2100,9 @@ class WidgetsPage(Page):
         row = QHBoxLayout()
         text = QVBoxLayout()
         text.setSpacing(0)
-        for value, name in ((item.name, "h3"), (item.about or item.note, "muted")):
+        # a widget that cannot be installed from here says how to get it
+        about = "  ·  ".join(x for x in (item.about, item.note if not item.installed else "") if x)
+        for value, name in ((item.name, "h3"), (about, "muted")):
             if value:
                 label = lbl(elide(value, 120), name)
                 label.setTextFormat(Qt.TextFormat.PlainText)      # names come from files on disk
