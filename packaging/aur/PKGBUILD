@@ -4,7 +4,8 @@ pkgbase=sunshine-store
 pkgname=('uni-pkg' 'sunshine-store')
 pkgver=0.7.0
 pkgrel=1
-# The UNI release this version of the store is built on.
+# The UNI release this version of the store is built on. A split package has one version, so
+# uni-pkg carries the store's version number and contains this UNI release.
 _univer=0.4.0
 arch=('any')
 url="https://github.com/tak0dan/sunshine-store"
@@ -12,8 +13,8 @@ license=('GPL-3.0-or-later')
 makedepends=('python-build' 'python-installer' 'python-setuptools' 'python-wheel')
 source=("sunshine-store-$pkgver.tar.gz::https://codeload.github.com/tak0dan/sunshine-store/tar.gz/refs/tags/v$pkgver"
         "uni-$_univer.tar.gz::https://codeload.github.com/tak0dan/UNI-pkg-manager/tar.gz/refs/tags/v$_univer")
-sha256sums=('SKIP'
-            'SKIP')
+sha256sums=('119df1630c21f530599528896822e78f5f949025fbf983795674770b088e084b'
+            '25c6004f54e05853ca57d0fc0b7486f9ad1bd04f49c77fd8f25b340987de059c')
 
 build() {
   cd "UNI-pkg-manager-$_univer"
@@ -21,7 +22,6 @@ build() {
 }
 
 package_uni-pkg() {
-  pkgver=$_univer
   pkgdesc="UNI: one engine for native package managers and extra sources, with a catalogue, add-ons, widgets and a terminal store"
   url="https://github.com/tak0dan/UNI-pkg-manager"
   depends=('python' 'python-rapidfuzz' 'python-textual' 'python-rich' 'polkit' 'libarchive' 'pacman')
@@ -50,7 +50,7 @@ package_uni-pkg() {
 
 package_sunshine-store() {
   pkgdesc="Graphical app store on top of UNI: pacman, AUR, Flatpak, AppImage and Snap, with layouts, themes, add-ons and widgets"
-  depends=("uni-pkg>=$_univer" 'python-pyqt6')
+  depends=("uni-pkg=$pkgver-$pkgrel" 'python-pyqt6')
   optdepends=('libjxl: icons of repository apps'
               'qt6-imageformats: extra image formats'
               'inter-font: interface font'
