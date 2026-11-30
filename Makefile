@@ -1,5 +1,7 @@
 PREFIX ?= /usr
 DESTDIR ?=
+# A checkout (or release tarball) of UNI, the package manager the store is built on.
+UNI_DIR ?= ../UNI-pkg-manager
 LIB = $(DESTDIR)$(PREFIX)/lib/sunshine-store
 
 install:
@@ -13,6 +15,16 @@ install:
 	install -Dm644 src/themes.py   $(LIB)/themes.py
 	install -Dm644 src/windows.py  $(LIB)/windows.py
 	install -Dm644 src/appimage.py $(LIB)/appimage.py
+	install -Dm644 src/actions.py  $(LIB)/actions.py
+	install -Dm644 src/icons.py    $(LIB)/icons.py
+	install -Dm755 src/sunstore_helper.py $(LIB)/sunstore-helper
+	test -f $(UNI_DIR)/uni/queue.py || { echo "UNI not found in $(UNI_DIR): set UNI_DIR=" >&2; exit 1; }
+	install -dm755 $(LIB)/vendor/uni/data
+	install -m644 $(UNI_DIR)/uni/*.py $(LIB)/vendor/uni/
+	install -m644 $(UNI_DIR)/uni/data/* $(LIB)/vendor/uni/data/
+	install -dm755 $(DESTDIR)$(PREFIX)/share/polkit-1/actions
+	sed 's|@LIBDIR@|$(PREFIX)/lib/sunshine-store|' data/io.github.tak0dan.sunshinestore.policy > $(DESTDIR)$(PREFIX)/share/polkit-1/actions/io.github.tak0dan.sunshinestore.policy
+	chmod 644 $(DESTDIR)$(PREFIX)/share/polkit-1/actions/io.github.tak0dan.sunshinestore.policy
 	install -dm755 $(DESTDIR)$(PREFIX)/bin
 	printf '#!/bin/sh\nexec python3 $(PREFIX)/lib/sunshine-store/app.py "$$@"\n'      > $(DESTDIR)$(PREFIX)/bin/sunshine-store
 	printf '#!/bin/sh\nexec python3 $(PREFIX)/lib/sunshine-store/index.py "$$@"\n'    > $(DESTDIR)$(PREFIX)/bin/sunshine-store-index
@@ -25,6 +37,6 @@ install:
 	install -Dm644 data/sunshine-store-indexer.timer   $(DESTDIR)$(PREFIX)/lib/systemd/user/sunshine-store-indexer.timer
 
 test:
-	python3 -m unittest discover tests
+	UNI_PATH=$(abspath $(UNI_DIR)) QT_QPA_PLATFORM=offscreen python3 -m unittest discover tests
 
 .PHONY: install test

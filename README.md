@@ -1,10 +1,28 @@
 # Sunshine Store
 
-An app store for Arch Linux in the style of the Microsoft Store and GNOME Software. One search covers **pacman**,
+An app store for Arch Linux, laid out like GNOME Software and built on the
+[UNI package manager](https://github.com/tak0dan/UNI-pkg-manager). One search covers **pacman**,
 the **AUR**, **Flatpak**, **AppImage** and **Snap**, and the same app from several places is shown as one card.
 Built for [Sunshine OS](https://github.com/tak0dan); works on any Arch system.
 
 ![Home](screenshots/store-home.png)
+
+## New in 0.5
+- **Redesign** in a GNOME Software layout: a header bar with *Explore · Installed · Updates · Windows*, a featured carousel,
+  category tiles, rounded app tiles and a centred app page. All 20 themes still apply.
+- **Queue.** Press **+** on any app (or *Add to queue* / *Queue removal* on its page), then apply everything at once.
+  UNI composes the commands; all pacman and Snap changes go into **one** privileged call, AUR packages into one helper
+  run and Flatpak apps into one command. The queue shows what will run, survives restarts, and keeps what did not succeed.
+- **One password, remembered briefly.** The store never sees or stores your password. A small helper, the only part that
+  runs as root, has a polkit rule with `auth_admin_keep`: the system remembers your approval for a few minutes. The helper
+  only accepts plain package names for install, remove and full upgrade. You can turn this off in *Settings*.
+  AUR builds can still ask again, because paru/yay request authorisation themselves.
+- **Icons for apps you have not installed.** When the catalogue has none, the store looks at installed files and package
+  caches, then reads the icon out of the repository package or the AUR source archive (downloads capped at 30 MB, nothing
+  is unpacked to disk, only real image data is kept). Turn downloads off in *Settings*. Very large sources are skipped,
+  so a few apps still show a letter.
+
+![Queue](screenshots/store-queue.png)
 
 ## Highlights
 - **Instant, always-available catalogue.** A persistent local catalogue (every repo package, the whole AUR, Flathub, AppImage and
@@ -28,7 +46,7 @@ Built for [Sunshine OS](https://github.com/tak0dan); works on any Arch system.
   wallpapers (the default, *Sunshine Dusk*, is navy and soft gold) and 17 palettes from the Ingama Textil theme set.
   *Build a theme from a wallpaper…* makes a palette from any image. Text contrast is checked so every theme stays readable.
 - **Flathub-style install dropdown.** The arrow next to *Get* opens *Manual Install* and *Run* boxes with copy icons, plus the other places to get the app.
-- **Update everything** button (next to the search bar): system packages, the AUR and Flatpak in one go, in the terminal below. The *Updates* page lists what is pending and the sidebar shows a count.
+- **Update all** button in the header bar: system packages, the AUR and Flatpak in one go, in the terminal below. The *Updates* page lists what is pending and shows a count.
 - **Choose your sources.** In search, toggle any mix of AUR, Pacman, Flatpak, AppImage, Snap and Wine / Proton; the choice is remembered.
 - **Windows apps and games.** A *Windows* page with a drag-and-drop area runs an installer with Wine (or Proton through umu-launcher) in the terminal, one prefix per program, then creates the menu entry. Anything installed with Wine, Proton or Steam (via the `steam-shortcuts` tool) shows up in the catalog and can be run or removed.
 - Related versions (`-bin`, `-git`, ...) from the AUR on every product page.
@@ -37,13 +55,13 @@ Built for [Sunshine OS](https://github.com/tak0dan); works on any Arch system.
 ![Product page](screenshots/store-detail.png)
 ![Terminal](screenshots/store-terminal.png)
 ![Themes](screenshots/store-themes.png)
-![Windows apps](screenshots/store-windows.png)
 
 ## Install
 Arch / AUR: `yay -S sunshine-store`  (the AUR package is updated at each release)
-From source: `sudo make install`
+From source: clone [UNI](https://github.com/tak0dan/UNI-pkg-manager) next to this repository, then `sudo make install`
+(or `sudo make install UNI_DIR=/path/to/UNI-pkg-manager`). Tests: `make test`.
 
-Needs `python-pyqt6`, `polkit`; recommended: `libjxl` (repo app icons), `yay` (AUR installs), `flatpak`, `wine` (Windows apps), `pacman-contrib` (update counts),
+Needs `python-pyqt6`, `polkit`; recommended: `libjxl` (repo app icons), `paru` or `yay` (AUR installs), `flatpak`, `wine` (Windows apps), `pacman-contrib` (update counts),
 `archlinux-appstream-data`, `inter-font`, `ttf-cormorant`. Snap results appear only when `snapd` is installed.
 Enable the background catalog service: `systemctl --user enable --now sunshine-store-indexer.timer` (or use Settings).
 

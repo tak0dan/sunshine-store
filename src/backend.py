@@ -543,47 +543,13 @@ def command_for(p: Pkg, remove: bool = False) -> str:
     if p.source == "pacman":
         return f"sudo pacman -{'Rns' if remove else 'S'} {p.name}"
     if p.source == "aur":
-        return f"yay -{'Rns' if remove else 'S'} {p.name}"
+        if remove:
+            return f"sudo pacman -Rns {p.name}"
+        return f"{'paru' if shutil.which('paru') else 'yay'} -S {p.name}"
     return f"flatpak {'uninstall' if remove else 'install flathub'} {p.app_id}"
 
 
-def argv_for(p: Pkg, remove: bool = False) -> list:
-    """Non-interactive argv the GUI runs (polkit prompts for privileges)."""
-    if p.source == "wine":
-        import sys
-        return [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "windows.py"), "remove", p.app_id]
-    if p.source == "appimage":
-        import sys
-        if remove:
-            return [sys.executable, _APPIMAGE_PY, "remove", p.app_id]
-        return [sys.executable, _APPIMAGE_PY, "install", p.app_id, p.label, p.icon]
-    if p.source == "snap":
-        return ["pkexec", "snap", "remove" if remove else "install", p.name]
-    if p.source == "pacman":
-        return ["pkexec", "pacman", "-Rns" if remove else "-S", "--noconfirm", *([] if remove else ["--needed"]), p.name]
-    if p.source == "aur":
-        base = ["yay", "--noconfirm", "--sudo", "pkexec"]
-        return base + (["-Rns", p.name] if remove else ["-S", "--needed", p.name])
-    if remove:
-        return ["flatpak", "uninstall", "-y", "--noninteractive", p.app_id]
-    return ["flatpak", "install", "-y", "--noninteractive", "flathub", p.app_id]
-
-
-# ---------------------------------------------------------------- updates
-UPDATE_SCRIPT = r"""
-echo "== System packages (pacman) =="
-pkexec pacman -Syu --noconfirm || echo "The system update did not finish."
-if command -v yay >/dev/null 2>&1; then echo; echo "== AUR packages (yay) =="; yay -Sua --noconfirm --sudo pkexec; fi
-if command -v flatpak >/dev/null 2>&1; then echo; echo "== Flatpak apps =="; flatpak update -y --noninteractive; fi
-echo
-echo "All updates finished."
-"""
-
-
-def full_update_argv() -> list:
-    return ["bash", "-c", UPDATE_SCRIPT]
-
-
+# ---------------------------------------------------------------- updates (the commands themselves are in actions.py)
 def list_updates() -> dict:
     """What can be updated right now: {'pacman': [...], 'aur': [...], 'flatpak': [...]} (lines of 'name old -> new')."""
     out = {"pacman": [], "aur": [], "flatpak": []}
@@ -591,8 +557,9 @@ def list_updates() -> dict:
         out["pacman"] = [l for l in _run(["checkupdates"], 90).splitlines() if l.strip()]
     else:
         out["pacman"] = [l for l in _run(["pacman", "-Qu"], 30).splitlines() if l.strip()]
-    if shutil.which("yay"):
-        out["aur"] = [l for l in _run(["yay", "-Qua"], 90).splitlines() if l.strip()]
+    helper = next((h for h in ("paru", "yay") if shutil.which(h)), None)
+    if helper:
+        out["aur"] = [l for l in _run([helper, "-Qua"], 90).splitlines() if l.strip()]
     if shutil.which("flatpak"):
         out["flatpak"] = [l.replace("\t", "  ") for l in _run(["flatpak", "remote-ls", "--updates", "--columns=application,version"], 90).splitlines() if l.strip()]
     return out

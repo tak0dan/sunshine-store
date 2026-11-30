@@ -48,6 +48,10 @@ class UiLive(unittest.TestCase):
         T.index.refresh(lambda m: None, source_list=self.srcs, enrich=False)
         import app as A
         self.A = A
+        # the config path is read once at import: point it at this test's own folder
+        real = A.bk.CONFIG_PATH
+        A.bk.CONFIG_PATH = os.path.join(cfg, "sunshine-store", "config.json")
+        self.addCleanup(setattr, A.bk, "CONFIG_PATH", real)
         self.store = A.Store()
         self.store.show()
         self.addCleanup(self.store.close)
@@ -88,6 +92,55 @@ class UiLive(unittest.TestCase):
         st.do_search()
         self.assertTrue(wait_for(lambda: st.results.inner.findChildren(self.A.Row)))
         self.assertTrue(any("Flathub results are from" in t for t in self.labels()))
+
+
+@unittest.skipUnless(HAVE_QT, "PyQt6 not installed")
+class UiQueue(UiLive):
+    """Queue two changes and apply them with harmless commands in place of the real ones."""
+
+    def fake_plan(self, codes):
+        import actions
+
+        def plan(changes, remember=True, helper=None):
+            return [actions.Step(f"step {c.label}", ["sh", "-c", f"exit {codes[c.ref]}"], [c]) for c in changes]
+        real = actions.plan
+        actions.plan = plan
+        self.addCleanup(setattr, actions, "plan", real)
+
+    def queue_two(self):
+        import backend as bk
+        for name in ("one", "two"):
+            self.store.toggle_queue(bk.Pkg(name=name, source="pacman"))
+        self.assertEqual(self.store.queue_nav.text(), "Queue  2")
+
+    def test_apply_empties_the_queue_and_it_persists(self):
+        self.fake_plan({"one": 0, "two": 0})
+        self.queue_two()
+        self.assertEqual(len(self.A.bk.load_config()["queue"]), 2)
+        self.store.go("queue")
+        self.store.apply_queue()
+        self.assertTrue(wait_for(lambda: self.store.chain is None and not self.store.term.busy))
+        self.assertEqual(self.store.queue, [])
+        self.assertEqual(self.A.bk.load_config()["queue"], [])
+
+    def test_a_failure_stops_the_run_and_keeps_what_is_left(self):
+        self.fake_plan({"one": 1, "two": 0})
+        self.queue_two()
+        self.store.apply_queue()
+        self.assertTrue(wait_for(lambda: self.store.chain is None and not self.store.term.busy))
+        self.assertEqual([c.ref for c in self.store.queue], ["one", "two"])
+
+    def test_pressing_plus_twice_takes_it_out_again(self):
+        import backend as bk
+        pkg = bk.Pkg(name="one", source="pacman")
+        self.store.toggle_queue(pkg)
+        self.store.toggle_queue(pkg)
+        self.assertEqual(self.store.queue, [])
+
+
+# the parent's tests need not run a second time
+for _name in [n for n in vars(UiLive) if n.startswith("test_")]:
+    setattr(UiQueue, _name, None)
 
 
 if __name__ == "__main__":
