@@ -1,10 +1,10 @@
 # Maintainer: tak0dan
 pkgname=sunshine-store
-pkgver=0.5.0
+pkgver=0.6.0
 pkgrel=1
 # The UNI release bundled with this version of the store.
-_univer=0.2.0
-pkgdesc="App store for Arch in a GNOME Software layout, built on UNI: pacman, AUR, Flatpak, AppImage and Snap with a queue and instant search"
+_univer=0.3.0
+pkgdesc="App store built on UNI: pacman, AUR, Flatpak, AppImage and Snap, in a window or the terminal, with layouts, themes and add-ons"
 arch=('any')
 url="https://github.com/tak0dan/sunshine-store"
 license=('GPL-3.0-or-later')
@@ -26,8 +26,8 @@ optdepends=('libjxl: icons of repository apps'
             'python-rich: the terminal interface')
 source=("$pkgname-$pkgver.tar.gz::https://codeload.github.com/tak0dan/sunshine-store/tar.gz/refs/tags/v$pkgver"
         "uni-$_univer.tar.gz::https://codeload.github.com/tak0dan/UNI-pkg-manager/tar.gz/refs/tags/v$_univer")
-sha256sums=('34d52ae496d7a49b59533a9a8b0e3164449c587055cc6d57454233da8f4327bd'
-            'aca5ed7575030694bdb49638cafe0fa819f445c0d88332b7282686be3aa2529c')
+sha256sums=('490794d76787fa297a3d315749bcfa94eae21841dc3af33c6cdc77267c75b406'
+            'bf5288e4828b94dab35ce8b35f3bf00778a2f0d347de8bb942dc77da3d2ee92c')
 
 package() {
   cd "$pkgname-$pkgver"

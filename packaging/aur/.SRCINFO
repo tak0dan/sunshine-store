@@ -1,6 +1,6 @@
 pkgbase = sunshine-store
-	pkgdesc = App store for Arch in a GNOME Software layout, built on UNI: pacman, AUR, Flatpak, AppImage and Snap with a queue and instant search
-	pkgver = 0.5.0
+	pkgdesc = App store built on UNI: pacman, AUR, Flatpak, AppImage and Snap, in a window or the terminal, with layouts, themes and add-ons
+	pkgver = 0.6.0
 	pkgrel = 1
 	url = https://github.com/tak0dan/sunshine-store
 	arch = any
@@ -23,9 +23,11 @@ pkgbase = sunshine-store
 	optdepends = snapd: install Snap packages
 	optdepends = inter-font: interface font
 	optdepends = ttf-cormorant: heading font
-	source = sunshine-store-0.5.0.tar.gz::https://codeload.github.com/tak0dan/sunshine-store/tar.gz/refs/tags/v0.5.0
-	source = uni-0.2.0.tar.gz::https://codeload.github.com/tak0dan/UNI-pkg-manager/tar.gz/refs/tags/v0.2.0
-	sha256sums = 34d52ae496d7a49b59533a9a8b0e3164449c587055cc6d57454233da8f4327bd
-	sha256sums = aca5ed7575030694bdb49638cafe0fa819f445c0d88332b7282686be3aa2529c
+	optdepends = python-textual: the terminal interface (sunshine-store-tui)
+	optdepends = python-rich: the terminal interface
+	source = sunshine-store-0.6.0.tar.gz::https://codeload.github.com/tak0dan/sunshine-store/tar.gz/refs/tags/v0.6.0
+	source = uni-0.3.0.tar.gz::https://codeload.github.com/tak0dan/UNI-pkg-manager/tar.gz/refs/tags/v0.3.0
+	sha256sums = 490794d76787fa297a3d315749bcfa94eae21841dc3af33c6cdc77267c75b406
+	sha256sums = bf5288e4828b94dab35ce8b35f3bf00778a2f0d347de8bb942dc77da3d2ee92c
 
 pkgname = sunshine-store

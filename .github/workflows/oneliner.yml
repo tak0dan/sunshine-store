@@ -1,0 +1,15 @@
+name: Public one-liner
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - name: Run the line from the README
+        shell: powershell
+        run: |
+          irm https://raw.githubusercontent.com/tak0dan/sunshine-store/main/install.ps1 | iex
+          & "$env:LOCALAPPDATA\uni\bin\sunshine-store-tui.cmd" --help; if ($LASTEXITCODE) { exit 1 }
+          if (-not (Test-Path "$env:LOCALAPPDATA\sunshine-store\app\app.py")) { exit 1 }
+          if (-not (Test-Path "$([Environment]::GetFolderPath('Programs'))\Sunshine Store.lnk")) { exit 1 }
