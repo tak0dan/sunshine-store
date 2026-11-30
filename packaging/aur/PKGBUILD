@@ -1,16 +1,19 @@
 # Maintainer: tak0dan
 pkgname=sunshine-store
-pkgver=0.4.1
+pkgver=0.5.0
 pkgrel=1
-pkgdesc="Microsoft-Store-style app shop for Arch: pacman, AUR, Flatpak, AppImage and Snap with an instant, always-available catalogue and related-software discovery"
+# The UNI release bundled with this version of the store.
+_univer=0.2.0
+pkgdesc="App store for Arch in a GNOME Software layout, built on UNI: pacman, AUR, Flatpak, AppImage and Snap with a queue and instant search"
 arch=('any')
 url="https://github.com/tak0dan/sunshine-store"
 license=('GPL-3.0-or-later')
-depends=('python' 'python-pyqt6' 'polkit' 'pacman')
+depends=('python' 'python-pyqt6' 'polkit' 'pacman' 'libarchive')
 optdepends=('libjxl: icons of repository apps'
             'qt6-imageformats: extra image formats'
             'archlinux-appstream-data: app names, icons and categories for repository packages'
-            'yay: install AUR packages'
+            'paru: install AUR packages'
+            'yay: install AUR packages (alternative to paru)'
             'flatpak: install Flatpak apps'
             'wine: run Windows apps and games'
             'umu-launcher: run Windows games with Proton'
@@ -19,10 +22,12 @@ optdepends=('libjxl: icons of repository apps'
             'snapd: install Snap packages'
             'inter-font: interface font'
             'ttf-cormorant: heading font')
-source=("$pkgname-$pkgver.tar.gz::https://codeload.github.com/tak0dan/sunshine-store/tar.gz/refs/tags/v$pkgver")
-sha256sums=('002ea1e3a525278b429aa109e9d74667368456041ae929a86b24afccfeb0bba8')
+source=("$pkgname-$pkgver.tar.gz::https://codeload.github.com/tak0dan/sunshine-store/tar.gz/refs/tags/v$pkgver"
+        "uni-$_univer.tar.gz::https://codeload.github.com/tak0dan/UNI-pkg-manager/tar.gz/refs/tags/v$_univer")
+sha256sums=('34d52ae496d7a49b59533a9a8b0e3164449c587055cc6d57454233da8f4327bd'
+            'aca5ed7575030694bdb49638cafe0fa819f445c0d88332b7282686be3aa2529c')
 
 package() {
   cd "$pkgname-$pkgver"
-  make DESTDIR="$pkgdir" PREFIX=/usr install
+  make DESTDIR="$pkgdir" PREFIX=/usr UNI_DIR="$srcdir/UNI-pkg-manager-$_univer" install
 }
