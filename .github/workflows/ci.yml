@@ -1,0 +1,35 @@
+name: CI
+on:
+  push:
+    branches: [main, 'dev/**']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { repository: tak0dan/UNI-pkg-manager, ref: v0.3.0, path: uni-src }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Windows installer, as a user runs it
+        shell: powershell
+        run: |
+          $env:UNI_SOURCE = "$PWD\uni-src"
+          $env:SUNSTORE_SOURCE = "$PWD"
+          Get-Content -Raw .\install.ps1 | Invoke-Expression
+          foreach ($f in 'uni.cmd','sunstore.cmd','sunshine-store.cmd','sunshine-store-tui.cmd') {
+            if (-not (Test-Path "$env:LOCALAPPDATA\uni\bin\$f")) { Write-Host "missing $f"; exit 1 }
+          }
+          & "$env:LOCALAPPDATA\uni\bin\sunshine-store-tui.cmd" --help; if ($LASTEXITCODE) { exit 1 }
+      - name: The installed store against real winget
+        shell: powershell
+        run: |
+          $env:PYTHONIOENCODING = 'utf-8'
+          & "$env:LOCALAPPDATA\uni\venv\Scripts\python.exe" tools\windows-smoke.py "$env:LOCALAPPDATA\sunshine-store\app" "$PWD\shots"
+          if ($LASTEXITCODE) { exit 1 }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: windows-screenshots, path: shots, if-no-files-found: ignore }
