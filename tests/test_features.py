@@ -77,6 +77,24 @@ class WingetIndex(Tmp):
         self.assertTrue(row["desc"].isascii() or "by Mozilla" in row["desc"])
 
 
+class WingetRanking(Tmp):
+    def test_moniker_wins_over_a_publisher_prefix_and_translations_step_back(self):
+        path = os.path.join(self.dir, "index.db")
+        db = sqlite3.connect(path)
+        db.executescript("""CREATE TABLE packages(rowid INTEGER PRIMARY KEY, id TEXT, name TEXT, moniker TEXT, latest_version TEXT);
+            CREATE TABLE tags2(rowid INTEGER PRIMARY KEY, tag TEXT); CREATE TABLE tags2_map(tag INT, package INT);
+            INSERT INTO packages VALUES (1,'Mozilla.Firefox.af','Mozilla Firefox (af)','firefox','1'),
+              (2,'Mozilla.Firefox','Mozilla Firefox (en-US)','firefox','1'),
+              (3,'Firefox2000000.Moonscraper','Moonscraper Chart Editor',NULL,'1');
+            INSERT INTO tags2 VALUES (1,'web-browser'); INSERT INTO tags2_map VALUES (1,1), (1,2);""")
+        db.commit()
+        db.close()
+        rows = {r[1]: dict(zip(__import__("catalogue").COLS, r)) for r in sources.parse_winget_index(path, {})}
+        self.assertEqual(rows["Mozilla.Firefox"]["key"], "firefox")
+        self.assertEqual((rows["Mozilla.Firefox.af"]["is_app"], rows["Mozilla.Firefox.af"]["cats"]), (0, ""))
+        self.assertNotEqual(rows["Mozilla.Firefox.af"]["key"], "firefox")
+
+
 class Settings(unittest.TestCase):
     def test_bad_values_fall_back_to_defaults(self):
         cfg = {"radius": 999, "auto_terminal": "yes", "start_page": "rm", "theme": "../x", "hierarchy": "aur"}

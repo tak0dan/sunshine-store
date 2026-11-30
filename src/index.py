@@ -358,8 +358,12 @@ def _session_idle() -> bool:
 
 # ------------------------------------------------------------------ queries (always against the published generation)
 _SEL = "SELECT p.*, COALESCE(m.ident, p.key) AS ident FROM pkgs_active p LEFT JOIN artifact_ident m ON m.gen=? AND m.pkg_id=p.id"
-_RANK = """CASE WHEN p.name_l = :q OR p.key = :q OR COALESCE(m.ident,'') = :q OR (:aid <> '' AND m.ident = :aid) THEN 0
-                WHEN p.name_l LIKE :p THEN 1
+# A winget name is "Publisher.Product": its beginning is the publisher, so only the product title counts as a prefix there.
+_RANK = """CASE WHEN p.source = 'winget' AND p.key = :q AND p.is_app = 1 THEN 0
+                WHEN p.source <> 'winget' AND (p.name_l = :q OR p.key = :q OR COALESCE(m.ident,'') = :q
+                     OR (:aid <> '' AND m.ident = :aid)) THEN 0
+                WHEN p.source = 'winget' AND (p.name_l = :q OR lower(p.title) = :q OR lower(p.title) LIKE :p) THEN 1
+                WHEN p.source <> 'winget' AND p.name_l LIKE :p THEN 1
                 WHEN p.title <> '' AND lower(p.title) LIKE :l THEN 2
                 WHEN p.name_l LIKE :l THEN 3 ELSE 4 END"""
 

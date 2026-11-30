@@ -26,7 +26,7 @@ import zipfile
 from identity import normalize
 
 UNCHANGED = "unchanged"
-PARSER_VERSION = 2          # bump when row parsing changes: forces one full re-fetch of every source
+PARSER_VERSION = 3          # bump when row parsing changes: forces one full re-fetch of every source
 
 AUR_DUMP = "https://aur.archlinux.org/packages-meta-v1.json.gz"
 FLATHUB_APPSTREAM = "https://dl.flathub.org/repo/appstream/x86_64/appstream.xml.gz"
@@ -252,6 +252,9 @@ WINGET_INDEX = "https://cdn.winget.microsoft.com/cache/source2.msix"
 _WINGET_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]*$")
 
 
+_LOCALE = re.compile(r"^[a-z]{2,3}(-[A-Za-z]{2,8})?$")
+
+
 def categories_for_tags(tags: set) -> str:
     """winget has free-form tags; translate them into the freedesktop names the category pages use."""
     import categories
@@ -272,17 +275,29 @@ def parse_winget_index(path: str, icons: dict) -> list:
         tags: dict = {}
         for package, tag in db.execute("SELECT m.package, t.tag FROM tags2_map m JOIN tags2 t ON t.rowid = m.tag"):
             tags.setdefault(package, []).append(tag)
+        packages = [r for r in db.execute("SELECT rowid, id, name, moniker, latest_version FROM packages")
+                    if r[1] and _WINGET_ID.match(r[1])]
+        ids = {r[1] for r in packages}
+        # A moniker ("firefox") is shared by editions of one program: the shortest id is the program itself.
+        holder: dict = {}
+        for _rowid, pid, _name, moniker, _version in packages:
+            if moniker and (moniker not in holder or (len(pid), pid) < (len(holder[moniker]), holder[moniker])):
+                holder[moniker] = pid
         rows = []
-        for rowid, pid, name, moniker, version in db.execute("SELECT rowid, id, name, moniker, latest_version FROM packages"):
-            if not pid or not _WINGET_ID.match(pid):
-                continue
+        for rowid, pid, name, moniker, version in packages:
             mine = {t.lower() for t in tags.get(rowid, [])}
             words = [t for t in sorted(mine) if t.isascii()][:5]
             publisher = pid.split(".")[0]
-            key = normalize(name or pid)
+            named = normalize(name or pid)
+            canonical = bool(moniker) and holder.get(moniker) == pid
+            key = normalize(moniker) if canonical else named
+            # "Mozilla.Firefox.af" is a translation of "Mozilla.Firefox": found by search, not shown in categories.
+            base, _, tail = pid.rpartition(".")
+            translation = base in ids and bool(_LOCALE.match(tail)) and "(" in (name or "")
             rows.append(row("winget", pid, version or "", " · ".join([f"by {publisher}", ", ".join(words)]).strip(" ·"),
-                            repo="winget", maintainer=publisher, icon=icons.get(key, ""), cats=categories_for_tags(mine),
-                            is_app=1, title=name or pid, key=key))
+                            repo="winget", maintainer=publisher, icon=icons.get(key) or icons.get(named, ""),
+                            cats="" if translation else categories_for_tags(mine),
+                            is_app=0 if translation else 1, title=name or pid, key=key))
         return rows
     finally:
         db.close()

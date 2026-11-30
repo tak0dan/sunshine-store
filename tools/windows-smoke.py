@@ -21,6 +21,7 @@ assert index.exists(), "no catalogue was built"
 found = bk.search_all("firefox")
 print("search firefox:", [a.label for a in list(found)[:5]])
 assert any("winget" in a.items for a in found), "winget results missing"
+assert next(iter(list(found)[0].items.values())).name == "Mozilla.Firefox", "Firefox must come first"
 for cid in ("internet", "games", "development", "utilities"):
     title, apps = bk.category_apps(cid, "", 30)
     print(f"category {cid}: {len(apps)} apps, first: {[a.label for a in apps[:4]]}")

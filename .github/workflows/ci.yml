@@ -28,6 +28,7 @@ jobs:
         shell: powershell
         run: |
           $env:PYTHONIOENCODING = 'utf-8'
+          $env:QT_QPA_FONTDIR = 'C:\Windows\Fonts'   # Qt's offscreen mode does not load system fonts by itself
           & "$env:LOCALAPPDATA\uni\venv\Scripts\python.exe" tools\windows-smoke.py "$env:LOCALAPPDATA\sunshine-store\app" "$PWD\shots"
           if ($LASTEXITCODE) { exit 1 }
       - if: always()
