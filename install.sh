@@ -1,0 +1,81 @@
+#!/bin/sh
+# Sunshine Store installer for Linux systems that are not based on Arch (Debian, Ubuntu, Fedora, openSUSE...).
+#
+#   curl -fsSL https://raw.githubusercontent.com/tak0dan/sunshine-store/main/install.sh | sh
+#
+# It installs UNI (which finds this system's package managers), then the window on top of it.
+# Running it again updates both, and detects the package managers again.
+# Set SUNSTORE_REF to install another branch or tag; UNI_SOURCE / SUNSTORE_SOURCE install from folders.
+
+main() {
+    set -eu
+    ref=${SUNSTORE_REF:-v0.8.0}
+    uni_ref=v0.5.0
+    data=${XDG_DATA_HOME:-$HOME/.local/share}
+    venv=$data/uni/venv
+    app=$data/sunshine-store/app
+    bin=$HOME/.local/bin
+    say() { printf '==> %s\n' "$*"; }
+    die() { printf 'error: %s\n' "$*" >&2; exit 1; }
+    fetch() {   # fetch ADDRESS FILE
+        if command -v curl >/dev/null 2>&1; then curl -fsSL "$1" -o "$2"
+        elif command -v wget >/dev/null 2>&1; then wget -qO "$2" "$1"
+        else die "curl or wget is needed"; fi
+    }
+
+    work=$(mktemp -d)
+    trap 'rm -rf "$work"' EXIT
+
+    say "Installing UNI, the package manager the store is built on"
+    if [ -n "${UNI_SOURCE:-}" ]; then
+        sh "$UNI_SOURCE/install.sh"
+    else
+        fetch "https://raw.githubusercontent.com/tak0dan/UNI-pkg-manager/$uni_ref/install.sh" "$work/uni.sh"
+        UNI_REF=$uni_ref sh "$work/uni.sh"
+    fi
+    [ -x "$venv/bin/python" ] || die "UNI was not installed, so the store cannot be installed either"
+
+    say "Installing the interface toolkit (PyQt6)"
+    "$venv/bin/python" -m pip install --quiet --disable-pip-version-check --upgrade PyQt6
+
+    # PyQt6 brings Qt itself, but Qt uses a few system libraries that a small installation may not have.
+    qt_works() { "$venv/bin/python" -c 'from PyQt6 import QtWidgets' >/dev/null 2>&1; }
+    missing_xcb() { ! ldconfig -p 2>/dev/null | grep -q 'libxcb-cursor\.so'; }
+    if ! qt_works || missing_xcb; then
+        say "Installing the system libraries the window needs"
+        if [ "$(id -u)" = 0 ]; then root=; else root=sudo; fi
+        if (: </dev/tty) 2>/dev/null; then tty=/dev/tty; else tty=/dev/stdin; fi
+        yes=; quiet=
+        if [ -n "${UNI_YES:-}" ]; then yes=-y; quiet=--non-interactive; tty=/dev/null; fi
+        if command -v apt-get >/dev/null 2>&1; then
+            $root apt-get install $yes libgl1 libegl1 libglib2.0-0 libfontconfig1 libdbus-1-3 libxkbcommon0 libxkbcommon-x11-0 libxcb-cursor0 <"$tty" || true
+        elif command -v dnf >/dev/null 2>&1; then
+            $root dnf install $yes libglvnd-glx libglvnd-egl glib2 fontconfig dbus-libs libxkbcommon libxkbcommon-x11 xcb-util-cursor <"$tty" || true
+        elif command -v zypper >/dev/null 2>&1; then
+            $root zypper $quiet install Mesa-libGL1 Mesa-libEGL1 libglib-2_0-0 libgthread-2_0-0 fontconfig libdbus-1-3 libxkbcommon0 libxkbcommon-x11-0 libxcb-cursor0 <"$tty" || true
+        fi
+        qt_works || echo "Qt still cannot load; run this to see which library is missing: $venv/bin/python -c 'from PyQt6 import QtWidgets'"
+    fi
+
+    say "Installing Sunshine Store"
+    source=${SUNSTORE_SOURCE:-}
+    if [ -z "$source" ]; then
+        fetch "https://github.com/tak0dan/sunshine-store/archive/$ref.tar.gz" "$work/store.tar.gz"
+        mkdir "$work/store"
+        tar -xzf "$work/store.tar.gz" -C "$work/store" --strip-components=1
+        source=$work/store
+    fi
+    [ -f "$source/src/app.py" ] || die "no store found in $source"
+    rm -rf "$app"
+    mkdir -p "$app" "$bin" "$data/applications" "$data/icons/hicolor/256x256/apps"
+    cp "$source"/src/*.py "$source/data/sunshine-store.png" "$source/LICENSE" "$app/"
+    cp "$source/data/sunshine-store.png" "$data/icons/hicolor/256x256/apps/"
+    sed "s|^Exec=sunshine-store|Exec=$bin/sunshine-store|" "$source/data/sunshine-store.desktop" > "$data/applications/sunshine-store.desktop"
+    printf '#!/bin/sh\nexec "%s" "%s" "$@"\n' "$venv/bin/python" "$app/app.py" > "$bin/sunshine-store"
+    printf '#!/bin/sh\nexec "%s" store "$@"\n' "$venv/bin/uni" > "$bin/sunshine-store-tui"
+    chmod 755 "$bin/sunshine-store" "$bin/sunshine-store-tui"
+
+    say "Sunshine Store is installed. Open it from your menu, or type: sunshine-store"
+}
+
+main "$@"

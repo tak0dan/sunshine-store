@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
-        with: { repository: tak0dan/UNI-pkg-manager, ref: v0.4.0, path: uni-src }
+        with: { repository: tak0dan/UNI-pkg-manager, ref: v0.5.0, path: uni-src }
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - name: Windows installer, as a user runs it

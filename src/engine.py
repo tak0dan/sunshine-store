@@ -10,7 +10,7 @@ import os
 import sys
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-NEEDED = "0.4.0"
+NEEDED = "0.5.0"
 for _path in (os.environ.get("UNI_PATH"), os.path.join(_HERE, "..", "..", "UNI-pkg-manager")):
     if _path and os.path.isdir(os.path.join(_path, "uni", "engine")):
         sys.path.insert(0, os.path.abspath(_path))

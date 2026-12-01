@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The terminal's colours for each theme.
+
+The terminal does not copy the window. Its background is picked to be read for a long time (always a
+deep "night" colour, also under light themes) and the theme shows in the colour of the letters.
+Roles: bg, fg (output), dim (notes), cmd (the command being run), ok, warn, err, info, extra, cyan.
+"""
+from __future__ import annotations
+
+ROLES = ("bg", "fg", "dim", "cmd", "ok", "warn", "err", "info", "extra", "cyan")
+
+
+def _p(*values) -> dict:
+    return dict(zip(ROLES, values, strict=True))
+
+
+WORLDS = {
+    #                  background  text       notes      command    ok         warning    error      blue       magenta    cyan
+    "plast":        _p("#0a1030", "#e9f0dc", "#8792b8", "#f5cf47", "#93d67e", "#ffb347", "#ff7a6b", "#8fb8ff", "#c9a8ff", "#7fe0cf"),
+    "cyberpunk":    _p("#07070d", "#d7f7ff", "#6f7d96", "#fcee0a", "#3dffa2", "#ffb300", "#ff2a6d", "#00d9ff", "#d67bff", "#00f0ff"),
+    "witcher":      _p("#0c0907", "#e6d8b8", "#8d7c62", "#e0b866", "#9dba6a", "#d9963c", "#d9564a", "#8ea9c4", "#b58bb0", "#7fb5a8"),
+    "hob":          _p("#06181c", "#e4f6e6", "#6f9a96", "#ffad5c", "#7be08c", "#ffd36b", "#ff7f98", "#76cfe8", "#e69ac8", "#5fe3cf"),
+    "it-takes-two": _p("#171030", "#fbf0dc", "#9a8fb8", "#ff9f6e", "#9ed97f", "#ffd45c", "#ff6f61", "#6fb7ff", "#d99bff", "#74dbe0"),
+    "linkin-park":  _p("#0b0b0b", "#e4e0d8", "#7d7a74", "#ff4d5e", "#a8c97f", "#e8b04a", "#ff2338", "#8aa4bf", "#bf8aa8", "#8cbfba"),
+    "arch":         _p("#070b10", "#d8e1e8", "#6f8191", "#33b1f0", "#8fd16a", "#e8bd5a", "#f2707a", "#4aa8e8", "#bb8ee0", "#5ccfd6"),
+    "sunshine-os":  _p("#0a0716", "#f3e6d0", "#8c7ea6", "#ffb12e", "#a6d48a", "#ffd166", "#ff7059", "#8fb0ff", "#e29ad8", "#86dccb"),
+    "endeavouros":  _p("#0b0918", "#e8e4f5", "#827ca6", "#c9a2ff", "#8fd9a8", "#f0c674", "#ff7a93", "#82aaff", "#e59cf0", "#7fdbe6"),
+    "minecraft":    _p("#101014", "#f0f0f0", "#8b8b8b", "#ffff55", "#55ff55", "#ffaa00", "#ff5555", "#7a9cff", "#ff55ff", "#55ffff"),
+    "valheim":      _p("#0a1012", "#e2d8c2", "#7f8a80", "#e8b04a", "#9cc27a", "#d99a45", "#d96a5a", "#88aec0", "#b79ac0", "#84c2b4"),
+    "outward":      _p("#14100c", "#eadfc4", "#968668", "#e3a857", "#a8c06c", "#e0a040", "#d8604a", "#8fabc2", "#c096b4", "#85bfae"),
+}
+
+
+def _rgb(c: str):
+    return [int(c[i:i + 2], 16) for i in (1, 3, 5)]
+
+
+def _mix(a: str, b: str, t: float) -> str:
+    return "#" + "".join(f"{round(x + (y - x) * t):02x}" for x, y in zip(_rgb(a), _rgb(b)))
+
+
+def _lum(c: str) -> float:
+    r, g, b = ((v / 255 / 12.92 if v / 255 <= 0.03928 else ((v / 255 + 0.055) / 1.055) ** 2.4) for v in _rgb(c))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def contrast(a: str, b: str) -> float:
+    hi, lo = sorted((_lum(a), _lum(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def _readable(colour: str, bg: str, want: float = 4.5) -> str:
+    """The colour, lightened just enough to be read on the dark background."""
+    for step in range(11):
+        candidate = _mix(colour, "#ffffff", step / 10)
+        if contrast(candidate, bg) >= want:
+            return candidate
+    return "#ffffff"
+
+
+def palette(theme: dict) -> dict:
+    """Curated for the worlds; for every other theme a night version of its own colours."""
+    if theme.get("skin") in WORLDS:
+        return dict(WORLDS[theme["skin"]])
+    bg_t, text_t = theme.get("bg", "#14161c"), theme.get("secondary", "#d8d8d2")
+    dark_source = bg_t if _lum(bg_t) < _lum(text_t) else text_t          # a light theme's ink makes its night
+    bg = _mix(dark_source, "#05060f", 0.55)
+    fg = _readable(_mix(theme.get("primary", "#d8d8d2"), "#ececec", 0.78), bg, 9.0)
+    cmd = _readable(theme.get("primary", "#e8c98e"), bg, 7.0)
+    return _p(bg, fg, _readable(_mix(fg, bg, 0.5), bg), cmd, _readable("#8fc979", bg), _readable("#e5c07b", bg),
+              _readable("#e8737d", bg), _readable("#6cacee", bg), _readable(theme.get("accent", "#c88be0"), bg),
+              _readable("#61bfca", bg))
+
+
+def ansi(p: dict) -> dict:
+    """The 16 ANSI foreground codes in a palette."""
+    names = ("dim", "err", "ok", "warn", "info", "extra", "cyan", "fg")
+    out = {30 + i: p[n] for i, n in enumerate(names)}
+    out.update({90 + i: _mix(p[n], "#ffffff", 0.25) for i, n in enumerate(names)})
+    return out

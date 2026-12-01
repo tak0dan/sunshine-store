@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Sunshine Store
-Comment=Install apps from pacman, the AUR and Flatpak
+Comment=Install apps from your distribution, the AUR, Flatpak and more
 Exec=sunshine-store
 Icon=sunshine-store
 Categories=System;PackageManager;

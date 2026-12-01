@@ -1,9 +1,9 @@
 # Sunshine Store
 
-An app store for Arch Linux, laid out like GNOME Software and built on the
-[UNI package manager](https://github.com/tak0dan/UNI-pkg-manager). One search covers **pacman**,
-the **AUR**, **Flatpak**, **AppImage** and **Snap**, and the same app from several places is shown as one card.
-Built for [Sunshine OS](https://github.com/tak0dan); works on any Arch system.
+An app store for **Arch, Debian, Fedora and openSUSE** based Linux (and for Windows), built on the
+[UNI package manager](https://github.com/tak0dan/UNI-pkg-manager). One search covers **your distribution's
+repositories** (pacman, apt, dnf or zypper), the **AUR** on Arch, **Flatpak**, **AppImage** and **Snap**, and the same app from several places is shown as one card.
+Built for [Sunshine OS](https://github.com/tak0dan).
 
 ![Home](screenshots/store-home.png)
 
@@ -18,7 +18,7 @@ the place where future add-ons plug in). Installing the store installs UNI first
 packages, `uni-pkg` and `sunshine-store`; on Windows the installer sets up UNI and then adds the window.
 
 ## Widgets
-The **Widgets** page (also `uni widgets`, and a tab in the terminal store) lists what your desktop offers and switches it:
+The **Widgets** page lists what your desktop offers and switches it:
 
 | Desktop | What you can do |
 |---|---|
@@ -26,7 +26,6 @@ The **Widgets** page (also `uni widgets`, and a tab in the terminal store) lists
 | Xfce | add panel plugins to the panel, install more from the repositories (remove them from the panel's own menu) |
 | GNOME | enable and disable Shell extensions |
 | Windows | install widget programs (Rainmeter, TrafficMonitor, PowerToys, ModernFlyouts) and start them with Windows |
-| any Linux desktop | Windfall and Conky: install, start with your session, stop doing so |
 
 ![Widgets](screenshots/store-widgets.png)
 
@@ -75,6 +74,18 @@ On Arch it needs `python-textual`.
 | An app | Add-ons |
 |---|---|
 | ![Terminal: app details](screenshots/tui-detail.png) | ![Terminal: add-ons](screenshots/tui-addons.png) |
+
+## New in 0.8
+- **Debian, Ubuntu, Fedora and openSUSE.** The store now uses the native manager of your system's base. Which sources
+  you see depends on the managers that are really there, and is detected again after every update.
+- **The store tells you about its own updates**, from the AUR on Arch bases and from GitHub releases elsewhere
+  (Windows too). **✕** ignores the notice until the next start.
+- **`uni` and `sunstore`** on their own show the commands and how to open this window, then open the terminal store.
+- **Windows programs:** pick any Wine or Proton build on the computer, and a new or existing prefix.
+- **Settings** has a sidebar and search. World themes and colour themes share one *Appearance* tab.
+- **Terminal:** much faster with long output, and each theme gives it its own night colours.
+- **Back and forward** work with the mouse's side buttons and Alt+Left / Alt+Right.
+- New installations set up for Ukrainian, Spanish or French start with the *Scout Camp* theme.
 
 ## New in 0.6
 - **Windows.** The store now runs on Windows 10 and 11, as one front end for **winget**, the **Microsoft Store** and
@@ -158,13 +169,22 @@ On Arch it needs `python-textual`.
 irm https://raw.githubusercontent.com/tak0dan/sunshine-store/main/install.ps1 | iex
 ```
 
-**Arch Linux**
-Arch / AUR: `yay -S sunshine-store`  (the AUR package is updated at each release)
+**Arch Linux and its derivatives**: `yay -S sunshine-store` (the AUR package is updated at each release)
+
+**Debian, Ubuntu, Fedora, openSUSE and their derivatives** (run it again to update):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/tak0dan/sunshine-store/main/install.sh | sh
+```
+
 After changing themes, layouts or screenshots, rebuild the website with `python3 tools/build-site.py`.
 From source: install [UNI](https://github.com/tak0dan/UNI-pkg-manager) first, then `sudo make install` here.
 Developing: clone UNI next to this repository (or set `UNI_PATH`); the window uses that checkout. Tests: `make test`.
 
-Needs `python-pyqt6`, `polkit`; recommended: `libjxl` (repo app icons), `paru` or `yay` (AUR installs), `flatpak`, `wine` (Windows apps), `pacman-contrib` (update counts),
+Tested in clean Debian 13, Fedora and openSUSE Tumbleweed containers (installation, catalogue, installing and removing
+a package through the helper, and the window starting offscreen).
+
+On Arch it needs `python-pyqt6`, `polkit`; recommended: `libjxl` (repo app icons), `paru` or `yay` (AUR installs), `flatpak`, `wine` (Windows apps), `pacman-contrib` (update counts),
 `archlinux-appstream-data`, `inter-font`, `ttf-cormorant`. Snap results appear only when `snapd` is installed.
 Enable the background catalogue refresh: `systemctl --user enable --now uni-catalog.timer` (or use Settings).
 
