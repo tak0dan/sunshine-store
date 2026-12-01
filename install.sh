@@ -9,7 +9,7 @@
 
 main() {
     set -eu
-    ref=${SUNSTORE_REF:-v0.9.0}
+    ref=${SUNSTORE_REF:-}
     data=${XDG_DATA_HOME:-$HOME/.local/share}
     venv=$data/uni/venv
     app=$data/sunshine-store/app
@@ -24,6 +24,12 @@ main() {
 
     work=$(mktemp -d)
     trap 'rm -rf "$work"' EXIT
+
+    if [ -z "$ref" ]; then          # the newest released store; no version is written in this script
+        fetch "https://api.github.com/repos/tak0dan/sunshine-store/tags?per_page=100" "$work/store-tags.json" 2>/dev/null || true
+        ref=$(grep -o '"name": *"v[0-9][0-9.]*"' "$work/store-tags.json" 2>/dev/null | sed 's/.*"\(v[0-9.]*\)"$/\1/' | sort -V | tail -n 1)
+        [ -n "$ref" ] || die "could not find the newest store release; set SUNSTORE_REF (for example SUNSTORE_REF=main)"
+    fi
 
     say "Getting Sunshine Store"
     source=${SUNSTORE_SOURCE:-}
