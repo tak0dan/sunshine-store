@@ -11,10 +11,50 @@ Fonts are looked up on the computer; when one is missing, the next in the list i
 from __future__ import annotations
 
 import math
+import os
 import random
 
 from PyQt6.QtCore import QPointF, QRectF, Qt
 from PyQt6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QPolygonF, QRadialGradient
+
+
+# ------------------------------------------------------------------------------------------------ painted art
+# A world may have paintings. They are optional files: without them the world is drawn in code.
+# Looked for in the user's own folder first, then next to the program, then in a source checkout.
+def art_folders() -> list:
+    data = os.environ.get("XDG_DATA_HOME") or os.path.join(os.path.expanduser("~"), ".local/share")
+    here = os.path.dirname(os.path.abspath(__file__))
+    return [os.environ.get("SUNSTORE_ART") or os.path.join(data, "sunshine-store", "art"),
+            os.path.join(here, "art"), os.path.join(here, "..", "art")]
+
+
+_art: dict = {}
+
+
+def art(name: str) -> QPixmap | None:
+    if name not in _art:
+        path = next((p for f in art_folders() if os.path.isfile(p := os.path.join(f, name + ".jpg"))), "")
+        pm = QPixmap(path) if path else QPixmap()
+        _art[name] = None if pm.isNull() else pm
+    return _art[name]
+
+
+def paint_art(p: QPainter, picture: QPixmap, w: int, h: int, edge: int, middle: int, shade: str) -> None:
+    """The painting fills the window, standing on its bottom edge. The middle, where the cards are,
+    is dimmed more than the sides, where the characters are."""
+    scale = max(w / picture.width(), h / picture.height())
+    sw, sh = w / scale, h / scale
+    source = QRectF((picture.width() - sw) / 2, picture.height() - sh, sw, sh)
+    p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+    p.drawPixmap(QRectF(0, 0, w, h), picture, source)
+    veil = QLinearGradient(0, 0, w, 0)
+    for at, alpha in ((0.0, edge), (0.13, edge), (0.27, middle), (0.73, middle), (0.87, edge), (1.0, edge)):
+        veil.setColorAt(at, C(shade, alpha))
+    p.fillRect(QRectF(0, 0, w, h), veil)
+    top = QLinearGradient(0, 0, 0, 150)                   # the header has to stay readable over any sky
+    top.setColorAt(0, C(shade, 150))
+    top.setColorAt(1, C(shade, 0))
+    p.fillRect(QRectF(0, 0, w, 150), top)
 
 
 def C(color: str, alpha: int = 255) -> QColor:
@@ -156,6 +196,12 @@ class Look:
 # ------------------------------------------------------------------------------------------------ the skins
 class Skin:
     heading: tuple = ()
+    veil = (20, 150)                 # how much the painting is dimmed at the sides and in the middle
+    slots: dict = {}                 # category -> number of an item painting, for worlds that have them
+
+    def slot_art(self, name: str, iid: str) -> QPixmap | None:
+        number = self.slots.get(iid)
+        return None if number is None else art(f"{name}-item-{number:02d}")
     upper = False
     italic = False
     letter = 0
@@ -263,6 +309,7 @@ QFrame#header {{ border-bottom: 3px double {t['primary']}; }}
 class Hob(Skin):
     """A quiet overgrown machine world: soft hills, great sunken gears, drifting spores, leaf-shaped cards."""
     heading = ("Quicksand", "Comfortaa", "Exo 2", "Fira Sans", "Noto Sans")
+    veil = (10, 150)
 
     def backdrop(self, p, w, h, t, rng):
         _glow(p, w * 0.72, h * 0.18, w * 0.42, "#ffd27a", 70)
@@ -301,6 +348,7 @@ class ItTakesTwo(Skin):
     """A handmade story for two: a torn-paper split of coral and sky blue, buttons, and stitched cards."""
     heading = ("Comfortaa", "Quicksand", "Baloo 2", "Fredoka", "Ubuntu", "Noto Sans")
     PAIR = ("#e8503a", "#1f7fd6")
+    veil = (10, 150)
 
     def backdrop(self, p, w, h, t, rng):
         seam = [(w * 0.62, 0)]
@@ -345,6 +393,7 @@ class Plast(Skin):
     """A scout camp in the Carpathians: dusk sky, stars, ridges, pines, a campfire, and rope-lashed cards."""
     heading = ("Montserrat", "Oswald", "Ubuntu", "Fira Sans", "Noto Sans")
     letter = 1
+    veil = (0, 105)
 
     def backdrop(self, p, w, h, t, rng):
         sky = QLinearGradient(0, 0, 0, h)
@@ -475,6 +524,7 @@ QFrame#boxed { border: 1px solid #1793d1; border-top: 3px solid #1793d1; }
 class SunshineOS(Skin):
     """First light: a rising sun with slow rays, fading stars, and cards lit from above."""
     heading = ("Geist", "Inter", "Fira Sans", "Noto Sans")
+    veil = (20, 135)
 
     def backdrop(self, p, w, h, t, rng):
         _dots(p, rng, w, h, "#fff2b8", 110, (0.5, 1.5), (40, 170), 0.0, 0.5)
@@ -609,6 +659,7 @@ class Valheim(Skin):
     heading = ("Norse", "Cinzel", "IM Fell English", "Cormorant Garamond", "Noto Serif", "DejaVu Serif")
     letter = 2
     RUNES = "ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ"
+    veil = (15, 140)
 
     def backdrop(self, p, w, h, t, rng):
         for band, color in enumerate(("#4fd6a8", "#5aa8d8", "#7fe08f")):          # aurora curtains
@@ -667,60 +718,50 @@ QFrame#header { border-bottom: 4px solid #4a3422; }
 
 
 class Outward(Skin):
-    """A wanderer's map: parchment, contour lines, a dashed trail, a compass, and stitched leather edges."""
+    """The game's inventory: dark slate panels with thin aged-gold frames, and square item slots."""
     heading = ("IM Fell English", "Cormorant Garamond", "EB Garamond", "Noto Serif", "DejaVu Serif")
-    italic = True
+    veil = (0, 150)
+    slots = {"internet": 0, "media": 1, "multimedia": 1, "audiovideo": 1, "games": 2, "graphics": 3, "office": 4, "development": 5,
+             "education": 6, "science": 7, "system": 8, "utilities": 9, "utility": 9, "accessibility": 10, "fonts": 11,
+             "addons": 12}
+    GOLD, GOLD_DIM, SLATE = "#d9a85a", "#8a6a3a", "#171c25"
 
-    def backdrop(self, p, w, h, t, rng):
-        _dots(p, rng, w, h, "#8a6a34", int(w * h / 1400), (0.5, 1.8), (12, 55))
-        p.setBrush(Qt.BrushStyle.NoBrush)
-        for cx, cy, rings in ((w * 0.10, h * 0.78, 9), (w * 0.88, h * 0.26, 8), (w * 0.60, h * 1.02, 7)):
-            phase = rng.uniform(0, math.tau)
-            for ring in range(1, rings + 1):
-                path = QPainterPath()
-                for n in range(73):
-                    a = math.tau * n / 72
-                    d = ring * 22 * (1 + 0.17 * math.sin(3 * a + phase) + 0.09 * math.sin(5 * a + ring * 0.4))
-                    point = QPointF(cx + math.cos(a) * d, cy + math.sin(a) * d * 0.72)
-                    path.lineTo(point) if n else path.moveTo(point)
-                p.setPen(QPen(C("#8a4b1f", 62 if ring % 4 else 105), 1))
-                p.drawPath(path)
-        trail = QPainterPath(QPointF(w * 0.02, h * 0.94))
-        trail.cubicTo(w * 0.28, h * 0.58, w * 0.46, h * 1.04, w * 0.66, h * 0.66)
-        trail.cubicTo(w * 0.78, h * 0.44, w * 0.86, h * 0.60, w * 0.97, h * 0.38)
-        pen = QPen(C("#a33b20", 150), 2.5, Qt.PenStyle.CustomDashLine)
-        pen.setDashPattern([4, 4])
-        p.setPen(pen)
-        p.drawPath(trail)
-        end = trail.pointAtPercent(1.0)
-        for sx in (-1, 1):
-            _line(p, C("#a33b20", 200), 3.5, end.x() - 8 * sx, end.y() - 8, end.x() + 8 * sx, end.y() + 8)
-        cx, cy, size = w * 0.92, h * 0.84, 46                                      # compass rose
-        p.setBrush(Qt.BrushStyle.NoBrush)
-        p.setPen(QPen(C("#5a3d1c", 130), 1.2))
-        p.drawEllipse(QPointF(cx, cy), size * 0.72, size * 0.72)
-        for n in range(8):
-            a = math.tau * n / 8 - math.pi / 2
-            length = size if n % 2 == 0 else size * 0.55
-            tip = (cx + math.cos(a) * length, cy + math.sin(a) * length)
-            side = (cx + math.cos(a + math.pi / 2) * 6, cy + math.sin(a + math.pi / 2) * 6)
-            _fill(p, _polygon([(cx, cy), side, tip]), C("#8a4b1f" if n else "#a33b20", 185))
+    def backdrop(self, p, w, h, t, rng):                      # only when the painting is not there
+        g = QLinearGradient(0, 0, 0, h)
+        g.setColorAt(0, C("#1d2430"))
+        g.setColorAt(1, C("#0d1015"))
+        p.fillRect(QRectF(0, 0, w, h), g)
+        _dots(p, rng, w, h, "#000000", int(w * h / 900), (0.6, 2.2), (20, 70))
 
     def frame(self, p, r, k):
         outer = r.adjusted(1, 1, -1, -1)
-        _fill(p, rounded_path(outer, 5 + k.radius / 2), C("#6e3d1c" if not k.hover else "#2f7f74", 245))
-        inner = outer.adjusted(5, 5, -5, -5)
-        _fill(p, rounded_path(inner, 3 + k.radius / 3), k.body(250))
-        stitch = QPen(C("#f0d9a8", 215), 1.4, Qt.PenStyle.CustomDashLine)
-        stitch.setDashPattern([4, 3])
-        _fill(p, rounded_path(outer.adjusted(2.5, 2.5, -2.5, -2.5), 4 + k.radius / 2), Qt.BrushStyle.NoBrush, stitch)
+        body = QLinearGradient(outer.topLeft(), outer.bottomLeft())
+        top = C(k.tint or self.SLATE, 236)
+        body.setColorAt(0, top.lighter(122 if k.hover else 108))
+        body.setColorAt(1, top.darker(122))
+        _fill(p, rounded_path(outer, 3), body, QPen(C("#05070a", 235), 2))
+        gold = C("#ffd890" if k.hover else self.GOLD_DIM, 255 if k.hover else 215)
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.setPen(QPen(gold, 2 if k.hover else 1.3))
+        p.drawRect(outer.adjusted(3, 3, -3, -3))
+        p.setPen(QPen(C(self.GOLD, 70), 1))
+        p.drawRect(outer.adjusted(6, 6, -6, -6))
+        for x, y, dx, dy in ((outer.left() + 3, outer.top() + 3, 1, 1), (outer.right() - 3, outer.top() + 3, -1, 1),
+                             (outer.left() + 3, outer.bottom() - 3, 1, -1), (outer.right() - 3, outer.bottom() - 3, -1, -1)):
+            _line(p, C(self.GOLD, 255), 2.2, x, y, x + 11 * dx, y)
+            _line(p, C(self.GOLD, 255), 2.2, x, y, x, y + 11 * dy)
+        if k.hover:                                           # the selected slot glows, as in the game
+            _glow(p, outer.center().x(), outer.bottom(), outer.width() * 0.45, "#ffb752", 52)
 
     def qss(self, t):
         return """
-QPushButton#primary, QPushButton#get, QPushButton#update { background: #6e3d1c; color: #f6e7c4; border: 2px dashed #f0d9a8; }
-QPushButton#primary:hover, QPushButton#get:hover, QPushButton#update:hover { background: #2f7f74; }
-QToolButton#getarrow { background: #6e3d1c; color: #f6e7c4; border: 2px dashed #f0d9a8; }
-QFrame#boxed { border: 3px solid #6e3d1c; }
+QPushButton#primary, QPushButton#get, QPushButton#update { background: #3a2c18; color: #ffe2a8; border: 1px solid #d9a85a; border-radius: 2px; }
+QPushButton#primary:hover, QPushButton#get:hover, QPushButton#update:hover { background: #5a4220; border-color: #ffd890; }
+QToolButton#getarrow { background: #3a2c18; color: #ffe2a8; border: 1px solid #d9a85a; border-radius: 2px; }
+QPushButton#pill, QPushButton#view { border-radius: 2px; }
+QPushButton#view:checked, QPushButton#side:checked, QPushButton#setnav:checked { background: #3a2c18; color: #ffe2a8; border: 1px solid #d9a85a; border-radius: 2px; }
+QLineEdit#search { background: #10141b; border: 1px solid #8a6a3a; border-radius: 2px; }
+QFrame#boxed { border: 1px solid #8a6a3a; border-radius: 2px; background: rgba(23,28,37,0.94); }
 """
 
 
@@ -746,7 +787,12 @@ def backdrop_pixmap(theme: dict, width: int, height: int) -> QPixmap:
         pm.fill(Qt.GlobalColor.transparent)
         painter = QPainter(pm)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        get(theme).backdrop(painter, width, height, theme, random.Random(theme.get("skin", "") + ":backdrop"))
+        picture = art(theme.get("skin", ""))
+        if picture is not None:
+            skin = get(theme)
+            paint_art(painter, picture, width, height, *skin.veil, theme["bg"])
+        else:
+            get(theme).backdrop(painter, width, height, theme, random.Random(theme.get("skin", "") + ":backdrop"))
         painter.end()
         _cache[key] = pm
     return _cache[key]

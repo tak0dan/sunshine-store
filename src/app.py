@@ -234,6 +234,7 @@ QPushButton#setnav {{ text-align: left; padding: 9px 12px; border: none; border-
 QPushButton#setnav:hover {{ background: {OVERLAY_H}; }}
 QPushButton#setnav:checked {{ background: {CHERRY}; color: {BTN_FG}; font-weight: 700; }}
 QFrame#rule {{ background: {LINE}; border: none; }}
+QLabel#legend {{ background: {SURFACE_RGBA}; border: 1px solid {LINE}; border-radius: 9px; padding: 4px 10px; color: {PARCH}; }}
 """
 
 
@@ -1511,11 +1512,18 @@ class CategoryTile(QPushButton):
         self.setFixedHeight(76)
         base = TILE_COLORS.get(iid, "#68737d")
         self.index = list(TILE_COLORS).index(iid) if iid in TILE_COLORS else 0
-        self.skinned = bool(SKIN_THEME)
+        self.skinned, self.item = bool(SKIN_THEME), None
         if self.skinned:                      # one family of shapes, each category keeping a hint of its colour
-            self.tint = mix(SKIN_THEME["surface"], base, 0.38)
+            skin = skins.get(SKIN_THEME)
+            self.item = skin.slot_art(SKIN_THEME["skin"], iid)
+            painted = skins.art(SKIN_THEME["skin"]) is not None      # over a painting the tiles keep the theme's colour
+            self.tint = mix(SKIN_THEME["surface"], base, 0.10 if painted else 0.38)
+            if self.item is not None:                          # a world with item paintings keeps its own slot colour
+                self.tint = SKIN_THEME["surface"]
+                self.setText(label.replace("&", "&&"))
             ink = "#ffffff" if lum(self.tint) < 0.42 else "#14100c"
-            self.setStyleSheet(f"QPushButton {{ border: none; background: transparent; color: {ink}; font-size: 15px; font-weight: 700; }}")
+            room = "padding-left: 84px; text-align: left;" if self.item is not None else ""
+            self.setStyleSheet(f"QPushButton {{ border: none; background: transparent; color: {ink}; font-size: 14px; font-weight: 700; {room} }}")
             return
         self.setStyleSheet(rounded(
             f"QPushButton {{ border: none; border-radius: 14px; color: white; font-size: 15px; font-weight: 700;"
@@ -1528,6 +1536,13 @@ class CategoryTile(QPushButton):
             painter = QPainter(self)
             skins.paint_frame(painter, QRectF(self.rect()),
                               skin_look(hover=self.underMouse(), kind="tile", index=self.index, tint=self.tint))
+            if self.item is not None:                          # the item sits in a slot of its own at the left
+                side = self.height() - 18
+                slot = QRect(11, 9, side, side)
+                painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+                painter.drawPixmap(slot, self.item)
+                painter.setPen(QPen(qcolor("#d9a85a", 255 if self.underMouse() else 170), 1))
+                painter.drawRect(slot)
             painter.end()
         super().paintEvent(e)
 
@@ -3251,6 +3266,7 @@ class Store(QWidget):
         bar.addStretch(1)
         bar.addWidget(self.term_btn)
         self.legend = lbl("", "muted")
+        self.legend.setObjectName("legend")
         self.fill_legend()
         bar.insertWidget(0, self.legend)
         main.addLayout(bar)
