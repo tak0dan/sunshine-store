@@ -15,10 +15,10 @@ class Layout:
     label: str
     about: str
     nav: str = "top"             # "top": header switcher; "side": sidebar; "rail": narrow icon column; "bottom": dock
-    hero: str = "carousel"       # "carousel", "wide", "tilted", "mosaic", "none"
-    categories: str = "tiles"    # "tiles", "chips", "tilted", "list"
+    hero: str = "carousel"       # "carousel", "wide", "dial", "mosaic", "none"
+    categories: str = "tiles"    # "tiles", "chips", "dial", "list"
     card: str = "tile"           # "tile", "soft", "line", "poster", "compact", "framed", "story"
-    news: str = "panel"          # "panel", "tilted", "column", "ticker", "none"
+    news: str = "panel"          # "panel", "corner", "column", "ticker", "none"
     card_width: int = 300
     card_height: int = 104
     gap: int = 14
@@ -37,8 +37,8 @@ LAYOUTS = (
     Layout("minimal", "Minimalistic", "Nothing but the apps: text navigation, plain lines, no banner and no decoration.",
            hero="none", categories="chips", card="line", news="none", card_width=640, card_height=66, gap=2,
            page_width=860, legend=False, shelf_size=6),
-    Layout("gaming", "Gaming", "An icon rail, tilted panels for news and suggestions, tilted category tiles and tall posters.",
-           nav="rail", hero="tilted", categories="tilted", card="poster", news="tilted", card_width=190, card_height=226,
+    Layout("gaming", "Gaming", "Like a gaming browser's start page: a thin icon bar, a speed dial, and a corner with news, trends and controls.",
+           nav="rail", hero="dial", categories="dial", card="poster", news="corner", card_width=190, card_height=226,
            gap=16, page_width=1400, legend=False, shelf_size=6),
     Layout("magazine", "Magazine", "Editorial: one big story beside two smaller ones, a news column and large story cards.",
            hero="mosaic", categories="chips", card="story", news="column", card_width=300, card_height=190, gap=18,

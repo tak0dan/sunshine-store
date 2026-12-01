@@ -37,7 +37,7 @@ Pick one in *Settings → Layout*; every layout works with every theme.
 | ![Modern](screenshots/layout-modern.png) | ![Classic](screenshots/layout-classic.png) |
 | **Sleek** | **Minimalistic** |
 | ![Sleek](screenshots/layout-sleek.png) | ![Minimalistic](screenshots/layout-minimal.png) |
-| **Gaming**: tilted panels for news and suggestions | **Magazine** |
+| **Gaming**: speed dial and a corner with news, trends and controls | **Magazine** |
 | ![Gaming](screenshots/layout-gaming.png) | ![Magazine](screenshots/layout-magazine.png) |
 | **Compact** | **Dock** |
 | ![Compact](screenshots/layout-compact.png) | ![Dock](screenshots/layout-dock.png) |
@@ -74,6 +74,11 @@ On Arch it needs `python-textual`.
 | An app | Add-ons |
 |---|---|
 | ![Terminal: app details](screenshots/tui-detail.png) | ![Terminal: add-ons](screenshots/tui-addons.png) |
+
+## New in 0.9
+- **Gaming layout, rebuilt** like a gaming browser's start page: a thin icon bar, a **speed dial**, and a corner with
+  news, trending apps and a **control** column (updates waiting, queue, favourites, *Update all*), in sharp boxes with
+  one cut corner. It takes its colours from whichever theme you use.
 
 ## New in 0.8
 - **Debian, Ubuntu, Fedora and openSUSE.** The store now uses the native manager of your system's base. Which sources

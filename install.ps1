@@ -12,7 +12,7 @@
     $ProgressPreference = 'SilentlyContinue'
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072
 
-    $storeRef = if ($env:SUNSTORE_REF) { $env:SUNSTORE_REF } else { 'v0.8.0' }
+    $storeRef = if ($env:SUNSTORE_REF) { $env:SUNSTORE_REF } else { 'v0.9.0' }
     $uniRef = 'v0.5.0'
     $uniRoot = Join-Path $env:LOCALAPPDATA 'uni'
     $app = Join-Path $env:LOCALAPPDATA 'sunshine-store\app'

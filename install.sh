@@ -9,7 +9,7 @@
 
 main() {
     set -eu
-    ref=${SUNSTORE_REF:-v0.8.0}
+    ref=${SUNSTORE_REF:-v0.9.0}
     uni_ref=v0.5.0
     data=${XDG_DATA_HOME:-$HOME/.local/share}
     venv=$data/uni/venv

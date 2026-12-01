@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Widgets that only some layouts use: tilted panels, the magazine mosaic and the news blocks.
+"""Widgets that only some layouts use: the gaming start page, the magazine mosaic and the news blocks.
 
 `ui` is the running app module (passed to init): colours and helpers live there and change
 with the theme, so they are always read through it.
@@ -11,7 +11,6 @@ from PyQt6.QtGui import QDesktopServices, QLinearGradient, QPainter, QPen, QPoly
 from PyQt6.QtWidgets import QFrame, QHBoxLayout, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
 ui = None
-SKEW = 24
 
 
 def init(module) -> None:
@@ -32,45 +31,29 @@ def _wrapped(text: str, name: str, limit: int):
     return label
 
 
-class TiltCard(QFrame):
-    """A slanted rectangle (a parallelogram) with a kicker line, a title, some text and maybe an icon."""
+# ------------------------------------------------------------------------------------------------ gaming
+# Laid out like a gaming browser's start page: a speed dial of square tiles, then a "corner" of three
+# columns (news, what is trending, and controls), all in dark boxes with one cut corner and an accent line.
+CUT = 14
+
+
+def cut_outline(w: float, h: float, cut: int = CUT) -> QPolygonF:
+    return QPolygonF([QPointF(1, 1), QPointF(w - cut, 1), QPointF(w - 1, cut), QPointF(w - 1, h - 1),
+                      QPointF(cut, h - 1), QPointF(1, h - cut)])
+
+
+class GxBox(QFrame):
+    """The layout's one shape. `clickable` boxes light up under the pointer."""
     clicked = pyqtSignal()
 
-    def __init__(self, title: str, kicker: str = "", text: str = "", tint: str = "", icon=None, height: int = 190,
-                 centred: bool = False):
+    def __init__(self, clickable: bool = False):
         super().__init__()
-        self.tint, self.hover = tint, False
-        self.setFixedHeight(height)
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
-        outer = QHBoxLayout(self)
-        outer.setContentsMargins(SKEW + 12, 12, SKEW + 8, 12)
-        column = QVBoxLayout()
-        column.setSpacing(4)
-        if centred:
-            label = _wrapped(title, "h3", 40)
-            label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            label.setStyleSheet("color: white; font-size: 14px; font-weight: 900; font-style: italic;")
-            column.addWidget(label)
-        else:
-            if icon is not None:
-                column.addWidget(icon)
-            column.addStretch(1)
-            if kicker:
-                k = ui.lbl(kicker.upper(), "step")
-                k.setStyleSheet(f"color: {ui.GOLD_B}; font-weight: 800;")
-                column.addWidget(k)
-            t = _wrapped(title, "h3", 64)
-            t.setStyleSheet("font-size: 16px; font-weight: 900; font-style: italic;")
-            column.addWidget(t)
-            if text:
-                d = _wrapped(text, "dim", 90)
-                d.setStyleSheet("font-size: 11px;")
-                d.setMaximumHeight(32)
-                column.addWidget(d)
-        outer.addLayout(column)
+        self.clickable, self.hover = clickable, False
+        if clickable:
+            self.setCursor(Qt.CursorShape.PointingHandCursor)
 
     def enterEvent(self, e):
-        self.hover = True
+        self.hover = self.clickable
         self.update()
 
     def leaveEvent(self, e):
@@ -78,82 +61,128 @@ class TiltCard(QFrame):
         self.update()
 
     def mousePressEvent(self, e):
-        self.clicked.emit()
-
-    def outline(self) -> QPolygonF:
-        w, h = self.width() - 1.5, self.height() - 1.5
-        return QPolygonF([QPointF(SKEW, 1), QPointF(w, 1), QPointF(w - SKEW, h), QPointF(1, h)])
-
-    def hitButton(self, point):
-        return self.outline().containsPoint(QPointF(point), Qt.FillRule.OddEvenFill)
+        if self.clickable and e.button() == Qt.MouseButton.LeftButton:
+            self.clicked.emit()
 
     def paintEvent(self, e):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        base = self.tint or ui.mix(ui.VOID2, ui.GOLD, 0.18)
-        g = QLinearGradient(0, 0, self.width(), self.height())
-        g.setColorAt(0, ui.qcolor(ui.mix(base, "#ffffff", 0.14 if self.hover else 0.04)))
-        g.setColorAt(1, ui.qcolor(ui.mix(base, "#000000" if ui.IS_DARK or self.tint else "#ffffff", 0.42)))
-        p.setBrush(g)
-        p.setPen(QPen(ui.qcolor(ui.GOLD, 255 if self.hover else 90), 2 if self.hover else 1))
-        p.drawPolygon(self.outline())
-        p.setPen(QPen(ui.qcolor(ui.GOLD, 220), 4))        # the accent stripe along the slanted left edge
-        p.drawLine(QPointF(SKEW - 1, 3), QPointF(3, self.height() - 3))
+        base = ui.mix(ui.VOID, "#000000", 0.30) if ui.IS_DARK else ui.mix(ui.VOID2, "#ffffff", 0.30)
+        p.setBrush(ui.qcolor(ui.mix(base, ui.GOLD, 0.16) if self.hover else base, 238))
+        p.setPen(QPen(ui.qcolor(ui.GOLD, 255 if self.hover else 105), 2 if self.hover else 1))
+        shape = cut_outline(self.width(), self.height())
+        p.drawPolygon(shape)
+        p.setPen(QPen(ui.qcolor(ui.GOLD, 255), 3))                       # the lit edge along the cut
+        p.drawLine(QPointF(self.width() - CUT - 22, 2), QPointF(self.width() - CUT, 2))
+        p.drawLine(QPointF(self.width() - CUT, 2), QPointF(self.width() - 2, CUT))
 
 
-class TiltGrid(QWidget):
-    """Tilted cards side by side, overlapping so that their slanted edges run parallel with a thin gap."""
-    GAP = 8
-
-    def __init__(self, min_width: int = 220):
-        super().__init__()
-        self.cards, self.min_width = [], min_width
-
-    def add(self, card: TiltCard):
-        card.setParent(self)
-        self.cards.append(card)
-        card.show()
-
-    def resizeEvent(self, e):
-        super().resizeEvent(e)
-        if not self.cards or self.width() <= 0:
-            return
-        overlap = SKEW - self.GAP
-        columns = max(1, min(len(self.cards), (self.width() - overlap) // (self.min_width - overlap)))
-        width = (self.width() + (columns - 1) * overlap) // columns
-        height = self.cards[0].height()
-        for n, card in enumerate(self.cards):
-            row, col = divmod(n, columns)
-            card.setGeometry(col * (width - overlap), row * (height + self.GAP), width, height)
-        rows = (len(self.cards) + columns - 1) // columns
-        self.setMinimumHeight(rows * (height + self.GAP) - self.GAP)
+def dial_tile(label: str, art: QWidget, height: int = 126) -> GxBox:
+    tile = GxBox(clickable=True)
+    tile.setFixedHeight(height)
+    column = QVBoxLayout(tile)
+    column.setContentsMargins(8, 12, 8, 8)
+    column.setSpacing(6)
+    column.addWidget(art, 1, Qt.AlignmentFlag.AlignCenter)
+    name = _wrapped(label, "gxname", 28)
+    name.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    name.setFixedHeight(32)
+    column.addWidget(name)
+    tile.setToolTip(label)
+    return tile
 
 
-def tilted_suggestions(apps, order, on_open) -> TiltGrid:
-    grid = TiltGrid(250)
-    tints = ("#7b2ff7", "#0f8a6a", "#c2410c", "#1d4ed8")
-    for n, app in enumerate(apps[:4]):
+def speed_dial(apps, order, on_open):
+    grid = ui.CardFlow()
+    grid.MIN_W, grid.GAP = 150, 10
+    for app in apps[:8]:
         pkg = app.pick(order)
-        icon = ui.IconLabel(72)
+        icon = ui.IconLabel(56)
         icon.set_app(app, pkg)
-        card = TiltCard(app.label, "Suggested", pkg.desc, ui.mix(tints[n % 4], ui.VOID, 0.35), icon, height=210)
-        card.clicked.connect(lambda a=app: on_open(a))
-        grid.add(card)
+        tile = dial_tile(app.label, icon)
+        tile.clicked.connect(lambda a=app: on_open(a))
+        grid.add(tile)
     return grid
+
+
+def category_dial(entries, opener):
+    grid = ui.CardFlow()
+    grid.MIN_W, grid.GAP = 122, 8
+    for iid, emoji, label in entries:
+        art = ui.lbl(emoji, "gxemoji")
+        tile = dial_tile(label, art, 92)
+        tile.clicked.connect(opener(iid))
+        grid.add(tile)
+    return grid
+
+
+def _column(title: str):
+    box = GxBox()
+    column = QVBoxLayout(box)
+    column.setContentsMargins(16, 12, 16, 14)
+    column.setSpacing(6)
+    column.addWidget(ui.lbl(title, "gxhead"))
+    return box, column
+
+
+def gx_corner(news_items, trending, order, on_open, controls) -> QWidget:
+    """`controls` is a list of (number or "", caption) and a list of (button text, action)."""
+    corner = QWidget()
+    row = QHBoxLayout(corner)
+    row.setContentsMargins(0, 0, 0, 0)
+    row.setSpacing(12)
+    if news_items:
+        box, column = _column("NEWS")
+        for item in news_items[:4]:
+            column.addWidget(NewsLine(item, compact=True))
+        column.addStretch(1)
+        row.addWidget(box, 5)
+    if trending:
+        box, column = _column("TRENDING IN THE AUR" if any("aur" in a.items for a in trending) else "TRENDING")
+        for app in trending[:5]:
+            line = QPushButton()
+            line.setObjectName("gxrow")
+            line.setCursor(Qt.CursorShape.PointingHandCursor)
+            line.setFixedHeight(42)
+            inside = QHBoxLayout(line)
+            inside.setContentsMargins(6, 3, 6, 3)
+            pkg = app.pick(order)
+            icon = ui.IconLabel(32)
+            icon.set_app(app, pkg)
+            name = _wrapped(app.label, "gxname", 34)
+            for w in (icon, name):
+                w.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+            inside.addWidget(icon)
+            inside.addWidget(name, 1)
+            line.clicked.connect(lambda _=False, a=app: on_open(a))
+            column.addWidget(line)
+        column.addStretch(1)
+        row.addWidget(box, 4)
+    meters, buttons = controls
+    box, column = _column("CONTROL")
+    numbers = {}
+    for key, number, caption in meters:
+        line = QHBoxLayout()
+        value = ui.lbl(number, "gxnumber")
+        value.setMinimumWidth(74)
+        line.addWidget(value)
+        line.addWidget(ui.lbl(caption, "dim", wrap=True), 1)
+        column.addLayout(line)
+        numbers[key] = value
+    column.addStretch(1)
+    for text, action in buttons:
+        button = QPushButton(text)
+        button.setObjectName("gxbutton")
+        button.setCursor(Qt.CursorShape.PointingHandCursor)
+        button.clicked.connect(lambda _=False, f=action: f())
+        column.addWidget(button)
+    row.addWidget(box, 3)
+    corner.numbers = numbers
+    return corner
 
 
 def elide_title(title: str) -> str:
     return ui.elide(title, 46)             # two lines at most, so the summary below keeps its room
-
-
-def tilted_news(items) -> TiltGrid:
-    grid = TiltGrid(270)
-    for item in items[:4]:
-        card = TiltCard(elide_title(item["title"]), f"{item['source']}  ·  {item['date']}", item["summary"], height=158)
-        card.setToolTip(item["url"])
-        card.clicked.connect(lambda u=item["url"]: open_url(u))
-        grid.add(card)
-    return grid
 
 
 class StoryTile(QFrame):

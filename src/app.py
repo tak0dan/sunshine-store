@@ -50,7 +50,7 @@ SERIF = '"Cormorant Garamond","Noto Serif","DejaVu Serif",Georgia,serif'
 SANS = '"Inter","Noto Sans","DejaVu Sans",sans-serif'
 SRC_NAME = {"msstore": "MS Store", "winget": "winget", "addon": "KDE Store", "aur": "AUR", "pacman": "Pacman", "apt": "APT", "dnf": "DNF", "zypper": "Zypper", "flatpak": "Flatpak", "appimage": "AppImage", "snap": "Snap", "wine": "Wine / Proton"}
 SRC_KIND = {"msstore": "Microsoft Store app", "winget": "Windows app", "aur": "AUR package", "pacman": "Arch package", "apt": "Debian package", "dnf": "RPM package", "zypper": "openSUSE package", "flatpak": "Flatpak app", "appimage": "AppImage", "snap": "Snap", "wine": "Windows app"}
-VERSION = "0.8.0"
+VERSION = "0.9.0"
 # the distribution's own manager on this computer ("" on Windows), and every kind there is
 NATIVE = system.native()
 NATIVE_SOURCES = system.NATIVE_SOURCES
@@ -273,10 +273,24 @@ QLabel#h2 {{ font-size: 15px; font-weight: 600; color: {PARCH_DIM}; }}
 QLabel#step {{ letter-spacing: 0px; }}
 """,
         "gaming": f"""
-QLabel#h1 {{ font-weight: 900; font-style: italic; font-size: 34px; }}
-QLabel#h2 {{ font-weight: 900; font-style: italic; font-size: 20px; letter-spacing: 2px; }}
-QFrame#sidebar {{ background: {mix(VOID, "#000000", 0.35)}; border-right: 2px solid {GOLD}; }}
-QPushButton#rail:checked {{ border-left: 4px solid {GOLD}; }}
+QWidget {{ font-weight: 500; }}
+QLabel#h1 {{ font-weight: 900; font-size: 32px; letter-spacing: 1px; }}
+QLabel#h2 {{ font-weight: 900; font-size: 15px; letter-spacing: 4px; color: {PARCH}; border-left: 4px solid {GOLD}; padding-left: 10px; }}
+QFrame#sidebar {{ background: {mix(VOID, "#000000", 0.55)}; border-right: 1px solid {GOLD}; }}
+QFrame#header {{ background: {mix(VOID, "#000000", 0.45)}; border-bottom: 1px solid {rgba(GOLD, 0.55)}; }}
+QPushButton#rail {{ border-radius: 0px; border-left: 3px solid transparent; min-width: 48px; max-width: 48px; }}
+QPushButton#rail:checked {{ background: {rgba(GOLD, 0.18)}; border-left: 3px solid {GOLD}; }}
+QPushButton, QToolButton, QComboBox, QFrame#boxed, QFrame#codebox {{ border-radius: 0px; }}
+QLineEdit#search {{ border-radius: 0px; border: 1px solid {rgba(GOLD, 0.55)}; background: {mix(VOID, "#000000", 0.4)}; }}
+QFrame#boxed {{ border: 1px solid {rgba(GOLD, 0.55)}; border-left: 4px solid {GOLD}; }}
+QLabel#gxhead {{ font-weight: 900; font-size: 13px; letter-spacing: 3px; color: {GOLD_B}; padding-bottom: 4px; border-bottom: 1px solid {rgba(GOLD, 0.45)}; }}
+QLabel#gxname {{ font-size: 12px; font-weight: 700; color: {PARCH}; }}
+QLabel#gxemoji {{ font-size: 24px; }}
+QLabel#gxnumber {{ font-size: 32px; font-weight: 900; color: {GOLD_B}; }}
+QPushButton#gxrow {{ border: none; background: transparent; text-align: left; }}
+QPushButton#gxrow:hover {{ background: {rgba(GOLD, 0.16)}; }}
+QPushButton#gxbutton {{ background: {rgba(GOLD, 0.14)}; border: 1px solid {GOLD}; color: {PARCH}; padding: 9px 12px; font-weight: 800; text-align: left; }}
+QPushButton#gxbutton:hover {{ background: {GOLD}; color: {VOID}; }}
 """,
         "magazine": serif + flat_tabs + f"QFrame#header {{ border-bottom: 3px double {GOLD_DIM}; }}",
         "compact": "QWidget { font-size: 12px; } QLabel#h2 { font-size: 15px; } QPushButton#pill { padding: 5px 10px; }",
@@ -3131,6 +3145,7 @@ class Store(QWidget):
         if not bk.WINDOWS:
             views.append(("windows", "🪟", "Windows"))     # running Windows programs with Wine
         self.views, self.update_count, self.nav = views, 0, {}
+        self._updates_known, self.gx_corner = False, None
         for key, _emoji, _label in views:
             b = QPushButton()
             b.setCheckable(True)
@@ -3774,10 +3789,15 @@ class Store(QWidget):
             hero = Hero(feats, self.order, datetime.date.today().toordinal(), 290 if wide else 230, 168 if wide else 128)
             hero.opened.connect(self.open_app)
             pg.v.addWidget(hero)
-        elif feats and style == "tilted":
-            heading("PICKED FOR YOU")
-            start = datetime.date.today().toordinal() % len(feats)
-            pg.v.addWidget(layouts_ui.tilted_suggestions((feats[start:] + feats[:start]), self.order, self.open_app))
+        elif feats and style == "dial":
+            heading("SPEED DIAL")
+            pool, have = list(feats), {x.key for x in feats}
+            for _title, apps in shelves:                       # eight tiles, from the user's own shelves
+                for app_ in apps[3:]:
+                    if len(pool) < 8 and app_.key not in have:
+                        pool.append(app_)
+                        have.add(app_.key)
+            pg.v.addWidget(layouts_ui.speed_dial(pool, self.order, self.open_app))
         elif len(feats) >= 3 and style == "mosaic":
             tiles = layouts_ui.mosaic(feats, self.order, self.open_app)
             if items and LAYOUT.news == "column":
@@ -3790,9 +3810,16 @@ class Store(QWidget):
                 pg.v.addLayout(row)
             else:
                 pg.v.addWidget(tiles)
-        if items and LAYOUT.news == "tilted":
-            heading("NEWS")
-            pg.v.addWidget(layouts_ui.tilted_news(items))
+        self.gx_corner = None
+        if LAYOUT.news == "corner":
+            heading("SUNSHINE CORNER")
+            meters = [("updates", str(self.update_count) if self._updates_known else "…", "updates waiting"),
+                      ("queue", str(len(self.queue)), "changes in the queue"),
+                      ("favourites", str(len(favourites)), "favourites")]
+            buttons = [("⟳  Update all", self.full_update), ("⌨  Terminal", self.term_btn.toggle),
+                       ("☰  Installed apps", lambda: self.go("installed"))]
+            self.gx_corner = layouts_ui.gx_corner(items, trending, self.order, self.open_app, (meters, buttons))
+            pg.v.addWidget(self.gx_corner)
         if items and LAYOUT.news == "ticker":
             pg.v.addWidget(layouts_ui.NewsTicker(items))
         if prefs.get(self.cfg, "show_sunshine_ad"):
@@ -3819,7 +3846,7 @@ class Store(QWidget):
             if apps:
                 heading(title.upper() if LAYOUT.id == "gaming" else title)
                 pg.cards(apps, self.order, self.open_app)
-        if trending:
+        if trending and LAYOUT.news != "corner":               # the corner already lists them
             heading("🔥  Trending in the AUR")
             pg.cards(trending, self.order, self.open_app)
         pg.end()
@@ -3838,13 +3865,8 @@ class Store(QWidget):
                 b.clicked.connect(opener(iid))
                 row.add(b)
             return row
-        if LAYOUT.categories == "tilted":
-            grid = layouts_ui.TiltGrid(210)
-            for iid, emoji, label in entries:
-                card = layouts_ui.TiltCard(f"{emoji}  {label}", tint=TILE_COLORS.get(iid, "#68737d"), height=62, centred=True)
-                card.clicked.connect(opener(iid))
-                grid.add(card)
-            return grid
+        if LAYOUT.categories == "dial":
+            return layouts_ui.category_dial(entries, opener)
         tiles = TileFlow()
         for iid, emoji, label in entries:
             tile = CategoryTile(iid, emoji, label)
@@ -4280,8 +4302,13 @@ class Store(QWidget):
                 return
             n = sum(len(v) for v in res.values())
             self._updates = res
-            self.update_count = n
+            self.update_count, self._updates_known = n, True
             self.label_nav()
+            if self.gx_corner is not None and LAYOUT.news == "corner":
+                try:
+                    self.gx_corner.numbers["updates"].setText(str(n))
+                except RuntimeError:                              # the page was rebuilt meanwhile
+                    self.gx_corner = None
             self.update_btn.setText("⟳  Update all" + (f"  ({n})" if n else ""))
         spawn(bk.list_updates, on_done=done)
 
