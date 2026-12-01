@@ -34,7 +34,9 @@ function Set-Paths {
     $script:app = Join-Path $storeRoot 'app'
     $script:uniLog = Join-Path $uniRoot 'install.log'
     $script:storeLog = Join-Path $storeRoot 'install.log'
-    $script:shortcut = Join-Path ([Environment]::GetFolderPath('Programs', 'DoNotVerify')) 'Sunshine Store.lnk'
+    $programs = [Environment]::GetFolderPath('Programs', 'DoNotVerify')
+    if (-not $programs) { $programs = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs' }
+    $script:shortcut = Join-Path $programs 'Sunshine Store.lnk'
 }
 Set-Paths
 
