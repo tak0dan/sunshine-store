@@ -7,10 +7,14 @@ to this one (or UNI_PATH) is used instead.
 from __future__ import annotations
 
 import os
+import shutil
+import subprocess
 import sys
 
+import enginever
+
 _HERE = os.path.dirname(os.path.abspath(__file__))
-NEEDED = "0.5.0"
+NEEDED = enginever.MINIMUM
 for _path in (os.environ.get("UNI_PATH"), os.path.join(_HERE, "..", "..", "UNI-pkg-manager")):
     if _path and os.path.isdir(os.path.join(_path, "uni", "engine")):
         sys.path.insert(0, os.path.abspath(_path))
@@ -24,5 +28,15 @@ except ImportError as exc:      # pragma: no cover
     sys.exit(f"Sunshine Store needs UNI {NEEDED} or newer (package uni-pkg): {exc}\n"
              "https://github.com/tak0dan/UNI-pkg-manager")
 
-if tuple(int(x) for x in uni.__version__.split(".")[:2]) < tuple(int(x) for x in NEEDED.split(".")[:2]):
-    sys.exit(f"Sunshine Store needs UNI {NEEDED} or newer; this is {uni.__version__}.")
+def _engine_package() -> str | None:
+    """The installed package that owns the engine, found by its file: uni-pkg, uni-pkg-git or any other name."""
+    if not shutil.which("pacman"):
+        return None
+    done = subprocess.run(["pacman", "-Qqo", uni.__file__], capture_output=True, text=True)
+    return done.stdout.strip() or None
+
+
+if not enginever.satisfies(uni.__version__):
+    _package = _engine_package()
+    sys.exit(f"Sunshine Store needs UNI {NEEDED} or newer; this is {uni.__version__}"
+             + (f", from the package {_package}. Update that package." if _package else f" ({uni.__file__})."))

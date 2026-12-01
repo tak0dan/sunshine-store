@@ -8,6 +8,7 @@ UNI_DIR ?= ../UNI-pkg-manager
 install:
 	install -Dm644 src/app.py        $(LIB)/app.py
 	install -Dm644 src/engine.py     $(LIB)/engine.py
+	install -Dm644 src/enginever.py  $(LIB)/enginever.py
 	install -Dm644 src/layouts.py    $(LIB)/layouts.py
 	install -Dm644 src/layouts_ui.py $(LIB)/layouts_ui.py
 	install -Dm644 src/skins.py      $(LIB)/skins.py

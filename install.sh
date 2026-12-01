@@ -10,7 +10,6 @@
 main() {
     set -eu
     ref=${SUNSTORE_REF:-v0.9.0}
-    uni_ref=v0.5.0
     data=${XDG_DATA_HOME:-$HOME/.local/share}
     venv=$data/uni/venv
     app=$data/sunshine-store/app
@@ -26,14 +25,37 @@ main() {
     work=$(mktemp -d)
     trap 'rm -rf "$work"' EXIT
 
-    say "Installing UNI, the package manager the store is built on"
+    say "Getting Sunshine Store"
+    source=${SUNSTORE_SOURCE:-}
+    if [ -z "$source" ]; then
+        fetch "https://github.com/tak0dan/sunshine-store/archive/$ref.tar.gz" "$work/store.tar.gz"
+        mkdir "$work/store"
+        tar -xzf "$work/store.tar.gz" -C "$work/store" --strip-components=1
+        source=$work/store
+    fi
+    [ -f "$source/src/app.py" ] || die "no store found in $source"
+    # The store says which engine it needs; nothing about the engine's version is written here.
+    need=$(sed -n 's/^MINIMUM = "\([0-9][0-9.]*\)".*/\1/p' "$source/src/enginever.py")
+    [ -n "$need" ] || die "this copy of the store does not say which UNI it needs"
+    at_least() { [ "$(printf '%s\n%s\n' "$2" "${1#v}" | sort -V | head -n 1)" = "$2" ]; }
+    newest_uni() {   # the newest released UNI that is new enough; empty when the list cannot be read
+        fetch "https://api.github.com/repos/tak0dan/UNI-pkg-manager/tags?per_page=100" "$work/tags.json" 2>/dev/null || return 0
+        tag=$(grep -o '"name": *"v[0-9][0-9.]*"' "$work/tags.json" | sed 's/.*"\(v[0-9.]*\)"$/\1/' | sort -V | tail -n 1)
+        if [ -n "$tag" ] && at_least "$tag" "$need"; then echo "$tag"; fi
+    }
+
+    say "Installing UNI $need or newer, the package manager the store is built on"
     if [ -n "${UNI_SOURCE:-}" ]; then
         sh "$UNI_SOURCE/install.sh"
     else
+        uni_ref=${UNI_REF:-$(newest_uni)}
+        uni_ref=${uni_ref:-v$need}                      # the list was unavailable: the oldest release that works
         fetch "https://raw.githubusercontent.com/tak0dan/UNI-pkg-manager/$uni_ref/install.sh" "$work/uni.sh"
         UNI_REF=$uni_ref sh "$work/uni.sh"
     fi
     [ -x "$venv/bin/python" ] || die "UNI was not installed, so the store cannot be installed either"
+    "$venv/bin/python" -c 'import sys; sys.path.insert(0, sys.argv[1]); import enginever, uni
+sys.exit(0 if enginever.satisfies(uni.__version__) else 1)' "$source/src" || die "the installed UNI is older than $need"
 
     say "Installing the interface toolkit (PyQt6)"
     "$venv/bin/python" -m pip install --quiet --disable-pip-version-check --upgrade PyQt6
@@ -58,14 +80,6 @@ main() {
     fi
 
     say "Installing Sunshine Store"
-    source=${SUNSTORE_SOURCE:-}
-    if [ -z "$source" ]; then
-        fetch "https://github.com/tak0dan/sunshine-store/archive/$ref.tar.gz" "$work/store.tar.gz"
-        mkdir "$work/store"
-        tar -xzf "$work/store.tar.gz" -C "$work/store" --strip-components=1
-        source=$work/store
-    fi
-    [ -f "$source/src/app.py" ] || die "no store found in $source"
     rm -rf "$app"
     mkdir -p "$app" "$bin" "$data/applications" "$data/icons/hicolor/256x256/apps"
     cp "$source"/src/*.py "$source/data/sunshine-store.png" "$source/LICENSE" "$app/"
