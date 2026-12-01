@@ -24,10 +24,13 @@ main() {
 
     work=$(mktemp -d)
     trap 'rm -rf "$work"' EXIT
+    release_tags() {   # released tags of a repository, from git's own listing (the API has a small anonymous limit)
+        fetch "https://github.com/tak0dan/$1/info/refs?service=git-upload-pack" "$work/refs-$1" 2>/dev/null || return 0
+        grep -a -o 'refs/tags/v[0-9][0-9.]*' "$work/refs-$1" | sed 's|refs/tags/||' | sort -u
+    }
 
     if [ -z "$ref" ]; then          # the newest released store; no version is written in this script
-        fetch "https://api.github.com/repos/tak0dan/sunshine-store/tags?per_page=100" "$work/store-tags.json" 2>/dev/null || true
-        ref=$(grep -o '"name": *"v[0-9][0-9.]*"' "$work/store-tags.json" 2>/dev/null | sed 's/.*"\(v[0-9.]*\)"$/\1/' | sort -V | tail -n 1)
+        ref=$(release_tags sunshine-store | sort -V | tail -n 1)
         [ -n "$ref" ] || die "could not find the newest store release; set SUNSTORE_REF (for example SUNSTORE_REF=main)"
     fi
 
@@ -45,8 +48,7 @@ main() {
     [ -n "$need" ] || die "this copy of the store does not say which UNI it needs"
     at_least() { [ "$(printf '%s\n%s\n' "$2" "${1#v}" | sort -V | head -n 1)" = "$2" ]; }
     newest_uni() {   # the newest released UNI that is new enough; empty when the list cannot be read
-        fetch "https://api.github.com/repos/tak0dan/UNI-pkg-manager/tags?per_page=100" "$work/tags.json" 2>/dev/null || return 0
-        tag=$(grep -o '"name": *"v[0-9][0-9.]*"' "$work/tags.json" | sed 's/.*"\(v[0-9.]*\)"$/\1/' | sort -V | tail -n 1)
+        tag=$(release_tags UNI-pkg-manager | sort -V | tail -n 1)
         if [ -n "$tag" ] && at_least "$tag" "$need"; then echo "$tag"; fi
     }
 

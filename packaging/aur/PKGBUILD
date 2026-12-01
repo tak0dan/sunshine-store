@@ -16,7 +16,7 @@ license=('GPL-3.0-or-later')
 makedepends=('python-build' 'python-installer' 'python-setuptools' 'python-wheel')
 source=("sunshine-store-$pkgver.tar.gz::https://codeload.github.com/tak0dan/sunshine-store/tar.gz/refs/tags/v$pkgver"
         "uni-$_univer.tar.gz::https://codeload.github.com/tak0dan/UNI-pkg-manager/tar.gz/refs/tags/v$_univer")
-sha256sums=('c3a9f86e2aa0425f04171dead95ed3c752f2f4e3c3cf50957472711bd82e8107'
+sha256sums=('654973b0076251d6ab9a316a4f0a2032f52455537cfddca4b7d8030f9b497b00'
             '00f2eb9f615cb44ccfad246c502777bbdb46894238ae6d730405adf4facb4305')
 
 prepare() {

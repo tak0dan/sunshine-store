@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import json
 import os
 import re
 import subprocess
@@ -40,7 +39,9 @@ def main() -> int:
     args.add_argument("version", help="the store release, e.g. 0.9.1 (its tag must be published)")
     args.add_argument("--uni", help="bundle this UNI tag instead of the newest one")
     opts = args.parse_args()
-    tags = [t["name"] for t in json.loads(fetch("https://api.github.com/repos/tak0dan/UNI-pkg-manager/tags?per_page=100"))]
+    listing = subprocess.run(["git", "ls-remote", "--tags", "--refs", "https://github.com/tak0dan/UNI-pkg-manager"],
+                             capture_output=True, text=True, check=True).stdout   # not subject to the API rate limit
+    tags = [line.rsplit("refs/tags/", 1)[1] for line in listing.splitlines() if "refs/tags/" in line]
     uni = opts.uni or enginever.newest(tags)
     if not uni or not enginever.satisfies(uni):
         print(f"no UNI release {enginever.MINIMUM} or newer", file=sys.stderr)
