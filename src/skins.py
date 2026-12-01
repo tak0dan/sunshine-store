@@ -123,6 +123,52 @@ def _pines(p, rng, w, h, base, tall, color, count):
         p.fillRect(QRectF(x - t * 0.03, y - t * 0.18, t * 0.06, t * 0.2), color)
 
 
+def _relic(p, kind: str, x: float, y: float, size: float, color: str, accent: str) -> None:
+    """Small original vector studies of the named game items; never copied game art."""
+    p.save()
+    p.setOpacity(.27)
+    p.translate(x - size / 2, y - size / 2)
+    p.scale(size / 100, size / 100)
+    ink, glint = C(color), C(accent)
+    p.setBrush(Qt.BrushStyle.NoBrush)
+    p.setPen(QPen(ink, 3.2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+    if kind == "relic-chip":
+        p.drawRoundedRect(QRectF(25, 20, 50, 60), 7, 7)
+        p.drawRoundedRect(QRectF(34, 30, 32, 40), 3, 3)
+        for n in (30, 43, 56, 69):
+            p.drawLine(QPointF(n, 12), QPointF(n, 20)); p.drawLine(QPointF(n, 80), QPointF(n, 88))
+        p.setPen(QPen(glint, 2)); p.drawEllipse(QPointF(50, 50), 8, 8)
+    elif kind == "wolf-medallion":
+        p.drawEllipse(QRectF(19, 17, 62, 66))
+        _fill(p, _polygon([(29, 41), (32, 22), (45, 33), (55, 33), (68, 22), (71, 41), (64, 69), (50, 79), (36, 69)]), Qt.BrushStyle.NoBrush, QPen(ink, 3))
+        p.drawLine(QPointF(36, 48), QPointF(45, 51)); p.drawLine(QPointF(55, 51), QPointF(64, 48))
+        p.drawLine(QPointF(44, 64), QPointF(50, 68)); p.drawLine(QPointF(56, 64), QPointF(50, 68))
+    elif kind == "hammer":
+        p.setPen(QPen(ink, 9, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)); p.drawLine(QPointF(39, 43), QPointF(70, 79))
+        p.setPen(QPen(glint, 7, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)); p.drawLine(QPointF(27, 24), QPointF(68, 24))
+        p.drawLine(QPointF(35, 18), QPointF(35, 32)); p.drawLine(QPointF(61, 18), QPointF(61, 32))
+    elif kind == "diamond-pickaxe":
+        p.setPen(Qt.PenStyle.NoPen); p.setBrush(ink)
+        for bx, by in ((22, 18), (34, 18), (46, 18), (58, 18), (70, 18), (70, 30), (58, 30),
+                       (46, 30), (34, 30), (34, 42), (46, 42), (46, 54), (58, 54), (58, 66), (70, 66), (70, 78)):
+            p.drawRect(QRectF(bx, by, 11, 11))
+    elif kind == "vegvisir":
+        p.drawEllipse(QRectF(16, 16, 68, 68)); p.drawEllipse(QRectF(42, 42, 16, 16))
+        for n in range(8):
+            a = math.tau * n / 8
+            x1, y1 = 50 + math.cos(a) * 8, 50 + math.sin(a) * 8
+            x2, y2 = 50 + math.cos(a) * 35, 50 + math.sin(a) * 35
+            p.drawLine(QPointF(x1, y1), QPointF(x2, y2))
+            p.drawLine(QPointF(x2, y2), QPointF(x2 - math.cos(a - .45) * 10, y2 - math.sin(a - .45) * 10))
+            p.drawLine(QPointF(x2, y2), QPointF(x2 - math.cos(a + .45) * 10, y2 - math.sin(a + .45) * 10))
+    elif kind == "backpack":
+        p.drawRoundedRect(QRectF(24, 28, 52, 58), 12, 12)
+        p.drawRoundedRect(QRectF(36, 16, 28, 23), 8, 8)
+        p.drawRoundedRect(QRectF(34, 48, 32, 22), 5, 5)
+        p.drawLine(QPointF(50, 48), QPointF(50, 70)); p.drawLine(QPointF(17, 45), QPointF(25, 70))
+    p.restore()
+
+
 # ------------------------------------------------------------------------------------------------ shapes
 def chamfer(r: QRectF, cut: float) -> QPainterPath:
     return _polygon([(r.left() + cut, r.top()), (r.right(), r.top()), (r.right(), r.bottom() - cut),
@@ -243,6 +289,7 @@ class Cyberpunk(Skin):
         for _ in range(26):                                   # glitch bars
             p.fillRect(QRectF(rng.uniform(0, w), rng.uniform(0, h), rng.uniform(14, 150), rng.choice((2, 3, 6))),
                        C(rng.choice(("#fcee0a", "#00f0ff", "#ff2a6d")), rng.randint(22, 70)))
+        _relic(p, "relic-chip", w * .90, h * .22, min(w, h) * .19, "#00f0ff", "#fcee0a")
 
     def frame(self, p, r, k):
         cut = 16 if k.kind != "panel" else 26
@@ -283,6 +330,7 @@ class Witcher(Skin):
         v.setColorAt(0.55, C("#000000", 0))
         v.setColorAt(1, C("#000000", 170))
         p.fillRect(0, 0, w, h, v)
+        _relic(p, "wolf-medallion", w * .89, h * .20, min(w, h) * .20, "#c9a45c", "#e6d8b8")
 
     def frame(self, p, r, k):
         outer = r.adjusted(1.5, 1.5, -1.5, -1.5)
@@ -369,6 +417,7 @@ class ItTakesTwo(Skin):
             for dx, dy in ((-0.28, -0.28), (0.28, -0.28), (-0.28, 0.28), (0.28, 0.28)):
                 p.drawEllipse(QPointF(x + dx * s, y + dy * s), s * 0.12, s * 0.12)
             _line(p, C("#7a5c43", 120), 1.5, x - 0.28 * s, y - 0.28 * s, x + 0.28 * s, y + 0.28 * s)
+        _relic(p, "hammer", w * .89, h * .19, min(w, h) * .18, "#e8503a", "#1f7fd6")
 
     def frame(self, p, r, k):
         color = self.PAIR[k.index % 2]                                    # cards take turns: one, two, one, two
@@ -477,7 +526,7 @@ QLineEdit#search { border: none; border-bottom: 3px solid #c8102e; border-radius
 
 
 class Arch(Skin):
-    """A tiling window manager at night: a thin grid, faint shell history, and cards as little windows."""
+    """Arch proper: a pacman transaction log, tiled window geometry and restrained Arch blue."""
     heading = ("JetBrains Mono", "Fira Code", "Source Code Pro", "DejaVu Sans Mono")
     HISTORY = ("$ sudo pacman -Syu", ":: Synchronizing package databases...", " core is up to date", " extra is up to date",
                ":: Starting full system upgrade...", " there is nothing to do", "$ makepkg -si", "$ systemctl --failed",
@@ -522,7 +571,7 @@ QFrame#boxed { border: 1px solid #1793d1; border-top: 3px solid #1793d1; }
 
 
 class SunshineOS(Skin):
-    """First light: a rising sun with slow rays, fading stars, and cards lit from above."""
+    """Sunshine OS: the gold sun sigil, starfield and flowing orbit lines from its wallpaper."""
     heading = ("Geist", "Inter", "Fira Sans", "Noto Sans")
     veil = (20, 135)
 
@@ -552,7 +601,7 @@ class SunshineOS(Skin):
 
 
 class EndeavourOS(Skin):
-    """A voyage through space: nebulae, stars, orbit lines, and cards edged from violet through blue to coral."""
+    """EndeavourOS: a deep space voyage in the project's violet, blue and red, with the EOS compass mark."""
     heading = ("Exo 2", "Montserrat", "Ubuntu", "Fira Sans", "Noto Sans")
     letter = 1
 
@@ -584,10 +633,14 @@ class EndeavourOS(Skin):
             edge.setColorAt(stop, C(color, 255 if k.hover else 135))
         pen = QPen(edge, 2.4 if k.hover else 1.4)
         _fill(p, rounded_path(body, 2 + k.radius), k.body(228), pen)
+        arm = min(r.width(), r.height()) * 0.045
+        for x, y, dx, dy in ((body.center().x(), body.top() + 4, 0, 1), (body.center().x(), body.bottom() - 4, 0, -1),
+                             (body.left() + 4, body.center().y(), 1, 0), (body.right() - 4, body.center().y(), -1, 0)):
+            _line(p, C("#ff7f7f" if k.hover else "#9d6fe0", 205), 1.5, x, y, x + arm * dx, y + arm * dy)
 
 
 class Minecraft(Skin):
-    """A world made of blocks: sky, pixel clouds, grass over dirt, and square bevelled stone."""
+    """Minecraft: block terrain, diamond ore and a pixel-built diamond pickaxe, with square inventory frames."""
     heading = ("Monocraft", "Press Start 2P", "Silkscreen", "VT323", "DejaVu Sans Mono")
     upper, letter = True, 1
     BLOCK = 24
@@ -618,6 +671,7 @@ class Minecraft(Skin):
                     color = rng.choice(("#4de3e3", "#ffd83d", "#222222", "#d84a3a"))
                     for dx, dy in ((6, 6), (12, 12), (6, 12)):
                         p.fillRect(x + dx, y + dy, 6, 6, C(color, 230))
+        _relic(p, "diamond-pickaxe", w * .89, h * .20, min(w, h) * .22, "#55ffff", "#b8ffff")
 
     def frame(self, p, r, k):
         p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
@@ -655,7 +709,7 @@ QFrame#boxed { border: 3px solid #111111; border-radius: 0px; }
 
 
 class Valheim(Skin):
-    """A northern saga: aurora over a fjord, mist among the pines, runes, and iron-riveted timber."""
+    """Valheim: aurora and fjord beneath the Vegvisir, with rune-carved timber and iron-riveted frames."""
     heading = ("Norse", "Cinzel", "IM Fell English", "Cormorant Garamond", "Noto Serif", "DejaVu Serif")
     letter = 2
     RUNES = "ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ"
@@ -687,6 +741,7 @@ class Valheim(Skin):
         for y in range(96, h - 30, 34):
             p.drawText(QPointF(10, y), rng.choice(self.RUNES))
             p.drawText(QPointF(w - 24, y), rng.choice(self.RUNES))
+        _relic(p, "vegvisir", w * .89, h * .20, min(w, h) * .20, "#e0a43a", "#f1d28c")
 
     def frame(self, p, r, k):
         outer = r.adjusted(1, 1, -1, -1)
@@ -718,7 +773,7 @@ QFrame#header { border-bottom: 4px solid #4a3422; }
 
 
 class Outward(Skin):
-    """The game's inventory: dark slate panels with thin aged-gold frames, and square item slots."""
+    """Outward: a 16-slot adventurer's backpack, with dark slate, aged-gold frames and survival-kit relics."""
     heading = ("IM Fell English", "Cormorant Garamond", "EB Garamond", "Noto Serif", "DejaVu Serif")
     veil = (0, 150)
     slots = {"internet": 0, "media": 1, "multimedia": 1, "audiovideo": 1, "games": 2, "graphics": 3, "office": 4, "development": 5,
@@ -732,6 +787,7 @@ class Outward(Skin):
         g.setColorAt(1, C("#0d1015"))
         p.fillRect(QRectF(0, 0, w, h), g)
         _dots(p, rng, w, h, "#000000", int(w * h / 900), (0.6, 2.2), (20, 70))
+        _relic(p, "backpack", w * .89, h * .21, min(w, h) * .20, self.GOLD, "#efe5cf")
 
     def frame(self, p, r, k):
         outer = r.adjusted(1, 1, -1, -1)
@@ -765,9 +821,72 @@ QFrame#boxed { border: 1px solid #8a6a3a; border-radius: 2px; background: rgba(2
 """
 
 
+class AbstractFlower(Skin):
+    """The supplied sculptural flower: deep teal silk, ivory petals and a vivid coral heart."""
+    heading = ("Cormorant Garamond", "Noto Serif Display", "Georgia", "serif")
+    veil = (14, 176)
+
+    def backdrop(self, p, w, h, t, rng):
+        _glow(p, w * .72, h * .72, h * .8, "#ef5d29", 75)
+        _glow(p, w * .34, h * .82, h * .6, "#6aa8b3", 34)
+
+    def frame(self, p, r, k):
+        body = r.adjusted(1.5, 1.5, -1.5, -1.5)
+        _fill(p, rounded_path(body, 19), k.body(222),
+              QPen(C("#f08b61" if k.hover else "#c2af8d", 210 if k.hover else 105), 1.8))
+        _line(p, C("#f4d9b8", 130), 1, body.left() + 26, body.top() + 3, body.right() - 26, body.top() + 3)
+
+
+class SpaceNebula(Skin):
+    """The supplied Rosé Pine Moon astronaut in a rose nebula; translucent, cool and star-lit."""
+    heading = ("Inter", "Fira Sans", "Noto Sans", "sans-serif")
+    veil = (8, 166)
+
+    def backdrop(self, p, w, h, t, rng):
+        _glow(p, w * .46, h * .32, w * .34, "#eb9a97", 58)
+        _dots(p, rng, w, h, "#e0def4", int(w * h / 2600), (.4, 1.2), (36, 130))
+
+    def frame(self, p, r, k):
+        body = r.adjusted(1.5, 1.5, -1.5, -1.5)
+        _fill(p, rounded_path(body, 16), k.body(218),
+              QPen(C("#eb9a97" if k.hover else "#c4a7e7", 225 if k.hover else 118), 2 if k.hover else 1.2))
+        _line(p, C("#e0def4", 150), 1, body.left() + 18, body.bottom() - 3, body.right() - 18, body.bottom() - 3)
+
+
+class Desert(Skin):
+    """The supplied planetary desert: ember dunes, a bright horizon and Saturn's rings."""
+    heading = ("Montserrat", "Inter", "Noto Sans", "sans-serif")
+    veil = (5, 152)
+
+    def backdrop(self, p, w, h, t, rng):
+        _glow(p, w * .5, h * .63, w * .48, "#ffb768", 42)
+
+    def frame(self, p, r, k):
+        body = r.adjusted(1.5, 1.5, -1.5, -1.5)
+        _fill(p, rounded_path(body, 8), k.body(222),
+              QPen(C("#ffc17b" if k.hover else "#ff895f", 220 if k.hover else 100), 1.7))
+        _line(p, C("#ffe1ab", 165), 1.3, body.left() + 16, body.top() + 3, body.right() - 16, body.top() + 3)
+
+
+class DesertDuality(Desert):
+    """The supplied cool-and-fire desert: pale ash flats split by molten orange ridges."""
+    veil = (8, 160)
+
+    def backdrop(self, p, w, h, t, rng):
+        _glow(p, w * .52, h * .78, w * .5, "#ff5a32", 48)
+        _glow(p, w * .48, h * .18, w * .55, "#9ad6e6", 34)
+
+    def frame(self, p, r, k):
+        body = r.adjusted(1.5, 1.5, -1.5, -1.5)
+        _fill(p, rounded_path(body, 6), k.body(218),
+              QPen(C("#ff704c" if k.hover else "#b8a5bd", 225 if k.hover else 110), 1.8))
+        _line(p, C("#9ad6e6", 160), 1, body.left() + 18, body.top() + 3, body.right() - 18, body.top() + 3)
+
+
 SKINS = {"cyberpunk": Cyberpunk(), "witcher": Witcher(), "hob": Hob(), "it-takes-two": ItTakesTwo(), "plast": Plast(),
          "linkin-park": LinkinPark(), "arch": Arch(), "sunshine-os": SunshineOS(), "endeavouros": EndeavourOS(),
-         "minecraft": Minecraft(), "valheim": Valheim(), "outward": Outward()}
+         "minecraft": Minecraft(), "valheim": Valheim(), "outward": Outward(), "abstract-flower": AbstractFlower(),
+         "space-nebula": SpaceNebula(), "desert": Desert(), "desert-duality": DesertDuality()}
 
 
 def get(theme: dict) -> Skin | None:

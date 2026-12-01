@@ -43,25 +43,35 @@ Pick one in *Settings → Layout*; every layout works with every theme.
 | ![Compact](screenshots/layout-compact.png) | ![Dock](screenshots/layout-dock.png) |
 
 ## Worlds
-Twelve themes with their own background art, card shapes, buttons and heading fonts, under *Settings → Worlds*. They work
-with every layout. All art is original and drawn in code (`src/skins.py`). These themes are **unofficial** and only
-inspired by what they are named after: no logos, artwork or fonts of those works are included. All trademarks belong to
-their owners. Nicer fonts are used when you have them installed (for example Rajdhani, Cinzel, Monocraft, Oswald,
-IM Fell English); otherwise a similar installed font is used.
+Sixteen themes with their own background art, card shapes, buttons and heading fonts, under *Settings → Worlds*. They work
+with every layout. Five themes use the supplied flower, Sunshine OS, nebula and two desert wallpapers; the other worlds
+draw their backgrounds in code (`src/skins.py`), with original vector studies of referenced game items. Game themes are
+unofficial fan styling: no game logos or game artwork are included. All trademarks belong to their owners. Nicer fonts
+are used when installed (for example Rajdhani, Cinzel, Monocraft, Oswald, IM Fell English); otherwise a similar installed
+font is used.
 
-| Cyberpunk | Monster Hunter's Journal (The Witcher 3) |
+| Cyberpunk 2077 | The Witcher 3: Bestiary |
 |---|---|
 | ![Cyberpunk](screenshots/world-cyberpunk.png) | ![Monster Hunter's Journal](screenshots/world-witcher.png) |
-| **Overgrown Machine** (Hob) | **Two of Us** (It Takes Two) |
-| ![Overgrown Machine](screenshots/world-hob.png) | ![Two of Us](screenshots/world-it-takes-two.png) |
+| **Hob: The Old World** | **It Takes Two** |
+| ![Hob: The Old World](screenshots/world-hob.png) | ![It Takes Two](screenshots/world-it-takes-two.png) |
 | **Scout Camp** (Plast) | **Hybrid Noise** (Linkin Park) |
 | ![Scout Camp](screenshots/world-plast.png) | ![Hybrid Noise](screenshots/world-linkin-park.png) |
-| **Arch** | **Sunshine OS** |
+| **Arch Linux** | **Sunshine OS** |
 | ![Arch](screenshots/world-arch.png) | ![Sunshine OS](screenshots/world-sunshine-os.png) |
-| **Voyager** (EndeavourOS) | **Block World** (Minecraft) |
-| ![Voyager](screenshots/world-endeavouros.png) | ![Block World](screenshots/world-minecraft.png) |
-| **Northern Saga** (Valheim) | **Wanderer's Map** (Outward) |
-| ![Northern Saga](screenshots/world-valheim.png) | ![Wanderer's Map](screenshots/world-outward.png) |
+| **EndeavourOS** | **Minecraft** |
+| ![EndeavourOS](screenshots/world-endeavouros.png) | ![Minecraft](screenshots/world-minecraft.png) |
+| **Valheim** | **Outward** |
+| ![Valheim](screenshots/world-valheim.png) | ![Outward](screenshots/world-outward.png) |
+
+| **Abstract Flower** | **Space Nebula · Rosé Pine Moon** |
+|---|---|
+| ![Abstract Flower](screenshots/world-abstract-flower.png) | ![Space Nebula](screenshots/world-space-nebula.png) |
+| **Desert Planet** | **Desert Duality** |
+| ![Desert Planet](screenshots/world-desert.png) | ![Desert Duality](screenshots/world-desert-duality.png) |
+
+The new wallpaper worlds are **Abstract Flower**, **Sunshine OS**, **Space Nebula · Rosé Pine Moon**, **Desert Planet**
+and **Desert Duality**. Arch Linux, EndeavourOS and game worlds also have revised palettes and item references.
 
 ## In the terminal
 `uni store` (also `sunshine-store-tui` or `sunshine-store --tui`) is part of UNI: the whole store without a window: categories, search, installed,

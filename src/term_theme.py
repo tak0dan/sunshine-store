@@ -28,6 +28,10 @@ WORLDS = {
     "minecraft":    _p("#101014", "#f0f0f0", "#8b8b8b", "#ffff55", "#55ff55", "#ffaa00", "#ff5555", "#7a9cff", "#ff55ff", "#55ffff"),
     "valheim":      _p("#0a1012", "#e2d8c2", "#7f8a80", "#e8b04a", "#9cc27a", "#d99a45", "#d96a5a", "#88aec0", "#b79ac0", "#84c2b4"),
     "outward":      _p("#14100c", "#eadfc4", "#968668", "#e3a857", "#a8c06c", "#e0a040", "#d8604a", "#8fabc2", "#c096b4", "#85bfae"),
+    "abstract-flower": _p("#0b1417", "#f4e3c9", "#7b9da1", "#f17847", "#9ccc8a", "#ffbd67", "#e55f58", "#88bfd0", "#d7a1bd", "#77c8be"),
+    "space-nebula": _p("#171624", "#e0def4", "#908ca8", "#ea9a97", "#9ccf9a", "#f2c37f", "#eb6f92", "#8ca9df", "#c4a7e7", "#8bd5ca"),
+    "desert": _p("#1a1119", "#f2dfd3", "#a68b8d", "#ffb768", "#a8c879", "#f1c46d", "#ed7052", "#83b5ce", "#d79ab4", "#7dc7bd"),
+    "desert-duality": _p("#151923", "#e8e5ee", "#9399a8", "#ff7657", "#a8cc8a", "#efc477", "#f06b77", "#94c9d8", "#c2a8d7", "#7fd2c2"),
 }
 
 

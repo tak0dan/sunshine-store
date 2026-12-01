@@ -91,6 +91,10 @@ sys.exit(0 if enginever.satisfies(uni.__version__) else 1)' "$source/src" || die
     rm -rf "$app"
     mkdir -p "$app" "$bin" "$data/applications" "$data/icons/hicolor/256x256/apps"
     cp "$source"/src/*.py "$source/data/sunshine-store.png" "$source/LICENSE" "$app/"
+    if [ -d "$source/src/art" ]; then
+        mkdir -p "$app/art"
+        cp "$source"/src/art/*.jpg "$app/art/"
+    fi
     cp "$source/data/sunshine-store.png" "$data/icons/hicolor/256x256/apps/"
     sed "s|^Exec=sunshine-store|Exec=$bin/sunshine-store|" "$source/data/sunshine-store.desktop" > "$data/applications/sunshine-store.desktop"
     printf '#!/bin/sh\nexec "%s" "%s" "$@"\n' "$venv/bin/python" "$app/app.py" > "$bin/sunshine-store"

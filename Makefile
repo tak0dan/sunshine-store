@@ -15,6 +15,8 @@ install:
 	install -Dm644 src/nav.py        $(LIB)/nav.py
 	install -Dm644 src/system_lang.py $(LIB)/system_lang.py
 	install -Dm644 src/term_theme.py $(LIB)/term_theme.py
+	install -dm755 $(LIB)/art
+	install -m644 src/art/*.jpg $(LIB)/art/
 	install -Dm644 data/sunshine-store.png $(LIB)/sunshine-store.png
 	install -dm755 $(DESTDIR)$(PREFIX)/bin
 	printf '#!/bin/sh\nexec python3 $(PREFIX)/lib/sunshine-store/app.py "$$@"\n' > $(DESTDIR)$(PREFIX)/bin/sunshine-store
