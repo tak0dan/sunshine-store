@@ -11,10 +11,10 @@ on:
   workflow_dispatch:
     inputs:
       uni_ref:
-        description: Where UNI's install scripts come from when this is not the UNI repository (empty = default branch)
+        description: Where UNI's install scripts come from (empty = matching branch when present, otherwise default branch)
         default: ''
       store_ref:
-        description: Branch or tag of Sunshine Store when this is not its repository (empty = default branch)
+        description: Branch or tag of Sunshine Store (empty = matching branch when present, otherwise default branch)
         default: ''
   push:
     paths: ['**.ps1', '.github/workflows/windows-install-stress.yml']
@@ -67,15 +67,37 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { path: self }
+      - name: Select matching refs when available
+        id: refs
+        shell: pwsh
+        env:
+          UNI_REF_INPUT: ${{ inputs.uni_ref }}
+          STORE_REF_INPUT: ${{ inputs.store_ref }}
+          BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
+        run: |
+          $ErrorActionPreference = 'Continue'
+          function Select-Ref($repository, $requested) {
+            if ($requested) { return $requested }
+            if (-not $env:BRANCH_NAME) { return '' }
+            $null = & git ls-remote --exit-code --heads "https://github.com/$repository.git" $env:BRANCH_NAME 2>&1
+            if ($LASTEXITCODE -eq 0) { return $env:BRANCH_NAME }
+            return ''
+          }
+          $uni = Select-Ref 'tak0dan/UNI-pkg-manager' $env:UNI_REF_INPUT
+          $store = Select-Ref 'tak0dan/sunshine-store' $env:STORE_REF_INPUT
+          "uni_ref=$uni" | Add-Content $env:GITHUB_OUTPUT
+          "store_ref=$store" | Add-Content $env:GITHUB_OUTPUT
+          "UNI ref: $(if ($uni) { $uni } else { 'default branch' })"
+          "Store ref: $(if ($store) { $store } else { 'default branch' })"
       - uses: actions/checkout@v4
         with:
           repository: tak0dan/UNI-pkg-manager
-          ref: ${{ inputs.uni_ref }}
+          ref: ${{ steps.refs.outputs.uni_ref }}
           path: upstream-uni
       - uses: actions/checkout@v4
         with:
           repository: tak0dan/sunshine-store
-          ref: ${{ inputs.store_ref }}
+          ref: ${{ steps.refs.outputs.store_ref }}
           path: upstream-store
 
       - name: Arrange the sources (in a path with a space)
