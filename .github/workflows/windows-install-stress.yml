@@ -1,0 +1,168 @@
+# Stress test of the Windows installers and uninstallers. Needs .github/winstall/test.ps1.
+#
+# It works in three layouts and finds out which one it is in:
+#   - the Sunshine Store repository (UNI is checked out next to it)
+#   - the UNI repository (the store is checked out next to it)
+#   - a test repository holding uni/{install,uninstall}.ps1 and store/{install,uninstall}.ps1
+#     (both projects are checked out and these four files are laid over them)
+name: Windows install stress
+
+on:
+  workflow_dispatch:
+    inputs:
+      uni_ref:
+        description: Where UNI's install scripts come from when this is not the UNI repository (empty = default branch)
+        default: ''
+      store_ref:
+        description: Branch or tag of Sunshine Store when this is not its repository (empty = default branch)
+        default: ''
+  push:
+    paths: ['**.ps1', '.github/workflows/windows-install-stress.yml']
+  pull_request:
+    paths: ['**.ps1', '.github/workflows/windows-install-stress.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: ${{ matrix.shell }} / ${{ matrix.scenario }} / engine ${{ matrix.engine }}
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # "default": the checkout under test in the UNI repository, otherwise the newest release.
+        engine: [default]
+        shell: [powershell, pwsh]
+        scenario:
+          - static
+          - units
+          - clean-run1
+          - clean-run2
+          - clean-run3
+          - clean-run4
+          - clean-run5
+          - uni-only
+          - second-install
+          - broken-venv
+          - running
+          - locked-folder
+          - failed-update
+          - scan-fails
+          - uninstall
+          - uninstall-partial
+          - nonascii
+          - winget-fails
+          - engine-too-old
+          - older-installer
+        # The oldest engine the store accepts (MINIMUM in enginever.py) and the newest release.
+        include:
+          - { shell: powershell, scenario: engine, engine: minimum }
+          - { shell: powershell, scenario: engine, engine: newest }
+          - { shell: powershell, scenario: second-install, engine: minimum }
+          - { shell: pwsh, scenario: engine, engine: minimum }
+          - { shell: pwsh, scenario: engine, engine: newest }
+          - { shell: pwsh, scenario: second-install, engine: minimum }
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: self }
+      - uses: actions/checkout@v4
+        with:
+          repository: tak0dan/UNI-pkg-manager
+          ref: ${{ inputs.uni_ref }}
+          path: upstream-uni
+      - uses: actions/checkout@v4
+        with:
+          repository: tak0dan/sunshine-store
+          ref: ${{ inputs.store_ref }}
+          path: upstream-store
+
+      - name: Arrange the sources (in a path with a space)
+        shell: pwsh
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $base = Join-Path $env:RUNNER_TEMP 'source copies'
+          New-Item -ItemType Directory -Force -Path $base | Out-Null
+          $uni = 'upstream-uni'; $store = 'upstream-store'
+          if (Test-Path self/src/app.py) { $store = 'self' }
+          elseif (Test-Path self/uni/cli.py) { $uni = 'self' }
+          $staging = (Test-Path self/uni/install.ps1) -and (Test-Path self/store/install.ps1)
+          Copy-Item -LiteralPath $store -Destination "$base/store" -Recurse -Force
+          if ($staging) {
+            Copy-Item self/store/install.ps1, self/store/uninstall.ps1 "$base/store" -Force
+            if (Test-Path self/store/src/enginever.py) { Copy-Item self/store/src/enginever.py "$base/store/src" -Force }
+          }
+          $checker = "$base/store/src/enginever.py"
+          if (-not (Test-Path $checker)) { throw 'The store source has no src/enginever.py. Merge it, set store_ref, or add store/src/enginever.py to the test repository.' }
+
+          # Which engine releases exist, judged by the store's own enginever.py.
+          $url = 'https://github.com/tak0dan/UNI-pkg-manager'
+          $minimum = (python -I -B $checker minimum).Trim()
+          if ($LASTEXITCODE) { throw 'enginever.py minimum failed' }
+          $minimumTag = 'v' + ($minimum -replace '^v', '')
+          $tags = git ls-remote --tags --refs $url | ForEach-Object { ($_ -split 'refs/tags/')[1] }
+          $newestTag = ($tags -join "`n") | python -I -B $checker pick
+          if ($LASTEXITCODE) { throw "No UNI release is $minimum or newer." }
+          function Get-Release($tag, $to) {
+            git -c advice.detachedHead=false clone --quiet --depth 1 --branch $tag $url $to
+            if ($LASTEXITCODE) { throw "UNI has no release tag $tag" }
+          }
+
+          $engineTag = if ($env:ENGINE -eq 'minimum') { $minimumTag } else { "$newestTag".Trim() }
+          if ($env:ENGINE -eq 'default' -and $uni -eq 'self') { Copy-Item -LiteralPath self -Destination "$base/uni" -Recurse -Force }
+          else { Get-Release $engineTag "$base/uni" }
+          # The install scripts under test, laid over whichever engine this job uses.
+          $uniScripts = if ($staging -or (Test-Path self/uni/cli.py)) { 'self/uni' } else { $uni }
+          Copy-Item "$uniScripts/install.ps1", "$uniScripts/uninstall.ps1" "$base/uni" -Force
+          # When this workflow runs in the store repository, use the just-pushed store scripts;
+          # do not silently test the old default-branch checkout from upstream-store.
+          $storeScripts = if ($staging) { 'self/store' } elseif (Test-Path self/src/app.py) { 'self' } else { $store }
+          Copy-Item "$storeScripts/install.ps1", "$storeScripts/uninstall.ps1" "$base/store" -Force
+          if (Test-Path "$storeScripts/src/enginever.py") { Copy-Item "$storeScripts/src/enginever.py" "$base/store/src" -Force }
+          # The oldest accepted release exactly as published, with the installer it shipped with.
+          Get-Release $minimumTag "$base/uni-released"
+
+          foreach ($file in 'uni/install.ps1', 'uni/uninstall.ps1', 'store/install.ps1', 'store/uninstall.ps1') {
+            if (-not (Test-Path "$base/$file") -or -not (Select-String -Path "$base/$file" -SimpleMatch 'UNI_CLOSE_WAIT' -Quiet)) {
+              throw "$file is not the new script. Merge it there first, or set uni_ref / store_ref."
+            }
+          }
+          "UNI_SOURCE=$base\uni" | Add-Content $env:GITHUB_ENV
+          "SUNSTORE_SOURCE=$base\store" | Add-Content $env:GITHUB_ENV
+          "UNI_RELEASED=$base\uni-released" | Add-Content $env:GITHUB_ENV
+          "ENGINE_TAG=$engineTag" | Add-Content $env:GITHUB_ENV
+          "ENGINE_KIND=$env:ENGINE" | Add-Content $env:GITHUB_ENV
+          "TEST_SCRIPT=$env:GITHUB_WORKSPACE\self\.github\winstall\test.ps1" | Add-Content $env:GITHUB_ENV
+
+      - name: ${{ matrix.scenario }}
+        shell: ${{ matrix.shell }}
+        env:
+          EXPECT_SHELL: ${{ matrix.shell }}
+          SCENARIO: ${{ matrix.scenario }}
+        run: |
+          & $env:TEST_SCRIPT -Scenario ($env:SCENARIO -replace '-run\d+$', '')
+
+      - name: Collect installer logs
+        if: always()
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'collected logs'
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $files = @("$env:LOCALAPPDATA\uni\install.log", "$env:LOCALAPPDATA\uni\python-setup.log",
+            "$env:LOCALAPPDATA\sunshine-store\install.log", "$env:TEMP\uni-uninstall.log")
+          $files += @(Get-ChildItem $env:RUNNER_TEMP -Directory -Filter 'Test User*' | ForEach-Object {
+              Get-ChildItem -LiteralPath $_.FullName -Recurse -Force -Include 'install.log', 'uni-uninstall.log' -ErrorAction SilentlyContinue | ForEach-Object FullName })
+          $n = 0
+          foreach ($file in $files) {
+            if (Test-Path -LiteralPath $file) { $n++; Copy-Item -LiteralPath $file -Destination (Join-Path $out "$n-$(Split-Path -Leaf $file)") }
+          }
+          exit 0
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-${{ matrix.shell }}-${{ matrix.scenario }}-${{ matrix.engine }}
+          path: ${{ runner.temp }}/collected logs
+          if-no-files-found: ignore
