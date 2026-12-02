@@ -32,6 +32,18 @@ class FrontEnd(unittest.TestCase):
             self.assertIn(source, app.SRC_KIND)
             self.assertIn(source, app.FRAME)
 
+    def test_every_source_uni_can_report_has_a_name_and_a_colour(self):
+        import app
+        import tui
+        from uni import detect
+        from uni.engine import backend, system
+        every = {*detect.ORDER, *detect.STORE_ORDER, *system.WINDOWS_SOURCES, "addon"}
+        every |= set(system.linux_sources({"ID": "arch"}, lambda tool: True))
+        for source in sorted(every):
+            for table in (app.SRC_NAME, app.SRC_KIND, app.FRAME, tui.NAMES):
+                self.assertIn(source, table)
+        self.assertLessEqual(set(getattr(detect, "LANGUAGE_SOURCES", ())), set(backend.SOURCE_LABEL))
+
     def test_the_makefile_installs_every_module(self):
         with open(os.path.join(ROOT, "Makefile"), encoding="utf-8") as f:
             makefile = f.read()

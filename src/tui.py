@@ -16,6 +16,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import engine  # noqa: E402  (checks that files are readable, then finds UNI)
 import perms  # noqa: E402
+from uni import detect  # noqa: E402
 from uni.engine import (actions, addons, categories, index, news, prefs, themes, themes_extra)  # noqa: E402
 from uni.engine import backend as bk, widgets as widgets_engine  # noqa: E402
 
@@ -35,8 +36,12 @@ except PermissionError as exc:
 except ImportError as exc:      # pragma: no cover
     sys.exit(f"The terminal store needs the Python package 'textual' (python-textual or python3-textual): {exc}")
 
+# empty with a UNI that has no language sources yet: the store still runs on its minimum engine
+LANGUAGES = getattr(detect, "LANGUAGE_SOURCES", ())
 NAMES = {"winget": "winget", "msstore": "MS Store", "aur": "AUR", "pacman": "Pacman", "apt": "APT", "dnf": "DNF", "zypper": "Zypper", "xbps": "XBPS", "pkg": "Termux", "flatpak": "Flatpak",
-         "appimage": "AppImage", "snap": "Snap", "wine": "Wine", "addon": "KDE Store"}
+         "appimage": "AppImage", "snap": "Snap", "wine": "Wine", "addon": "KDE Store",
+         "paru": "paru", "yay": "yay", "nix": "Nix", "brew": "Homebrew", "choco": "Chocolatey", "scoop": "Scoop",
+         "npm": "npm", "pnpm": "pnpm", "pip": "pip"}
 TOGGLES = (("show_news", "Show news"),
            ("fetch_icons", "Find missing icons"), ("auto_terminal", "Open the window's terminal automatically"),
            ("remember_auth", "Keep my authorisation for a few minutes"), ("check_updates", "Look for updates at start"),
@@ -234,6 +239,13 @@ class StoreTUI(App):
                         with Horizontal(classes="row"):
                             yield Switch(prefs.get(self.cfg, key), id="s-" + key)
                             yield Label(label)
+                    languages = [s for s in bk.SOURCES if s in LANGUAGES]
+                    if languages:
+                        yield Label("Language packages: your own folders only; pip finds exact names only.", classes="hint")
+                        for source in languages:
+                            with Horizontal(classes="row"):
+                                yield Switch(source in prefs.get(self.cfg, "sources"), id="lang-" + source)
+                                yield Label(f"{NAMES[source]} packages")
                     yield Label("Source order: select a source and press Enter to move it up.", classes="hint")
                     yield OptionList(id="order")
         yield Footer()
@@ -320,10 +332,26 @@ class StoreTUI(App):
     def search(self, event):
         query = event.value.strip()
         if query:
+            self._searches += 1
+            number = self._searches
+
+            def more(found):            # language packages are asked live, and listed after the programs
+                apps, notes = found
+                if number != self._searches:
+                    return
+                self.fill("search", [*self.rows.get("search", []), *apps], self.app_line)
+                for note in notes:
+                    self.notify(note, markup=False)
+                if not self.rows["search"]:
+                    self.notify("Nothing found.")
+
             def show(results):
                 self.fill("search", results, self.app_line)
                 self.table("search").focus()
-                if not results:
+                languages = bk.enabled_languages(self.cfg) if LANGUAGES else []
+                if languages:
+                    self.in_background(lambda: bk.language_search(query, languages), more, "search-languages")
+                elif not results:
                     self.notify("Nothing found.")
             self.in_background(lambda: list(bk.search_all(query))[:120], show, "search")
 
@@ -625,7 +653,7 @@ class StoreTUI(App):
             order[at - 1], order[at] = order[at], order[at - 1]
             self.cfg["hierarchy"] = order
             bk.save_config(self.cfg)
-            self.order = tuple(order)
+            self.order = bk.source_order(self.cfg)    # the engine keeps some sources below others
             self.show_order()
 
     @on(Select.Changed, "#theme")
@@ -637,7 +665,12 @@ class StoreTUI(App):
 
     @on(Switch.Changed)
     def switched(self, event):
-        self.cfg[event.switch.id[2:]] = event.value
+        kind, _, name = event.switch.id.partition("-")
+        if kind == "lang":
+            on = {s for s in prefs.get(self.cfg, "sources") if s != name} | ({name} if event.value else set())
+            self.cfg["sources"] = [s for s in bk.SOURCES if s in on]
+        else:
+            self.cfg[name] = event.value
         bk.save_config(self.cfg)
 
 

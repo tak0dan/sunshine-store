@@ -44,17 +44,24 @@ import perms  # noqa: E402
 import system_lang  # noqa: E402
 import term_theme  # noqa: E402
 import skins  # noqa: E402
+from uni import detect  # noqa: E402
 
 # ---- theme engine --------------------------------------------------------------------------------------------
 
 SERIF = '"Cormorant Garamond","Noto Serif","DejaVu Serif",Georgia,serif'
 SANS = '"Inter","Noto Sans","DejaVu Sans",sans-serif'
-SRC_NAME = {"msstore": "MS Store", "winget": "winget", "addon": "KDE Store", "aur": "AUR", "pacman": "Pacman", "apt": "APT", "dnf": "DNF", "zypper": "Zypper", "xbps": "XBPS", "pkg": "Termux", "flatpak": "Flatpak", "appimage": "AppImage", "snap": "Snap", "wine": "Wine / Proton"}
-SRC_KIND = {"msstore": "Microsoft Store app", "winget": "Windows app", "aur": "AUR package", "pacman": "Arch package", "apt": "Debian package", "dnf": "RPM package", "zypper": "openSUSE package", "xbps": "Void package", "pkg": "Termux package", "flatpak": "Flatpak app", "appimage": "AppImage", "snap": "Snap", "wine": "Windows app"}
+SRC_NAME = {"msstore": "MS Store", "winget": "winget", "addon": "KDE Store", "aur": "AUR", "pacman": "Pacman", "apt": "APT", "dnf": "DNF", "zypper": "Zypper", "xbps": "XBPS", "pkg": "Termux", "flatpak": "Flatpak", "appimage": "AppImage", "snap": "Snap", "wine": "Wine / Proton",
+            "paru": "paru", "yay": "yay", "nix": "Nix", "brew": "Homebrew", "choco": "Chocolatey", "scoop": "Scoop",
+            "npm": "npm", "pnpm": "pnpm", "pip": "pip"}
+SRC_KIND = {"msstore": "Microsoft Store app", "winget": "Windows app", "aur": "AUR package", "pacman": "Arch package", "apt": "Debian package", "dnf": "RPM package", "zypper": "openSUSE package", "xbps": "Void package", "pkg": "Termux package", "flatpak": "Flatpak app", "appimage": "AppImage", "snap": "Snap", "wine": "Windows app",
+            "paru": "AUR package", "yay": "AUR package", "nix": "Nix package", "brew": "Homebrew package", "choco": "Chocolatey package",
+            "scoop": "Scoop package", "addon": "KDE Store add-on", "npm": "npm package", "pnpm": "npm package", "pip": "Python package"}
 VERSION = "0.10.0"
 # the distribution's own manager on this computer ("" on Windows), and every kind there is
 NATIVE = system.native()
 NATIVE_SOURCES = system.NATIVE_SOURCES
+# empty with a UNI that has no language sources yet: the store still runs on its minimum engine
+LANGUAGES = getattr(detect, "LANGUAGE_SOURCES", ())
 ICON_CACHE = os.path.join(index.CACHE, "icons")
 JXL_OK = b"jxl" in [bytes(f).lower() for f in QImageReader.supportedImageFormats()]
 
@@ -183,7 +190,15 @@ def apply_theme(t: dict) -> None:
              "appimage": "#a78bd9" if dark else "#7a52c4", "snap": "#d9a05b" if dark else "#b56a12",
              "wine": "#d9858f" if dark else "#b3404f",
              **{k: mix(text, bg, 0.22) for k in system.NATIVE_SOURCES if k != "pacman"}, "winget": "#4cc2ff" if dark else "#0067c0", "msstore": "#9ad05a" if dark else "#3b7d00",
-             "addon": brand}
+             "addon": brand,
+             # sources uni knows beside these; language packages share one quiet tone, they are a group of their own
+             "paru": "#6b9de0" if dark else "#2f6fcf", "yay": "#6b9de0" if dark else "#2f6fcf",
+             **{k: mix(text, bg, 0.30) for k in ("nix", "brew", "choco", "scoop", *LANGUAGES)}}
+
+
+def default_sources() -> set:
+    """Every source but the language ones, which are only on when ticked."""
+    return {s for s in bk.SOURCES if s not in LANGUAGES}
 
 
 def theme_by_id(tid: str, cfg: dict | None = None) -> dict:
@@ -2742,6 +2757,11 @@ class Settings(QWidget):
         order = list(self.store.order)
         on = self.store._src_on
         for position, source in enumerate(order):
+            if source in LANGUAGES and (not position or order[position - 1] not in LANGUAGES):
+                v.addWidget(lbl("Language packages", "h3"))
+                v.addWidget(lbl("Off unless ticked. They are shown apart from programs and installed into your own folders only, "
+                                "never with administrator rights. PyPI cannot be searched: pip finds a package by its exact name.",
+                                "muted", wrap=True))
             box = QCheckBox(f"{position + 1}.  {SRC_NAME[source]}")
             box.setChecked(source in on)
             box.toggled.connect(lambda ticked, s=source: self.include(s, ticked))
@@ -2768,7 +2788,7 @@ class Settings(QWidget):
 
     def save_order(self, order):
         self.set_flag("hierarchy", order)
-        self.store.order = tuple(order)
+        self.store.order = bk.source_order(self.store.cfg)      # the engine keeps some sources below others
         self.store.rebuild_settings()
 
     def default_order(self):
@@ -3160,7 +3180,7 @@ class Store(QWidget):
         self.order = bk.source_order(self.cfg)
         self.procs, self._results, self._query = [], [], ""
         self.history, self._replaying, self._shown = nav.History(), False, {}
-        self._src_on = set(prefs.get(self.cfg, "sources")) or set(bk.SOURCES)
+        self._src_on = set(prefs.get(self.cfg, "sources")) or default_sources()
         self._building = False
         self._gen, self._gen_seen_at, self._first_build, self._ticks = index.generation(), time.time(), False, 0
         self._rel_open: set = set()
@@ -3497,7 +3517,8 @@ class Store(QWidget):
 
     def fill_legend(self):
         c = FRAME
-        dots = [("winget", "winget")] if bk.WINDOWS else [(s, "Wine" if s == "wine" else SRC_NAME[s]) for s in bk.SOURCES]
+        dots = [("winget", "winget")] if bk.WINDOWS else [(s, "Wine" if s == "wine" else SRC_NAME[s]) for s in bk.SOURCES
+                                                           if s not in LANGUAGES or s in self._src_on]
         self.legend.setText("&nbsp;&nbsp;&nbsp;".join(f"<span style='color:{c[k]}'>●</span> {name}" for k, name in dots)
                             + f"&nbsp;&nbsp;&nbsp;<span style='color:{GREEN}'>●</span> Installed")
         self.legend.setStyleSheet("font-size: 10px;")
@@ -3538,7 +3559,7 @@ class Store(QWidget):
     def apply_settings(self):
         """After settings changed in bulk (profile, reset, advanced editor)."""
         self.order = bk.source_order(self.cfg)
-        self._src_on = set(prefs.get(self.cfg, "sources")) or set(bk.SOURCES)
+        self._src_on = set(prefs.get(self.cfg, "sources")) or default_sources()
         icon_service().download = prefs.get(self.cfg, "fetch_icons")
         icon_service().known.clear()
         bk.save_config(self.cfg)
@@ -3670,7 +3691,12 @@ class Store(QWidget):
             self.toast("Done." if not failed else "That did not work. The terminal below shows what happened.")
             if after:
                 after()
-        self.run_steps(actions.plan(changes, self.cfg.get("remember_auth", True)), done)
+        try:
+            steps = actions.plan(changes, self.cfg.get("remember_auth", True))
+        except ValueError as exc:       # a source that refuses says why
+            self.toast(str(exc))
+            return
+        self.run_steps(steps, done)
 
     # ---- catalog
     def refresh_catalog(self, first=False, quiet=False):
@@ -4203,7 +4229,8 @@ class Store(QWidget):
                 pg.v.addSpacing(6)
                 pg.v.addWidget(lbl("Everything is up to date." if not total else f"{total} updates available", "h2"))
                 for title, key in (("System packages", NATIVE or "pacman"), ("AUR packages", "aur"), ("Flatpak apps", "flatpak"),
-                                   ("Windows apps (winget)", "winget")):
+                                   ("Windows apps (winget)", "winget"), ("npm packages", "npm"), ("pnpm packages", "pnpm"),
+                                   ("pip packages", "pip")):
                     items = res.get(key, [])
                     if items:
                         pg.v.addWidget(lbl(f"{title}  ·  {len(items)}", "h3"))
@@ -4240,7 +4267,23 @@ class Store(QWidget):
             ms = (datetime.datetime.now() - t0).total_seconds() * 1000
             self.show_results(q, res, ms)
             self.start_snap(q)
+            self.start_languages(q)
         spawn(bk.search_all, q, on_done=fin)
+
+    def start_languages(self, q):
+        """npm, pnpm and pip are asked live, only when ticked; their results are listed apart from programs."""
+        wanted = [s for s in bk.SOURCES if s in LANGUAGES and s in self._src_on]
+        self._lang = (q, [], [])
+        if not wanted:
+            return
+        def fin(found):
+            if q != self._query or self.stack.currentWidget() is not self.results:
+                return
+            apps, notes = ([], [str(found)]) if isinstance(found, Exception) else found
+            self._lang = (q, apps, notes)
+            if isinstance(self._results, list):
+                self._keep_scroll(lambda: self.render_results(q))
+        spawn(bk.language_search, q, wanted, on_done=fin)
 
     def start_snap(self, q):
         """Snap Store results arrive after the local ones are on screen (a live request must never delay the catalogue)."""
@@ -4283,7 +4326,10 @@ class Store(QWidget):
             w = self.pillbar.takeAt(0).widget()
             if w:
                 w.deleteLater()
-        counts = {s: sum(1 for a in self._results if s in a.items) for s in bk.SOURCES}
+        asked, lang_apps, lang_notes = getattr(self, "_lang", ("", [], []))
+        if asked != q:
+            lang_apps, lang_notes = [], []
+        counts = {s: sum(1 for a in [*self._results, *lang_apps] if s in a.items) for s in bk.SOURCES}
         lab = lbl("SOURCES", "step")
         self.pillbar.addWidget(lab)
         for s in bk.SOURCES:
@@ -4298,20 +4344,22 @@ class Store(QWidget):
             self.pillbar.addWidget(b)
         allb = QPushButton("All")
         allb.setObjectName("pill")
-        allb.clicked.connect(lambda: self.set_sources(set(bk.SOURCES), q))
+        # "All" means every source of programs; language packages stay as they were ticked
+        allb.clicked.connect(lambda: self.set_sources(default_sources() | (self._src_on & set(LANGUAGES)), q))
         self.pillbar.addWidget(allb)
         self.pillbar.addStretch(1)
         self.pill_w.show()
         on = self._src_on
         eff_order = tuple(s for s in self.order if s in on)
         apps = [a for a in self._results if any(s in on for s in a.items)][:80]
+        lang_apps = [a for a in lang_apps if any(s in on for s in a.items)]
         pg = self.results
         pg.clear()
         shown = len(on) < len(bk.SOURCES)
         stale = getattr(self._results, "stale", [])
         pg.heading(f"Results for “{q}”", f"{len(apps)} apps" + (f"  ·  {len(on)} of {len(bk.SOURCES)} sources" if shown else "") + (f"  ·  {ms:.0f} ms" if ms else "")
                    + (f"  ·  ⚠ {'; '.join(stale)}" if stale else ""), "SEARCH")
-        if not apps:
+        if not apps and not lang_apps:
             pg.message("Nothing found in the selected sources. Try selecting more of them above, or a more general word.")
         HEAD = bk.HEAD_SIZE                                # best matches first, then what the catalogue knows around them
         def add_rows(items):
@@ -4344,6 +4392,15 @@ class Store(QWidget):
                 pg.v.addSpacing(16)
                 pg.v.addWidget(lbl("More results", "h2"))
             add_rows(apps[HEAD:])
+        if any(s in LANGUAGES for s in on) and (lang_apps or lang_notes):
+            pg.v.addSpacing(16)
+            pg.v.addWidget(lbl("Language packages", "h2"))
+            for note in lang_notes:
+                pg.v.addWidget(lbl(note, "dim", wrap=True))
+            for a in lang_apps:
+                r = Row(a, eff_order, self)
+                r.clicked.connect(self.open_app)
+                pg.v.addWidget(r)
         pg.end()
 
     def open_group(self, title, q):
@@ -4353,13 +4410,14 @@ class Store(QWidget):
     def toggle_source(self, s, q):
         on = set(self._src_on)
         on.symmetric_difference_update({s})
-        self.set_sources(on or set(bk.SOURCES), q)
+        self.set_sources(on or default_sources(), q)
 
     def set_sources(self, on, q):
         self._src_on = set(on)
         self.cfg["sources"] = [s for s in bk.SOURCES if s in self._src_on]
         bk.save_config(self.cfg)
         self.render_results(q)
+        self.start_languages(q)
 
     # ---- updates
     def full_update(self):
