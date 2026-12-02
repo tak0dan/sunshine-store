@@ -2932,7 +2932,7 @@ class Settings(QWidget):
         combo.setCurrentIndex([k for k, _ in pages].index(prefs.get(self.store.cfg, "start_page")))
         combo.currentIndexChanged.connect(lambda i: self.set_flag("start_page", combo.itemData(i)))
         self.line(v, lbl("Open the store on", "dim"), combo)
-        self.check(v, "check_updates", "Look for updates when the store starts")
+        self.check(v, "check_updates", "Look for updates (at start; once a day outside Arch)")
         self.check(v, "auto_terminal", "Open the terminal automatically when something installs")
         height = QSpinBox()
         height.setRange(150, 2000)

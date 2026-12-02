@@ -11,6 +11,9 @@
 # Nothing outside %LOCALAPPDATA% and your Start menu is changed (apart from what UNI and Python
 # need: your PATH and uni's settings in your user folder).
 #
+# An older release never replaces a newer one unless $env:SUNSTORE_ALLOW_DOWNGRADE is set.
+# A scheduled task looks once a day for a newer release and only says so; $env:SUNSTORE_NO_UPDATE_CHECK=1
+# keeps it from being set up, now and on later updates ('0' sets it up again).
 # The new version is prepared first and switched in at the end, so a failed installation leaves
 # the previous one in place. Log: %LOCALAPPDATA%\sunshine-store\install.log
 # $env:UNI_CLOSE_WAIT: seconds to wait for you to close the running store (default 60).
@@ -150,6 +153,7 @@
             if (-not $hit) { continue }
             $program = 'a Python program that runs from uni'
             if ($line -match 'sunshine-store\\app\\app\.py') { $program = 'Sunshine Store' }
+            elseif ($line -match 'sunshine-store\\app\\updatecheck\.py') { $program = 'the "update available" window of Sunshine Store' }
             elseif ($line -match '\\(uni|sunstore)(\.exe)?"?(\s|$)') { $program = 'uni (the terminal tool or terminal store)' }
             "$program [$($p.Name), process $($p.ProcessId)]"
         }
@@ -391,6 +395,38 @@
         }
     }
 
+    # VERSION in an app.py; empty when there is none.
+    function Get-StoreVersion([string]$file) {
+        if ((Test-Path -LiteralPath $file) -and (Get-Content -Raw -LiteralPath $file -Encoding UTF8) -match '(?m)^VERSION\s*=\s*["''](\d+(\.\d+)+)["'']') { return $Matches[1] }
+        return ''
+    }
+
+    function Assert-NoDowngrade([string]$have, [string]$new) {
+        if (-not $have -or -not $new -or $env:SUNSTORE_ALLOW_DOWNGRADE) { return }
+        if ((Compare-Release (ConvertTo-Release $have) (ConvertTo-Release $new)) -gt 0) {
+            throw "Sunshine Store $have is installed, which is newer than $new. Set `$env:SUNSTORE_ALLOW_DOWNGRADE=1 to go back."
+        }
+    }
+
+    # Once a day, for this user only (no administrator rights). A missed day is made up for later.
+    function Register-UpdateCheck([string]$pythonw) {
+        $name = "Sunshine Store update check ($env:USERNAME)"
+        $script = Join-Path $app 'updatecheck.py'
+        # The choice is remembered, so the store's own "Update" button does not bring the task back.
+        $optOut = Join-Path $storeRoot 'no-update-check'
+        if ($env:SUNSTORE_NO_UPDATE_CHECK -eq '0') { if (Test-Path -LiteralPath $optOut) { Remove-Item -LiteralPath $optOut -Force } }
+        elseif ($env:SUNSTORE_NO_UPDATE_CHECK) { [IO.File]::WriteAllText($optOut, '') }
+        if ((Test-Path -LiteralPath $optOut) -or -not (Test-Path -LiteralPath $script)) {
+            if (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue) { Unregister-ScheduledTask -TaskName $name -Confirm:$false }
+            return
+        }
+        $action = New-ScheduledTaskAction -Execute $pythonw -Argument "`"$script`""
+        $trigger = New-ScheduledTaskTrigger -Daily -At '12:00'
+        $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries
+        $null = Register-ScheduledTask -TaskName $name -Action $action -Trigger $trigger -Settings $settings -Force
+        Write-Note 'The store looks for a newer release once a day and only tells you.'
+    }
+
     function Test-Qt([string]$python) {
         return (Invoke-Native $python @('-I', '-c', 'from PyQt6.QtWidgets import QApplication')).Code -eq 0
     }
@@ -473,6 +509,7 @@
             }
             $source = Get-StoreSource
         }
+        Assert-NoDowngrade (Get-StoreVersion (Join-Path $app 'app.py')) (Get-StoreVersion (Join-Path $source 'src\app.py'))
         [void][IO.Directory]::CreateDirectory($staged)
         foreach ($file in @(Get-ChildItem -LiteralPath (Join-Path $source 'src') -Filter '*.py' -File)) {
             Copy-Item -LiteralPath $file.FullName -Destination $staged
@@ -560,6 +597,13 @@
         } catch {
             Write-Warning "The Start menu entry could not be created ($_). Start the store with the command: sunshine-store"
             Write-Log "WARNING: no Start menu entry: $_"
+        }
+
+        try {
+            Register-UpdateCheck $pythonw
+        } catch {
+            Write-Warning "The daily update check could not be set up ($_). The store still looks when it starts."
+            Write-Log "WARNING: no update check task: $_"
         }
 
         Write-Host ''

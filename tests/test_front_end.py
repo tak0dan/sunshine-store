@@ -22,7 +22,7 @@ class FrontEnd(unittest.TestCase):
     def test_the_store_has_only_front_end_modules(self):
         names = sorted(os.path.basename(p) for p in glob.glob(os.path.join(ROOT, "src", "*.py")))
         self.assertEqual(names, ["app.py", "engine.py", "enginever.py", "layouts.py", "layouts_ui.py", "nav.py", "skins.py",
-                                 "system_lang.py", "term_theme.py"])
+                                 "system_lang.py", "term_theme.py", "updatecheck.py"])
 
     def test_eight_layouts_and_unknown_ones_fall_back(self):
         self.assertEqual(len(layouts.LAYOUTS), 8)

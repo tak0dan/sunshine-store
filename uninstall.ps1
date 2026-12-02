@@ -132,6 +132,7 @@
             if (-not $hit) { continue }
             $program = 'a Python program that runs from uni'
             if ($line -match 'sunshine-store\\app\\app\.py') { $program = 'Sunshine Store' }
+            elseif ($line -match 'sunshine-store\\app\\updatecheck\.py') { $program = 'the "update available" window of Sunshine Store' }
             elseif ($line -match '\\(uni|sunstore)(\.exe)?"?(\s|$)') { $program = 'uni (the terminal tool or terminal store)' }
             "$program [$($p.Name), process $($p.ProcessId)]"
         }
@@ -227,6 +228,13 @@
 
         $failed = @()
         if ($withStore) {
+            Write-Step 'Removing the daily update check'
+            try {
+                $task = "Sunshine Store update check ($env:USERNAME)"
+                if (Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue) { Unregister-ScheduledTask -TaskName $task -Confirm:$false }
+            } catch {
+                Write-Note "The scheduled task could not be removed: $_"
+            }
             Write-Step 'Removing the Start menu entry'
             $programs = [Environment]::GetFolderPath('Programs', 'DoNotVerify')
             if (-not $programs -and $env:APPDATA) { $programs = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs' }
