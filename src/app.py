@@ -3134,6 +3134,8 @@ class PermissionBar(QFrame):
         box = QMessageBox(QMessageBox.Icon.Warning, "Sunshine Store", self.report, QMessageBox.StandardButton.Ok, self)
         box.setTextFormat(Qt.TextFormat.PlainText)
         box.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse | Qt.TextInteractionFlag.TextSelectableByKeyboard)
+        # a dialog would otherwise keep the system's background under the theme's text; wide, so paths stay whole
+        box.setStyleSheet(f"QMessageBox {{ background: {VOID}; }} QLabel {{ color: {PARCH}; }} QLabel#qt_msgbox_label {{ min-width: 560px; }}")
         return box
 
 

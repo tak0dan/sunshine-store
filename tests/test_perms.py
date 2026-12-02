@@ -74,7 +74,8 @@ class Unreadable(unittest.TestCase):
         self.assertIn("package darkly-bin (a Qt plugin or library, not part of Sunshine Store)", text)
         self.assertIn(f"chmod a+rX '{so}'", text)
         self.assertNotIn("sudo", text)                      # the file is this user's own
-        self.assertIn("works meanwhile", text)
+        self.assertIn("Qt does without", text)
+        self.assertNotIn("Qt does", perms.report([perms.Finding(so, os.path.dirname(so))]))
         self.assertEqual(os.stat(so).st_mode & 0o777, 0)    # nothing was changed
 
     def test_someone_elses_file_needs_sudo(self):

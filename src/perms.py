@@ -138,8 +138,10 @@ def report(findings: list[Finding]) -> str:
     lines.append("")
     if any(f.fatal for f in findings):
         lines.append("Sunshine Store cannot start until this is fixed.")
+    elif all(f.tree for f in findings):
+        lines.append("Sunshine Store works meanwhile, without these files.")
     else:
-        lines.append("Sunshine Store works meanwhile; Qt does without such a plugin (a style: the look differs).")
+        lines.append("Sunshine Store works meanwhile; Qt does without such a plugin (without a style, the look differs).")
     lines.append("The usual cause is a package built in a folder whose default permissions (ACL) shut other users "
                  "out; building it there again brings the problem back. Nothing was changed.")
     return "\n".join(lines)
