@@ -7,14 +7,16 @@ Images and other graphic elements: Copyright (c) 2026 the SunshineOS authors. Al
 3. FOSS platforms: a free and open-source platform may publish copies only if nobody earns anything through it: no
    sales, fees, advertising, sponsorship or donations of any kind, including voluntary or pay-what-you-want donations.
 4. Forks: forks of this project's source and of SunshineOS may use and include the images, and the project and such
-   forks may redistribute them as part of the software, under the same no-profit, no-donations condition.
+   forks may redistribute them as part of the software, if the fork is licensed under GPL-3.0 or AGPL-3.0 (see 5), which
+   here is what "FOSS fork" means. Such a fork may do so even if it is sold or accepts donations. This applies to the images as part of the fork, not to selling them on their own.
 5. GPL condition: any project that ships any part of these images must itself be licensed under GPL-3.0 or AGPL-3.0, from the
    first release that includes any of them until the release that has fully removed them. This does not place the
    images under those licenses; they stay under this license. Permissions 3 and 4 apply only while this condition is met.
    The condition is inherited: it binds every fork, fork of a fork and later descendant, each until it has itself
    fully removed every part.
 
-No one may use these images for profit, directly or indirectly. A channel, project or fork that makes money or accepts
-donations of any kind may not publish or ship them. Any other use needs written permission. Keep this notice with the images.
+Apart from FOSS forks under 4, no one may use these images for profit, directly or indirectly, and no channel that makes
+money or accepts donations of any kind may publish them. Any other use needs written permission. Keep this notice with
+the images.
 These images are not covered by the GPL or by the code licenses. Third-party material keeps its owners' rights.
 Copies already released under another license (for example CC BY-SA 4.0) keep that license.
