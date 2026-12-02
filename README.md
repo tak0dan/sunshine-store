@@ -247,9 +247,9 @@ read. The store names such files at start, with the package they belong to and t
 changes anything itself. Our own packages and installers set readable permissions.
 
 ## License
-GPL-3.0-or-later. See [LICENSE](LICENSE). That covers the code. **The bundled images are not covered by the GPL**
-([src/art/NOTICE](src/art/NOTICE)): all rights reserved, except that developers of non-profit forks may use them
-within the development of those forks. Third-party material keeps its owners' rights.
+GPL-3.0-or-later. See [LICENSE](LICENSE). That covers the code. **The bundled images and graphics are not covered by the GPL**
+([SunshineOS Image License](src/art/NOTICE)): personal non-profit use, non-profit free-software platforms and
+forks; not for any distribution channel that makes a profit. Third-party material keeps its owners' rights.
 
 The interface is original code for this project. Its layout takes the general ideas common to app stores such as GNOME
 Software and KDE Discover (a view switcher, category tiles, app cards), and the category names come from the
