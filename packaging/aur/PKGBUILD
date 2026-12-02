@@ -35,11 +35,13 @@ package_uni-pkg() {
   install=uni-pkg.install
   pkgdesc="UNI: one engine for native package managers and extra sources, with a command line, a catalogue, add-ons and widgets"
   url="https://github.com/tak0dan/UNI-pkg-manager"
-  depends=('python' 'python-rapidfuzz' 'python-rich' 'polkit' 'libarchive' 'pacman')
+  depends=('python' 'python-rapidfuzz' 'python-rich' 'python-pip' 'npm' 'polkit' 'libarchive' 'pacman')
   conflicts=('uni-pkg-git')
   optdepends=('paru: install AUR packages'
               'yay: install AUR packages (alternative to paru)'
               'flatpak: install Flatpak apps'
+              'pnpm: the pnpm package source'
+              'python-pipx: pip applications in environments of their own'
               'snapd: install Snap packages'
               'archlinux-appstream-data: app names, icons and categories for repository packages'
               'pacman-contrib: count of pending updates (checkupdates)'
