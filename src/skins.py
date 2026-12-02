@@ -2,9 +2,10 @@
 """Skins: what makes a "world" theme more than a palette.
 
 A skin has a backdrop (drawn behind everything), a shape for cards, panels and category tiles,
-and its own style sheet details and heading fonts. Everything here is original art drawn in
-code for this project. These themes are unofficial and only inspired by the games, bands and
-projects they are named after: no logos, artwork or fonts of theirs are included.
+and its own style sheet details and heading fonts. The drawing code here is original; some worlds
+show a supplied wallpaper (art/<skin>.jpg) instead of their drawn backdrop. These themes are
+unofficial and only inspired by the games, bands and projects they are named after: no logos or
+fonts of theirs are included.
 
 Fonts are looked up on the computer; when one is missing, the next in the list is used.
 """
@@ -39,14 +40,36 @@ def art(name: str) -> QPixmap | None:
     return _art[name]
 
 
-def paint_art(p: QPainter, picture: QPixmap, w: int, h: int, edge: int, middle: int, shade: str) -> None:
-    """The painting fills the window, standing on its bottom edge. The middle, where the cards are,
-    is dimmed more than the sides, where the characters are."""
-    scale = max(w / picture.width(), h / picture.height())
-    sw, sh = w / scale, h / scale
-    source = QRectF((picture.width() - sw) / 2, picture.height() - sh, sw, sh)
+def art_place(pw: int, ph: int, w: int, h: int, keep: tuple | None = None) -> QRectF:
+    """Where a pw x ph painting goes in a w x h window: it covers the window, centred and standing on
+    its bottom edge. keep (left, top, right, bottom, as fractions of the painting) is never cropped:
+    the crop moves to it, and a window too narrow or too wide for it gets the painting zoomed out."""
+    zoom = max(w / pw, h / ph)
+    if keep:
+        x0, y0, x1, y1 = keep
+        zoom = min(zoom, w / ((x1 - x0) * pw), h / ((y1 - y0) * ph))
+    sw, sh = w / zoom, h / zoom                           # the window, in the painting's pixels
+    left, top = (pw - sw) / 2, ph - sh
+    if keep:
+        left = max(min(left, x0 * pw), x1 * pw - sw)
+        top = max(min(top, y0 * ph), y1 * ph - sh)
+        left = min(max(left, 0), pw - sw) if sw <= pw else (pw - sw) / 2
+        top = min(max(top, 0), ph - sh) if sh <= ph else (ph - sh) / 2
+    return QRectF(-left * zoom, -top * zoom, pw * zoom, ph * zoom)
+
+
+def paint_art(p: QPainter, picture: QPixmap, w: int, h: int, edge: int, middle: int, shade: str,
+              keep: tuple | None = None) -> None:
+    """The painting behind everything. The middle and the sides are dimmed towards the theme's
+    background by each world's own amounts."""
+    place = art_place(picture.width(), picture.height(), w, h, keep)
     p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-    p.drawPixmap(QRectF(0, 0, w, h), picture, source)
+    if place.width() < w - 0.5 or place.height() < h - 0.5:     # zoomed out: carry on the painting's edge colour
+        p.fillRect(QRectF(0, 0, w, h), picture.copy(0, 0, 1, 1).toImage().pixelColor(0, 0))
+    if place.width() < picture.width():                         # averaged when shrinking, so thin lettering survives
+        picture = picture.scaled(round(place.width()), round(place.height()), Qt.AspectRatioMode.IgnoreAspectRatio,
+                                 Qt.TransformationMode.SmoothTransformation)
+    p.drawPixmap(place, picture, QRectF(picture.rect()))
     veil = QLinearGradient(0, 0, w, 0)
     for at, alpha in ((0.0, edge), (0.13, edge), (0.27, middle), (0.73, middle), (0.87, edge), (1.0, edge)):
         veil.setColorAt(at, C(shade, alpha))
@@ -243,6 +266,7 @@ class Look:
 class Skin:
     heading: tuple = ()
     veil = (20, 150)                 # how much the painting is dimmed at the sides and in the middle
+    keep: tuple | None = None        # the part of the painting no window shape may crop (see art_place)
     slots: dict = {}                 # category -> number of an item painting, for worlds that have them
 
     def slot_art(self, name: str, iid: str) -> QPixmap | None:
@@ -271,6 +295,7 @@ class Skin:
 class Cyberpunk(Skin):
     """Night-city neon: cut corners, hazard yellow, cyan ticks, scanlines and a perspective grid."""
     heading = ("Rajdhani", "Orbitron", "Oxanium", "Share Tech Mono", "Fira Sans Compressed", "DejaVu Sans Condensed")
+    veil = (112, 176)  # derived from the painting: headings keep 3:1 and text 4.5:1 over its bright parts
     upper, letter = True, 3
 
     def backdrop(self, p, w, h, t, rng):
@@ -395,8 +420,8 @@ class Hob(Skin):
 class ItTakesTwo(Skin):
     """A handmade story for two: a torn-paper split of coral and sky blue, buttons, and stitched cards."""
     heading = ("Comfortaa", "Quicksand", "Baloo 2", "Fredoka", "Ubuntu", "Noto Sans")
+    veil = (91, 155)
     PAIR = ("#e8503a", "#1f7fd6")
-    veil = (10, 150)
 
     def backdrop(self, p, w, h, t, rng):
         seam = [(w * 0.62, 0)]
@@ -528,6 +553,8 @@ QLineEdit#search { border: none; border-bottom: 3px solid #c8102e; border-radius
 class Arch(Skin):
     """Arch proper: a pacman transaction log, tiled window geometry and restrained Arch blue."""
     heading = ("JetBrains Mono", "Fira Code", "Source Code Pro", "DejaVu Sans Mono")
+    veil = (0, 130)   # balance: app text over its white commands == its blue commands over the ground (1.9:1)
+    keep = (0.17, 0.15, 0.86, 0.83)       # the commands and the logo, with room above for the header
     HISTORY = ("$ sudo pacman -Syu", ":: Synchronizing package databases...", " core is up to date", " extra is up to date",
                ":: Starting full system upgrade...", " there is nothing to do", "$ makepkg -si", "$ systemctl --failed",
                "0 loaded units listed.", "$ journalctl -p 3 -xb", "$ vim /etc/pacman.conf", "$ uname -r")
@@ -711,9 +738,9 @@ QFrame#boxed { border: 3px solid #111111; border-radius: 0px; }
 class Valheim(Skin):
     """Valheim: aurora and fjord beneath the Vegvisir, with rune-carved timber and iron-riveted frames."""
     heading = ("Norse", "Cinzel", "IM Fell English", "Cormorant Garamond", "Noto Serif", "DejaVu Serif")
+    veil = (69, 136)
     letter = 2
     RUNES = "ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ"
-    veil = (15, 140)
 
     def backdrop(self, p, w, h, t, rng):
         for band, color in enumerate(("#4fd6a8", "#5aa8d8", "#7fe08f")):          # aurora curtains
@@ -775,7 +802,7 @@ QFrame#header { border-bottom: 4px solid #4a3422; }
 class Outward(Skin):
     """Outward: a 16-slot adventurer's backpack, with dark slate, aged-gold frames and survival-kit relics."""
     heading = ("IM Fell English", "Cormorant Garamond", "EB Garamond", "Noto Serif", "DejaVu Serif")
-    veil = (0, 150)
+    veil = (126, 86)
     slots = {"internet": 0, "media": 1, "multimedia": 1, "audiovideo": 1, "games": 2, "graphics": 3, "office": 4, "development": 5,
              "education": 6, "science": 7, "system": 8, "utilities": 9, "utility": 9, "accessibility": 10, "fonts": 11,
              "addons": 12}
@@ -883,10 +910,28 @@ class DesertDuality(Desert):
         _line(p, C("#9ad6e6", 160), 1, body.left() + 18, body.top() + 3, body.right() - 18, body.top() + 3)
 
 
+class LofiKohana(Skin):
+    """The supplied late study session: a desk lamp, a violet dusk window and soft rounded cards."""
+    heading = ("Comfortaa", "Quicksand", "Nunito", "Ubuntu", "Noto Sans")
+    veil = (114, 146)
+    keep = (0.40, 0.09, 0.57, 0.36)       # her face
+
+    def backdrop(self, p, w, h, t, rng):                      # only when the painting is not there
+        _glow(p, w * .06, h * .22, h * .7, t["primary"], 80)
+        _glow(p, w * .80, h * .14, h * .6, t["accent"], 90)
+
+    def frame(self, p, r, k):
+        body = r.adjusted(1.5, 1.5, -1.5, -1.5)
+        alpha = self.veil[1] if k.kind == "panel" else 222    # big panels sit over her face: only as dense as the veil
+        _fill(p, rounded_path(body, k.radius), k.body(alpha),
+              QPen(C(k.primary if k.hover else k.accent, 230 if k.hover else 140), 1.6))
+        _line(p, C(k.primary, 170), 1.3, body.left() + 18, body.top() + 3, body.right() - 18, body.top() + 3)
+
+
 SKINS = {"cyberpunk": Cyberpunk(), "witcher": Witcher(), "hob": Hob(), "it-takes-two": ItTakesTwo(), "plast": Plast(),
          "linkin-park": LinkinPark(), "arch": Arch(), "sunshine-os": SunshineOS(), "endeavouros": EndeavourOS(),
          "minecraft": Minecraft(), "valheim": Valheim(), "outward": Outward(), "abstract-flower": AbstractFlower(),
-         "space-nebula": SpaceNebula(), "desert": Desert(), "desert-duality": DesertDuality()}
+         "space-nebula": SpaceNebula(), "desert": Desert(), "desert-duality": DesertDuality(), "lofi-kohana": LofiKohana()}
 
 
 def get(theme: dict) -> Skin | None:
@@ -909,7 +954,7 @@ def backdrop_pixmap(theme: dict, width: int, height: int) -> QPixmap:
         picture = art(theme.get("skin", ""))
         if picture is not None:
             skin = get(theme)
-            paint_art(painter, picture, width, height, *skin.veil, theme["bg"])
+            paint_art(painter, picture, width, height, *skin.veil, theme["bg"], skin.keep)
         else:
             get(theme).backdrop(painter, width, height, theme, random.Random(theme.get("skin", "") + ":backdrop"))
         painter.end()
