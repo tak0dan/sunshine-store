@@ -160,6 +160,8 @@ sys.exit(0 if enginever.satisfies(uni.__version__) else 1)' "$source/src" || die
             $root dnf install $yes libglvnd-glx libglvnd-egl glib2 fontconfig dbus-libs libxkbcommon libxkbcommon-x11 xcb-util-cursor <"$tty" || true
         elif command -v zypper >/dev/null 2>&1; then
             $root zypper $quiet install Mesa-libGL1 Mesa-libEGL1 libglib-2_0-0 libgthread-2_0-0 fontconfig libdbus-1-3 libxkbcommon0 libxkbcommon-x11-0 libxcb-cursor0 <"$tty" || true
+        elif command -v xbps-install >/dev/null 2>&1; then
+            $root xbps-install -S $yes libglvnd libEGL glib fontconfig dbus-libs libxkbcommon libxkbcommon-x11 xcb-util-cursor <"$tty" || true
         fi
         qt_works || echo "Qt still cannot load; run this to see which library is missing: $venv/bin/python -c 'from PyQt6 import QtWidgets'"
     fi

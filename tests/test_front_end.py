@@ -24,6 +24,14 @@ class FrontEnd(unittest.TestCase):
         self.assertEqual(names, ["app.py", "engine.py", "enginever.py", "layouts.py", "layouts_ui.py", "nav.py", "perms.py",
                                  "skins.py", "system_lang.py", "term_theme.py", "tui.py", "updatecheck.py"])
 
+    def test_every_native_source_has_a_name_and_a_colour(self):
+        import app
+        from uni.engine import system
+        for source in system.NATIVE_SOURCES:
+            self.assertIn(source, app.SRC_NAME)
+            self.assertIn(source, app.SRC_KIND)
+            self.assertIn(source, app.FRAME)
+
     def test_the_makefile_installs_every_module(self):
         with open(os.path.join(ROOT, "Makefile"), encoding="utf-8") as f:
             makefile = f.read()
