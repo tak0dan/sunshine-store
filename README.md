@@ -192,6 +192,23 @@ irm https://raw.githubusercontent.com/tak0dan/sunshine-store/main/install.ps1 | 
 curl -fsSL https://raw.githubusercontent.com/tak0dan/sunshine-store/main/install.sh | sh
 ```
 
+Installing and updating go from release tags only, never go back to an older release by themselves, and
+switch to the new version only when it is ready.
+
+**Update check.** Outside Arch (where your AUR helper does it) the store looks once a day for a newer
+release tag and tells you; you update with the button in the store. It is a systemd user timer
+(`sunshine-store-update.timer`), an XDG autostart entry where there is no systemd, and a scheduled task
+on Windows. It never installs anything by itself. Turn it off with the setting "Look for updates", or run
+the installer with `SUNSTORE_NO_UPDATE_CHECK=1` (remembered for later updates; `=0` brings it back).
+On Linux, remove it by hand with `systemctl --user disable --now sunshine-store-update.timer` or by deleting
+`~/.config/autostart/sunshine-store-update.desktop`.
+
+**Windows installer as a program.** `SunshineStoreSetup.exe` installs and updates: run it again to update,
+`--check` only looks, `--repair` reinstalls. It asks before it changes
+anything (`--yes --quiet` for unattended use). It fetches the newest release's `install.ps1`, which installs
+Python if it is missing. The program is **not code-signed**, so Windows SmartScreen will warn. Build it
+yourself with `sh windows/updater/build.sh` (Docker or Podman).
+
 After changing themes, layouts or screenshots, rebuild the website with `python3 tools/build-site.py`.
 From source: install [UNI](https://github.com/tak0dan/UNI-pkg-manager) first, then `sudo make install` here.
 Developing: clone UNI next to this repository (or set `UNI_PATH`); the window uses that checkout. Tests: `make test`.

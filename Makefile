@@ -17,6 +17,7 @@ install:
 	install -Dm644 src/term_theme.py $(LIB)/term_theme.py
 	install -Dm644 src/perms.py      $(LIB)/perms.py
 	install -Dm644 src/tui.py        $(LIB)/tui.py
+	install -Dm644 src/updatecheck.py $(LIB)/updatecheck.py
 	install -dm755 $(LIB)/art
 	install -m644 src/art/*.jpg $(LIB)/art/
 	install -Dm644 src/art/NOTICE $(DESTDIR)$(PREFIX)/share/licenses/sunshine-store/NOTICE-images
