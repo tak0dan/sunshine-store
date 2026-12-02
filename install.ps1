@@ -142,15 +142,15 @@
             foreach ($prefix in $inside) {
                 if ($path.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { $hit = $true }
             }
-            if (-not $hit -and $p.Name -match '^(python|pythonw|py|uni|sunstore)[0-9.]*(\.exe)?$') {
+            if (-not $hit -and $p.Name -match '^(python|pythonw|py|uni|uni-cli|sunstore)[0-9.]*(\.exe)?$') {
                 foreach ($prefix in $mentioned) {
                     if ($line.IndexOf($prefix, [StringComparison]::OrdinalIgnoreCase) -ge 0) { $hit = $true }
                 }
             }
             if (-not $hit) { continue }
             $program = 'a Python program that runs from uni'
-            if ($line -match 'sunshine-store\\app\\app\.py') { $program = 'Sunshine Store' }
-            elseif ($line -match '\\(uni|sunstore)(\.exe)?"?(\s|$)') { $program = 'uni (the terminal tool or terminal store)' }
+            if ($line -match 'sunshine-store\\app\\(app|tui)\.py') { $program = 'Sunshine Store' }
+            elseif ($line -match '\\(uni|uni-cli|sunstore)(\.exe)?"?(\s|$)') { $program = 'uni (the terminal tool)' }
             "$program [$($p.Name), process $($p.ProcessId)]"
         }
     }
