@@ -1,12 +1,4 @@
-Images are NOT covered by the GPL
-=================================
-
-The GNU GPL in the LICENSE file covers the code of Sunshine Store. It does not cover the
-bundled images: the wallpapers in this folder, the program icon, and the copies of either
-that appear in screenshots/ and docs/img/.
-
-- The project's own graphics: all rights reserved.
-- Game artwork and other third-party images, and the characters, scenes, logos and
-  trademarks shown in any picture: they belong to their respective owners.
-
-No permission to copy or reuse these images outside Sunshine Store is granted here.
+Images and other graphic elements: Copyright (c) 2026 the SunshineOS authors. All rights reserved, with one permission:
+developers of forks of this project may use, modify and include them only within the development of those forks,
+and only as long as the fork is non-profit. No other use, copying or redistribution is permitted without written permission.
+These images are not covered by the GPL or by the code licenses. Third-party material keeps its owners' rights.

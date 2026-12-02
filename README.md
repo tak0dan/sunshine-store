@@ -231,8 +231,8 @@ changes anything itself. Our own packages and installers set readable permission
 
 ## License
 GPL-3.0-or-later. See [LICENSE](LICENSE). That covers the code. **The bundled images are not covered by the GPL**
-([src/art/NOTICE](src/art/NOTICE)): the project's own graphics are all rights reserved; game artwork and other
-third-party images belong to their respective owners.
+([src/art/NOTICE](src/art/NOTICE)): all rights reserved, except that developers of non-profit forks may use them
+within the development of those forks. Third-party material keeps its owners' rights.
 
 The interface is original code for this project. Its layout takes the general ideas common to app stores such as GNOME
 Software and KDE Discover (a view switcher, category tiles, app cards), and the category names come from the
