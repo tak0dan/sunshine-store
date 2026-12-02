@@ -43,12 +43,13 @@ Pick one in *Settings → Layout*; every layout works with every theme.
 | ![Compact](screenshots/layout-compact.png) | ![Dock](screenshots/layout-dock.png) |
 
 ## Worlds
-Sixteen themes with their own background art, card shapes, buttons and heading fonts, under *Settings → Worlds*. They work
-with every layout. Five themes use the supplied flower, Sunshine OS, nebula and two desert wallpapers; the other worlds
-draw their backgrounds in code (`src/skins.py`), with original vector studies of referenced game items. Game themes are
-unofficial fan styling: no game logos or game artwork are included. All trademarks belong to their owners. Nicer fonts
-are used when installed (for example Rajdhani, Cinzel, Monocraft, Oswald, IM Fell English); otherwise a similar installed
-font is used.
+Seventeen themes with their own background art, card shapes, buttons and heading fonts, under *Settings → Worlds*. They work
+with every layout. Eleven show supplied wallpapers (`src/art/`): Cyberpunk 2077, It Takes Two, Outward, Valheim, Arch
+Linux, **Lofi Kohana**, Abstract Flower, Sunshine OS, Space Nebula and the two deserts. The other six draw their
+backgrounds in code (`src/skins.py`). The Cyberpunk 2077, It Takes Two, Outward and Valheim wallpapers depict characters,
+vehicles or scenes of those games. The It Takes Two, Outward, Valheim and Lofi Kohana pictures are AI-generated. Game themes are unofficial fan styling; all trademarks belong to their owners. Nicer
+fonts are used when installed (for example Rajdhani, Cinzel, Monocraft, Oswald, IM Fell English); otherwise a similar
+installed font is used.
 
 | Cyberpunk 2077 | The Witcher 3: Bestiary |
 |---|---|
@@ -67,11 +68,10 @@ font is used.
 | **Abstract Flower** | **Space Nebula · Rosé Pine Moon** |
 |---|---|
 | ![Abstract Flower](screenshots/world-abstract-flower.png) | ![Space Nebula](screenshots/world-space-nebula.png) |
+| **Lofi Kohana** | |
+| ![Lofi Kohana](screenshots/world-lofi-kohana.png) | |
 | **Desert Planet** | **Desert Duality** |
 | ![Desert Planet](screenshots/world-desert.png) | ![Desert Duality](screenshots/world-desert-duality.png) |
-
-The new wallpaper worlds are **Abstract Flower**, **Sunshine OS**, **Space Nebula · Rosé Pine Moon**, **Desert Planet**
-and **Desert Duality**. Arch Linux, EndeavourOS and game worlds also have revised palettes and item references.
 
 ## In the terminal
 `sunshine-store-tui` (also `sunshine-store --tui`, or `uni store`) is the whole store without a window: categories,
@@ -230,7 +230,9 @@ read. The store names such files at start, with the package they belong to and t
 changes anything itself. Our own packages and installers set readable permissions.
 
 ## License
-GPL-3.0-or-later. See [LICENSE](LICENSE).
+GPL-3.0-or-later. See [LICENSE](LICENSE). That covers the code. **The bundled images are not covered by the GPL**
+([src/art/NOTICE](src/art/NOTICE)): the project's own graphics are all rights reserved; game artwork and other
+third-party images belong to their respective owners.
 
 The interface is original code for this project. Its layout takes the general ideas common to app stores such as GNOME
 Software and KDE Discover (a view switcher, category tiles, app cards), and the category names come from the

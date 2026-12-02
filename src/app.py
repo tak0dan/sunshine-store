@@ -225,7 +225,10 @@ def _skin_qss() -> str:
     if not SKIN_THEME:
         return ""
     skin = skins.get(SKIN_THEME)
-    return skin.qss(SKIN_THEME) + skin.heading_qss(SKIN_THEME)
+    css = skin.qss(SKIN_THEME) + skin.heading_qss(SKIN_THEME)
+    if LAYOUT.nav == "side" and skins.art(SKIN_THEME["skin"]) is not None:      # the navigation is unreadable straight on a painting
+        css += f"QFrame#sidebar {{ background: {SURFACE_RGBA}; }}"
+    return css
 
 
 def _settings_qss() -> str:
@@ -2651,7 +2654,7 @@ class Settings(QWidget):
                        "They are unofficial and only inspired by what they are named after.")
         worlds = SwatchFlow()
         worlds.MIN_W = WorldSwatch.W
-        for t in themes_extra.WORLDS:
+        for t in filter(skins.get, themes_extra.WORLDS):      # a newer engine may know worlds this store cannot draw
             sw = WorldSwatch(t)
             sw.clicked.connect(lambda _, t=t: self.store.set_theme(t["id"]))
             worlds.add(sw)

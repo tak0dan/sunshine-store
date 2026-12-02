@@ -55,6 +55,29 @@ class FrontEnd(unittest.TestCase):
                 self.assertGreaterEqual(contrast(w["secondary"], ground), 7.0, (w["id"], "text"))
                 self.assertGreaterEqual(contrast(w["primary"], ground), 3.0, (w["id"], "headings"))
 
+    @unittest.skipIf(skins is None, "PyQt6 not installed")
+    def test_no_window_shape_crops_what_a_painting_must_keep(self):
+        sizes = ((1920, 1080), (1280, 800), (1024, 768), (800, 1200), (360, 780), (3440, 1440), (5120, 1440), (1600, 400), (264, 128))
+        keeping = {name: s.keep for name, s in skins.SKINS.items() if s.keep}
+        self.assertEqual(set(keeping), {"arch", "lofi-kohana"})
+        for name, keep in keeping.items():
+            self.assertTrue(os.path.isfile(os.path.join(ROOT, "src", "art", name + ".jpg")))
+            for pw, ph in ((3840, 2160), (1824, 862)):
+                for w, h in sizes:
+                    r = skins.art_place(pw, ph, w, h, keep)
+                    box = (r.x() + keep[0] * r.width(), r.y() + keep[1] * r.height(),
+                           r.x() + keep[2] * r.width(), r.y() + keep[3] * r.height())
+                    self.assertTrue(box[0] >= -.5 and box[1] >= -.5 and box[2] <= w + .5 and box[3] <= h + .5, (name, w, h, box))
+
+    @unittest.skipIf(skins is None, "PyQt6 not installed")
+    def test_other_paintings_cover_the_window_from_the_bottom(self):
+        for w, h in ((1920, 1080), (800, 1200), (3440, 1440)):
+            r = skins.art_place(1672, 941, w, h)
+            self.assertLessEqual(r.x(), .5)
+            self.assertLessEqual(r.y(), .5)
+            self.assertAlmostEqual(r.bottom(), h, delta=.5)
+            self.assertAlmostEqual(r.center().x(), w / 2, delta=.5)
+
 
 if __name__ == "__main__":
     unittest.main()

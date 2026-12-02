@@ -19,6 +19,7 @@ install:
 	install -Dm644 src/tui.py        $(LIB)/tui.py
 	install -dm755 $(LIB)/art
 	install -m644 src/art/*.jpg $(LIB)/art/
+	install -Dm644 src/art/NOTICE $(DESTDIR)$(PREFIX)/share/licenses/sunshine-store/NOTICE-images
 	install -Dm644 data/sunshine-store.png $(LIB)/sunshine-store.png
 	install -dm755 $(DESTDIR)$(PREFIX)/bin
 	printf '#!/bin/sh\nexec python3 $(PREFIX)/lib/sunshine-store/app.py "$$@"\n' > $(DESTDIR)$(PREFIX)/bin/sunshine-store

@@ -477,6 +477,8 @@
         foreach ($file in @(Get-ChildItem -LiteralPath (Join-Path $source 'src') -Filter '*.py' -File)) {
             Copy-Item -LiteralPath $file.FullName -Destination $staged
         }
+        $art = Join-Path $source 'src\art'
+        if (Test-Path -LiteralPath $art) { Copy-Item -LiteralPath $art -Destination $staged -Recurse }
         Copy-Item -LiteralPath (Join-Path $source 'data\sunshine-store.png') -Destination $staged
         Copy-Item -LiteralPath (Join-Path $source 'LICENSE') -Destination $staged
 
