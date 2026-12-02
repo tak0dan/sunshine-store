@@ -35,7 +35,7 @@ except PermissionError as exc:
 except ImportError as exc:      # pragma: no cover
     sys.exit(f"The terminal store needs the Python package 'textual' (python-textual or python3-textual): {exc}")
 
-NAMES = {"winget": "winget", "msstore": "MS Store", "aur": "AUR", "pacman": "Pacman", "apt": "APT", "dnf": "DNF", "zypper": "Zypper", "flatpak": "Flatpak",
+NAMES = {"winget": "winget", "msstore": "MS Store", "aur": "AUR", "pacman": "Pacman", "apt": "APT", "dnf": "DNF", "zypper": "Zypper", "xbps": "XBPS", "pkg": "Termux", "flatpak": "Flatpak",
          "appimage": "AppImage", "snap": "Snap", "wine": "Wine", "addon": "KDE Store"}
 TOGGLES = (("show_news", "Show news"),
            ("fetch_icons", "Find missing icons"), ("auto_terminal", "Open the window's terminal automatically"),
