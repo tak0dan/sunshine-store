@@ -29,6 +29,9 @@ jobs:
     name: ${{ matrix.shell }} / ${{ matrix.scenario }} / engine ${{ matrix.engine }}
     runs-on: windows-latest
     timeout-minutes: 45
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}      # a step's own "shell" cannot read the matrix; job defaults can
     strategy:
       fail-fast: false
       matrix:
@@ -160,7 +163,6 @@ jobs:
           "TEST_SCRIPT=$env:GITHUB_WORKSPACE\self\.github\winstall\test.ps1" | Add-Content $env:GITHUB_ENV
 
       - name: ${{ matrix.scenario }}
-        shell: ${{ matrix.shell }}
         env:
           EXPECT_SHELL: ${{ matrix.shell }}
           SCENARIO: ${{ matrix.scenario }}
