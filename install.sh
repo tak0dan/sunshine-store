@@ -26,11 +26,13 @@ main() {
     trap 'rm -rf "$work"' EXIT
     release_tags() {   # released tags of a repository, from git's own listing (the API has a small anonymous limit)
         fetch "https://github.com/tak0dan/$1/info/refs?service=git-upload-pack" "$work/refs-$1" 2>/dev/null || return 0
-        grep -a -o 'refs/tags/v[0-9][0-9.]*' "$work/refs-$1" | sed 's|refs/tags/||' | sort -u
+        # whole tag names only (v1.2.0-rc1 must not be cut to a v1.2.0 that does not exist), oldest first
+        grep -a -o 'refs/tags/[^[:space:]^]*' "$work/refs-$1" | sed 's|refs/tags/||' |
+            grep -E '^v?[0-9]+(\.[0-9]+)+$' | awk '{ n = $0; sub(/^v/, "", n); print n, $0 }' | sort -k1,1V | awk '{ print $2 }'
     }
 
     if [ -z "$ref" ]; then          # the newest released store; no version is written in this script
-        ref=$(release_tags sunshine-store | sort -V | tail -n 1)
+        ref=$(release_tags sunshine-store | tail -n 1)
         [ -n "$ref" ] || die "could not find the newest store release; set SUNSTORE_REF (for example SUNSTORE_REF=main)"
     fi
 
@@ -44,11 +46,11 @@ main() {
     fi
     [ -f "$source/src/app.py" ] || die "no store found in $source"
     # The store says which engine it needs; nothing about the engine's version is written here.
-    need=$(sed -n 's/^MINIMUM = "\([0-9][0-9.]*\)".*/\1/p' "$source/src/enginever.py")
+    need=$(sed -n 's/^MINIMUM = "v\{0,1\}\([0-9][0-9.]*\)".*/\1/p' "$source/src/enginever.py")
     [ -n "$need" ] || die "this copy of the store does not say which UNI it needs"
     at_least() { [ "$(printf '%s\n%s\n' "$2" "${1#v}" | sort -V | head -n 1)" = "$2" ]; }
     newest_uni() {   # the newest released UNI that is new enough; empty when the list cannot be read
-        tag=$(release_tags UNI-pkg-manager | sort -V | tail -n 1)
+        tag=$(release_tags UNI-pkg-manager | tail -n 1)
         if [ -n "$tag" ] && at_least "$tag" "$need"; then echo "$tag"; fi
     }
 
