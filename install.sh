@@ -96,6 +96,7 @@ sys.exit(0 if enginever.satisfies(uni.__version__) else 1)' "$source/src" || die
     if [ -d "$source/src/art" ]; then
         mkdir -p "$app/art"
         cp "$source"/src/art/*.jpg "$app/art/"
+        if [ -f "$source/src/art/NOTICE" ]; then cp "$source/src/art/NOTICE" "$app/art/"; fi
     fi
     cp "$source/data/sunshine-store.png" "$data/icons/hicolor/256x256/apps/"
     sed "s|^Exec=sunshine-store|Exec=$bin/sunshine-store|" "$source/data/sunshine-store.desktop" > "$data/applications/sunshine-store.desktop"
