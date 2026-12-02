@@ -33,6 +33,8 @@ class Tui(unittest.TestCase):
         real = tui.bk.CONFIG_PATH
         tui.bk.CONFIG_PATH = os.path.join(cfg, "config.json")
         self.addCleanup(setattr, tui.bk, "CONFIG_PATH", real)
+        # the made-up catalogue is Arch's, whatever system runs the tests
+        tui.bk.save_config({"sources": ["aur", "pacman", "flatpak"], "hierarchy": ["aur", "pacman", "flatpak"]})
 
     def drive(self, steps):
         async def run():

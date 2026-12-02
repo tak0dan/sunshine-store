@@ -5,6 +5,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from unittest import mock
 
 # This suite is intentionally headless.  Respecting a desktop session's
 # Wayland/XCB setting makes Qt load a display plugin during unittest discovery
@@ -59,6 +60,8 @@ class UiLive(unittest.TestCase):
         real = A.bk.CONFIG_PATH
         A.bk.CONFIG_PATH = os.path.join(cfg, "sunshine-store", "config.json")
         self.addCleanup(setattr, A.bk, "CONFIG_PATH", real)
+        # the made-up catalogue is Arch's, whatever system runs the tests
+        A.bk.save_config({"sources": ["aur", "pacman", "flatpak"], "hierarchy": ["aur", "pacman", "flatpak"]})
         self.store = A.Store()
         self.store.show()
         self.addCleanup(self.store.close)
@@ -91,6 +94,10 @@ class UiLive(unittest.TestCase):
         self.assertIn("Catalogue updated", st.status.text())
 
     def test_stale_source_is_called_out_in_results(self):
+        from uni.engine import sources          # a system without Flatpak does not report on Flathub
+        patched = mock.patch.object(sources, "default_sources", return_value=self.srcs)
+        patched.start()
+        self.addCleanup(patched.stop)
         db = T.cat.connect()
         db.execute("UPDATE source_sync_state SET last_success=last_success-864000, status='error', error='offline' WHERE source='flatpak'")
         db.close()

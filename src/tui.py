@@ -68,7 +68,8 @@ class AppDetail(ModalScreen):
             yield Static(Text(pkg.desc or "No description."), id="about")
             yield Label("Install from:")
             options = [(f"{NAMES[s]}  {self.entry.items[s].name} {self.entry.items[s].version}".strip(), s)
-                       for s in store.order if s in self.entry.items]
+                       # a source outside this system's order (saved on another computer) is still listed, last
+                       for s in dict.fromkeys([*store.order, *self.entry.items]) if s in self.entry.items]
             yield Select(options, value=pkg.source, allow_blank=False, id="from")
             yield Static("", id="command")
             with Horizontal(classes="buttons"):
