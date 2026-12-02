@@ -4,7 +4,7 @@ LIB = $(DESTDIR)$(PREFIX)/lib/sunshine-store
 # A checkout of UNI, only needed to run the tests from source. Installing needs UNI installed.
 UNI_DIR ?= ../UNI-pkg-manager
 
-# Sunshine Store is the graphical front end of UNI: these are all of its own files.
+# Sunshine Store is the front end of UNI (window and terminal): these are all of its own files.
 install:
 	install -Dm644 src/app.py        $(LIB)/app.py
 	install -Dm644 src/engine.py     $(LIB)/engine.py
@@ -15,12 +15,14 @@ install:
 	install -Dm644 src/nav.py        $(LIB)/nav.py
 	install -Dm644 src/system_lang.py $(LIB)/system_lang.py
 	install -Dm644 src/term_theme.py $(LIB)/term_theme.py
+	install -Dm644 src/perms.py      $(LIB)/perms.py
+	install -Dm644 src/tui.py        $(LIB)/tui.py
 	install -dm755 $(LIB)/art
 	install -m644 src/art/*.jpg $(LIB)/art/
 	install -Dm644 data/sunshine-store.png $(LIB)/sunshine-store.png
 	install -dm755 $(DESTDIR)$(PREFIX)/bin
 	printf '#!/bin/sh\nexec python3 $(PREFIX)/lib/sunshine-store/app.py "$$@"\n' > $(DESTDIR)$(PREFIX)/bin/sunshine-store
-	printf '#!/bin/sh\nexec uni store "$$@"\n' > $(DESTDIR)$(PREFIX)/bin/sunshine-store-tui
+	printf '#!/bin/sh\nexec python3 $(PREFIX)/lib/sunshine-store/tui.py "$$@"\n' > $(DESTDIR)$(PREFIX)/bin/sunshine-store-tui
 	chmod 755 $(DESTDIR)$(PREFIX)/bin/sunshine-store $(DESTDIR)$(PREFIX)/bin/sunshine-store-tui
 	install -Dm644 data/sunshine-store.desktop $(DESTDIR)$(PREFIX)/share/applications/sunshine-store.desktop
 	install -Dm644 data/sunshine-store.png     $(DESTDIR)$(PREFIX)/share/icons/hicolor/256x256/apps/sunshine-store.png

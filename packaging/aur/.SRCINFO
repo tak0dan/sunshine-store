@@ -14,12 +14,11 @@ pkgbase = sunshine-store
 	sha256sums = 14cc17efce037245941d75beb1b2ffe378dd209385f9cd2379c546fa9cb01269
 
 pkgname = uni-pkg
-	pkgdesc = UNI: one engine for native package managers and extra sources, with a catalogue, add-ons, widgets and a terminal store
+	pkgdesc = UNI: one engine for native package managers and extra sources, with a command line, a catalogue, add-ons and widgets
 	url = https://github.com/tak0dan/UNI-pkg-manager
 	install = uni-pkg.install
 	depends = python
 	depends = python-rapidfuzz
-	depends = python-textual
 	depends = python-rich
 	depends = polkit
 	depends = libarchive
@@ -37,10 +36,12 @@ pkgname = uni-pkg
 	conflicts = uni-pkg-git
 
 pkgname = sunshine-store
-	pkgdesc = Graphical app store on top of UNI: pacman, AUR, Flatpak, AppImage and Snap, with layouts, themes, add-ons and widgets
+	pkgdesc = App store on top of UNI, as a window and in the terminal: pacman, AUR, Flatpak, AppImage and Snap, with themes, add-ons and widgets
 	install = sunshine-store.install
 	depends = uni-pkg>=0.5.1
 	depends = python-pyqt6
+	depends = python-textual
+	depends = python-rich
 	optdepends = libjxl: icons of repository apps
 	optdepends = qt6-imageformats: extra image formats
 	optdepends = inter-font: interface font

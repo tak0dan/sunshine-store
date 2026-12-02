@@ -74,10 +74,10 @@ The new wallpaper worlds are **Abstract Flower**, **Sunshine OS**, **Space Nebul
 and **Desert Duality**. Arch Linux, EndeavourOS and game worlds also have revised palettes and item references.
 
 ## In the terminal
-`uni store` (also `sunshine-store-tui` or `sunshine-store --tui`) is part of UNI: the whole store without a window: categories, search, installed,
-updates, queue, add-ons, news, favourites, profiles and settings. Keys: `/` search, `a` queue, `i` install,
-`f` favourite, `u` update all, `q` quit. Commands run in your terminal, so password prompts work as usual.
-On Arch it needs `python-textual`.
+`sunshine-store-tui` (also `sunshine-store --tui`, or `uni store`) is the whole store without a window: categories,
+search, installed, updates, queue, add-ons, news, favourites, profiles and settings. Keys: `/` search, `a` queue,
+`i` install, `f` favourite, `u` update all, `q` quit. Commands run in your terminal, so password prompts work as usual.
+On Arch the package brings `python-textual` with it.
 
 ![Terminal: categories](screenshots/tui-explore.png)
 
@@ -221,8 +221,13 @@ Enable the background catalogue refresh: `systemctl --user enable --now uni-cata
 - **Upgrading** keeps your existing catalogue: it is migrated in place and stays searchable while the new index is built.
 
 ## Command line
-Everything is UNI's: `uni catalog refresh | status | search`, `uni addons`, `uni widgets`, `uni profile`, `uni news`,
-`uni store`, `uni update`, `uni queue`. See the [UNI README](https://github.com/tak0dan/UNI-pkg-manager).
+The command line is UNI's: `uni catalog refresh | status | search`, `uni addons`, `uni widgets`, `uni profile`, `uni news`,
+`uni update`, `uni queue` (`sunstore`, `uni cli` and `uni-cli` are the same program). See the [UNI README](https://github.com/tak0dan/UNI-pkg-manager).
+
+## "Cannot read ... (permissions)"
+A package built in a folder whose default permissions (ACL) shut other users out can install files only root can
+read. The store names such files at start, with the package they belong to and the command that opens them; it never
+changes anything itself. Our own packages and installers set readable permissions.
 
 ## License
 GPL-3.0-or-later. See [LICENSE](LICENSE).

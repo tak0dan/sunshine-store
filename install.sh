@@ -3,7 +3,7 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/tak0dan/sunshine-store/main/install.sh | sh
 #
-# It installs UNI (which finds this system's package managers), then the window on top of it.
+# It installs UNI (which finds this system's package managers), then the store (window and terminal) on top.
 # Running it again updates both, and detects the package managers again.
 # Set SUNSTORE_REF to install another branch or tag; UNI_SOURCE / SUNSTORE_SOURCE install from folders.
 
@@ -67,8 +67,8 @@ main() {
     "$venv/bin/python" -c 'import sys; sys.path.insert(0, sys.argv[1]); import enginever, uni
 sys.exit(0 if enginever.satisfies(uni.__version__) else 1)' "$source/src" || die "the installed UNI is older than $need"
 
-    say "Installing the interface toolkit (PyQt6)"
-    "$venv/bin/python" -m pip install --quiet --disable-pip-version-check --upgrade PyQt6
+    say "Installing the interface toolkits (PyQt6 for the window, textual for the terminal)"
+    "$venv/bin/python" -m pip install --quiet --disable-pip-version-check --upgrade PyQt6 textual rich
 
     # PyQt6 brings Qt itself, but Qt uses a few system libraries that a small installation may not have.
     qt_works() { "$venv/bin/python" -c 'from PyQt6 import QtWidgets' >/dev/null 2>&1; }
@@ -100,8 +100,14 @@ sys.exit(0 if enginever.satisfies(uni.__version__) else 1)' "$source/src" || die
     cp "$source/data/sunshine-store.png" "$data/icons/hicolor/256x256/apps/"
     sed "s|^Exec=sunshine-store|Exec=$bin/sunshine-store|" "$source/data/sunshine-store.desktop" > "$data/applications/sunshine-store.desktop"
     printf '#!/bin/sh\nexec "%s" "%s" "$@"\n' "$venv/bin/python" "$app/app.py" > "$bin/sunshine-store"
-    printf '#!/bin/sh\nexec "%s" store "$@"\n' "$venv/bin/uni" > "$bin/sunshine-store-tui"
+    if [ -f "$app/tui.py" ]; then
+        printf '#!/bin/sh\nexec "%s" "%s" "$@"\n' "$venv/bin/python" "$app/tui.py" > "$bin/sunshine-store-tui"
+    else                                    # releases up to 0.9: the terminal store was still part of UNI
+        printf '#!/bin/sh\nexec "%s" store "$@"\n' "$venv/bin/uni" > "$bin/sunshine-store-tui"
+    fi
     chmod 755 "$bin/sunshine-store" "$bin/sunshine-store-tui"
+    # a restrictive umask or a default ACL (or a run through sudo) must not leave files their user cannot read
+    chmod -R a+rX "$venv" "$app" "$data/applications/sunshine-store.desktop" "$data/icons/hicolor/256x256/apps/sunshine-store.png"
 
     say "Sunshine Store is installed. Open it from your menu, or type: sunshine-store"
 }

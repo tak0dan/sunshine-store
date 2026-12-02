@@ -21,8 +21,14 @@ except ImportError:      # pragma: no cover
 class FrontEnd(unittest.TestCase):
     def test_the_store_has_only_front_end_modules(self):
         names = sorted(os.path.basename(p) for p in glob.glob(os.path.join(ROOT, "src", "*.py")))
-        self.assertEqual(names, ["app.py", "engine.py", "enginever.py", "layouts.py", "layouts_ui.py", "nav.py", "skins.py",
-                                 "system_lang.py", "term_theme.py"])
+        self.assertEqual(names, ["app.py", "engine.py", "enginever.py", "layouts.py", "layouts_ui.py", "nav.py", "perms.py",
+                                 "skins.py", "system_lang.py", "term_theme.py", "tui.py"])
+
+    def test_the_makefile_installs_every_module(self):
+        with open(os.path.join(ROOT, "Makefile"), encoding="utf-8") as f:
+            makefile = f.read()
+        for path in glob.glob(os.path.join(ROOT, "src", "*.py")):
+            self.assertIn("src/" + os.path.basename(path), makefile)
 
     def test_eight_layouts_and_unknown_ones_fall_back(self):
         self.assertEqual(len(layouts.LAYOUTS), 8)

@@ -12,6 +12,7 @@ import subprocess
 import sys
 
 import enginever
+import perms
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 NEEDED = enginever.MINIMUM
@@ -20,10 +21,17 @@ for _path in (os.environ.get("UNI_PATH"), os.path.join(_HERE, "..", "..", "UNI-p
         sys.path.insert(0, os.path.abspath(_path))
         break
 
+# before UNI is imported: an unreadable file would end in a traceback that explains nothing
+UNREADABLE = perms.own_files(_HERE, perms.package_dir("uni", sys.path))
+if any(f.fatal for f in UNREADABLE):
+    perms.stop(UNREADABLE)
+
 try:
     import uni
     from uni.engine import (actions, addons, appimage, backend, categories, icons, index, news, prefs, themes,  # noqa: F401
                             themes_extra, widgets, windows)
+except PermissionError as exc:      # something UNI needs, outside the two folders just checked
+    perms.stop(UNREADABLE + [perms.Finding(exc.filename or str(exc), fatal=True)])
 except ImportError as exc:      # pragma: no cover
     sys.exit(f"Sunshine Store needs UNI {NEEDED} or newer (package uni-pkg): {exc}\n"
              "https://github.com/tak0dan/UNI-pkg-manager")

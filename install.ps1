@@ -493,7 +493,7 @@
         # UNI builds its new environment with PyQt6 in it and switches only when everything works.
         Write-Step 'Installing UNI, the package manager the store is built on'
         $uniInstaller = Get-UniInstaller
-        $env:UNI_EXTRA_PACKAGES = 'PyQt6'
+        $env:UNI_EXTRA_PACKAGES = 'PyQt6 textual'    # the window and the terminal interface
         $env:UNI_ENGINE_CHECK = $null
         if ($minimum) { $env:UNI_ENGINE_CHECK = $checker }
         if (-not $env:UNI_SOURCE) { $env:UNI_REF = $uniRef }
@@ -537,8 +537,11 @@
             Move-Folder $staged $app
             $shim = "@echo off`r`nstart `"`" `"%~dp0..\venv\Scripts\pythonw.exe`" `"%LOCALAPPDATA%\sunshine-store\app\app.py`" %*`r`n"
             Write-Shim (Join-Path $uniRoot 'bin\sunshine-store.cmd') $shim
-            # The terminal store is part of UNI.
-            $tui = "@echo off`r`n`"%~dp0..\venv\Scripts\uni.exe`" store %*`r`n"
+            if (Test-Path -LiteralPath (Join-Path $app 'tui.py')) {
+                $tui = "@echo off`r`n`"%~dp0..\venv\Scripts\python.exe`" `"%LOCALAPPDATA%\sunshine-store\app\tui.py`" %*`r`n"
+            } else {    # releases up to 0.9: the terminal store was still part of UNI
+                $tui = "@echo off`r`n`"%~dp0..\venv\Scripts\uni.exe`" store %*`r`n"
+            }
             Write-Shim (Join-Path $uniRoot 'bin\sunshine-store-tui.cmd') $tui
         } catch {
             if ($hadApp) {

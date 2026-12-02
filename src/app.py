@@ -26,7 +26,7 @@ if sys.platform != "win32":                          # Windows has no pseudo-ter
     import pty
     import termios
 
-from PyQt6.QtCore import QEvent, QFileInfo, QObject, QRect, QRectF, QUrl, QSize, Qt, QThread, QTimer, pyqtSignal, QProcess
+from PyQt6.QtCore import QEvent, QFileInfo, QLibraryInfo, QObject, QRect, QRectF, QUrl, QSize, Qt, QThread, QTimer, pyqtSignal, QProcess
 from PyQt6.QtGui import (QDesktopServices, QColor, QFont, QGuiApplication, QIcon, QImageReader, QKeySequence, QLinearGradient, QPainter,
                          QPixmap, QRadialGradient, QPen, QShortcut, QTextCharFormat, QTextCursor)
 from PyQt6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMenu, QMessageBox, QFileIconProvider, QSlider, QSpinBox, QInputDialog,
@@ -40,6 +40,7 @@ from uni.engine import backend as bk, widgets as widgets_engine  # noqa: E402
 import layouts  # noqa: E402
 import layouts_ui  # noqa: E402
 import nav  # noqa: E402
+import perms  # noqa: E402
 import system_lang  # noqa: E402
 import term_theme  # noqa: E402
 import skins  # noqa: E402
@@ -3095,6 +3096,53 @@ class UpdateBar(QFrame):
         self.show()
 
 
+class PermissionBar(QFrame):
+    """Some files cannot be read. "Details" says which, whose they are and what would open them."""
+
+    def __init__(self):
+        super().__init__()
+        self.report = ""
+        self.setObjectName("boxed")
+        row = QHBoxLayout(self)
+        row.setContentsMargins(16, 8, 10, 8)
+        row.setSpacing(10)
+        self.text = lbl("", "h3")
+        self.text.setWordWrap(True)
+        row.addWidget(self.text, 1)
+        self.details = QPushButton("Details")
+        self.details.setObjectName("primary")
+        self.details.clicked.connect(lambda: self.box().exec())
+        self.close_button = QPushButton("✕")
+        self.close_button.setObjectName("round")
+        self.close_button.setToolTip("Ignore for now")
+        self.close_button.setAccessibleName("Ignore for now")
+        self.close_button.clicked.connect(self.hide)
+        for b in (self.details, self.close_button):
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            row.addWidget(b)
+        self.hide()
+
+    def tell(self, findings):
+        if not findings:
+            return
+        self.report = perms.report(findings)
+        names = ", ".join(os.path.basename(f.path) for f in findings[:3]) + (", …" if len(findings) > 3 else "")
+        self.text.setText(f"Cannot read {names} (permissions)")
+        self.show()
+
+    def box(self) -> QMessageBox:
+        box = QMessageBox(QMessageBox.Icon.Warning, "Sunshine Store", self.report, QMessageBox.StandardButton.Ok, self)
+        box.setTextFormat(Qt.TextFormat.PlainText)
+        box.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse | Qt.TextInteractionFlag.TextSelectableByKeyboard)
+        return box
+
+
+def unreadable_files() -> list:
+    """The store's and UNI's own, and the Qt plugins this window may load."""
+    roots = [QLibraryInfo.path(QLibraryInfo.LibraryPath.PluginsPath), *os.environ.get("QT_PLUGIN_PATH", "").split(os.pathsep)]
+    return engine.UNREADABLE + perms.qt_plugins(roots)
+
+
 class Store(QWidget):
     def __init__(self):
         super().__init__()
@@ -3219,6 +3267,11 @@ class Store(QWidget):
         holder = QHBoxLayout()
         holder.setContentsMargins(24, 0, 24, 0)
         holder.addWidget(self.update_bar)
+        main.addLayout(holder)
+        self.permission_bar = PermissionBar()
+        holder = QHBoxLayout()
+        holder.setContentsMargins(24, 0, 24, 0)
+        holder.addWidget(self.permission_bar)
         main.addLayout(holder)
 
         self.stack = QStackedWidget()
@@ -4445,6 +4498,7 @@ def main():
         sw, sh = sys.argv[sys.argv.index("--size") + 1].split("x")
         w.resize(int(sw), int(sh))
     w.show()
+    w.permission_bar.tell(unreadable_files())
     if "--shot" in sys.argv:                          # test helper
         arg = lambda k, d="": sys.argv[sys.argv.index(k) + 1] if k in sys.argv else d  # noqa: E731
         out, page, q = arg("--shot"), arg("--page", "home"), arg("--query")
@@ -4516,6 +4570,6 @@ def main():
 
 if __name__ == "__main__":
     if "--tui" in sys.argv:
-        from uni.engine import browser
-        sys.exit(browser.main([a for a in sys.argv[1:] if a != "--tui"]))
+        import tui
+        sys.exit(tui.main([a for a in sys.argv[1:] if a != "--tui"]))
     sys.exit(main())
