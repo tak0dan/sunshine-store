@@ -278,22 +278,26 @@
         throw "The MINIMUM line could not be read from $file"
     }
 
-    # The newest released UNI that is at least $minimum. If the list cannot be read: $minimum itself.
+    # The newest released UNI that is at least $minimum. Both ways of reading the tags are tried
+    # (the API has a request limit, git's listing has not); only then $minimum itself is used.
     function Resolve-UniRef([string]$minimum) {
-        try {
-            $names = @(Get-ApiTag $uniRepository)
-        } catch {
-            Write-Log "$_"
-            if ($minimum) {
-                $fallback = 'v' + ($minimum -replace '^v', '')
-                Write-Note "The list of UNI releases cannot be read. Using $fallback, the oldest this store accepts."
-                return $fallback
+        foreach ($reader in 'Get-ApiTag', 'Get-GitTag') {
+            try {
+                $names = @(& $reader $uniRepository)
+            } catch {
+                Write-Log "${reader}: $_"
+                continue
             }
-            $names = @(Get-GitTag $uniRepository)
+            $tag = Select-Release $names $minimum
+            if (-not $tag) { throw "This Sunshine Store needs UNI $minimum or newer, and no such release exists yet." }
+            return $tag
         }
-        $tag = Select-Release $names $minimum
-        if (-not $tag) { throw "This Sunshine Store needs UNI $minimum or newer, and no such release exists yet." }
-        return $tag
+        if ($minimum) {
+            $fallback = 'v' + ($minimum -replace '^v', '')
+            Write-Note "The list of UNI releases cannot be read. Using $fallback, the oldest this store accepts."
+            return $fallback
+        }
+        throw "The newest UNI release could not be found out. Check the connection to GitHub, or set `$env:UNI_REF to a release tag and run the installer again."
     }
 
     function Test-EngineVersion([string]$python, [string]$checker, [string]$minimum) {

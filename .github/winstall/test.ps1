@@ -386,12 +386,15 @@ switch ($Scenario) {
             Assert ($ours -eq $theirs) "minimum ${minimum}: installer picks '$ours', enginever.py picks '$theirs'"
         }
         function Invoke-RestMethod { throw 'no API' }
+        function Invoke-WebRequest { return (New-Object PSObject -Property @{ Content = "aaaa refs/tags/v0.7.2`n bbbb refs/tags/v0.8.0`n cccc refs/tags/v0.8.0^{}`n" }) }
+        Assert ((Resolve-UniRef '0.7.2') -eq 'v0.8.0') 'without the API the git listing chooses the newest release'
+        function Invoke-WebRequest { throw 'no network' }
         Assert ((Resolve-UniRef '0.7.2') -eq 'v0.7.2') 'an unreadable list falls back to v<MINIMUM>'
         Assert ((Resolve-UniRef 'v0.7.2') -eq 'v0.7.2') 'without doubling the v'
         function Invoke-RestMethod { return , @((New-Object PSObject -Property @{ name = 'v0.9.0' }), (New-Object PSObject -Property @{ name = 'v0.10.0' }), (New-Object PSObject -Property @{ name = 'v0.11.0rc1' })) }
         Assert ((Resolve-UniRef '0.9.1') -eq 'v0.10.0') 'the newest release that is enough is chosen'
         Assert (Test-Throws { Resolve-UniRef '0.10.1' }) 'no release that is new enough is an error'
-        Remove-Item -LiteralPath function:Invoke-RestMethod
+        Remove-Item -LiteralPath function:Invoke-RestMethod, function:Invoke-WebRequest
 
         foreach ($uninstaller in (Join-Path $uniSource 'uninstall.ps1'), (Join-Path $storeSource 'uninstall.ps1')) {
             foreach ($text in Get-FunctionText $uninstaller @('Get-FullName', 'Assert-Deletable', 'Test-Inside', 'Remove-Tree')) { . ([scriptblock]::Create($text)) }
