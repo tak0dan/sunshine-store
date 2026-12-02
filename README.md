@@ -44,9 +44,9 @@ Pick one in *Settings → Layout*; every layout works with every theme.
 
 ## Worlds
 Sixteen themes with their own background art, card shapes, buttons and heading fonts, under *Settings → Worlds*. They work
-with every layout. Five themes use the supplied flower, Sunshine OS, nebula and two desert wallpapers; the other worlds
-draw their backgrounds in code (`src/skins.py`), with original vector studies of referenced game items. Game themes are
-unofficial fan styling: no game logos or game artwork are included. All trademarks belong to their owners. Nicer fonts
+with every layout. Eight themes use supplied wallpapers (flower, Sunshine OS, nebula, two deserts, Outward, It Takes Two and
+Valheim); the other worlds draw their backgrounds in code (`src/skins.py`), with original vector studies of referenced game items. Game themes are
+unofficial fan styling: no game logos are included. All trademarks belong to their owners. Nicer fonts
 are used when installed (for example Rajdhani, Cinzel, Monocraft, Oswald, IM Fell English); otherwise a similar installed
 font is used.
 
