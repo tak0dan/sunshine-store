@@ -17,6 +17,7 @@ import signal
 import struct
 import subprocess
 import sys
+import textwrap
 import threading
 import time
 import urllib.request
@@ -39,22 +40,32 @@ from uni.engine import appupdate, system, actions, addons, categories, icons, in
 from uni.engine import backend as bk, widgets as widgets_engine  # noqa: E402
 import layouts  # noqa: E402
 import layouts_ui  # noqa: E402
+import gestures  # noqa: E402
+import mobile  # noqa: E402
+import mobile_ui  # noqa: E402
 import nav  # noqa: E402
 import perms  # noqa: E402
 import system_lang  # noqa: E402
 import term_theme  # noqa: E402
 import skins  # noqa: E402
+from uni import detect  # noqa: E402
 
 # ---- theme engine --------------------------------------------------------------------------------------------
 
 SERIF = '"Cormorant Garamond","Noto Serif","DejaVu Serif",Georgia,serif'
 SANS = '"Inter","Noto Sans","DejaVu Sans",sans-serif'
-SRC_NAME = {"msstore": "MS Store", "winget": "winget", "addon": "KDE Store", "aur": "AUR", "pacman": "Pacman", "apt": "APT", "dnf": "DNF", "zypper": "Zypper", "xbps": "XBPS", "pkg": "Termux", "flatpak": "Flatpak", "appimage": "AppImage", "snap": "Snap", "wine": "Wine / Proton"}
-SRC_KIND = {"msstore": "Microsoft Store app", "winget": "Windows app", "aur": "AUR package", "pacman": "Arch package", "apt": "Debian package", "dnf": "RPM package", "zypper": "openSUSE package", "xbps": "Void package", "pkg": "Termux package", "flatpak": "Flatpak app", "appimage": "AppImage", "snap": "Snap", "wine": "Windows app"}
+SRC_NAME = {"msstore": "MS Store", "winget": "winget", "addon": "KDE Store", "aur": "AUR", "pacman": "Pacman", "apt": "APT", "dnf": "DNF", "zypper": "Zypper", "xbps": "XBPS", "pkg": "Termux", "flatpak": "Flatpak", "appimage": "AppImage", "snap": "Snap", "wine": "Wine / Proton",
+            "paru": "paru", "yay": "yay", "nix": "Nix", "brew": "Homebrew", "choco": "Chocolatey", "scoop": "Scoop",
+            "npm": "npm", "pnpm": "pnpm", "pip": "pip"}
+SRC_KIND = {"msstore": "Microsoft Store app", "winget": "Windows app", "aur": "AUR package", "pacman": "Arch package", "apt": "Debian package", "dnf": "RPM package", "zypper": "openSUSE package", "xbps": "Void package", "pkg": "Termux package", "flatpak": "Flatpak app", "appimage": "AppImage", "snap": "Snap", "wine": "Windows app",
+            "paru": "AUR package", "yay": "AUR package", "nix": "Nix package", "brew": "Homebrew package", "choco": "Chocolatey package",
+            "scoop": "Scoop package", "addon": "KDE Store add-on", "npm": "npm package", "pnpm": "npm package", "pip": "Python package"}
 VERSION = "0.10.0"
 # the distribution's own manager on this computer ("" on Windows), and every kind there is
 NATIVE = system.native()
 NATIVE_SOURCES = system.NATIVE_SOURCES
+# empty with a UNI that has no language sources yet: the store still runs on its minimum engine
+LANGUAGES = getattr(detect, "LANGUAGE_SOURCES", ())
 ICON_CACHE = os.path.join(index.CACHE, "icons")
 JXL_OK = b"jxl" in [bytes(f).lower() for f in QImageReader.supportedImageFormats()]
 
@@ -110,7 +121,7 @@ LAYOUT = layouts.get("modern")
 
 def set_layout(cfg: dict) -> None:
     global LAYOUT
-    LAYOUT = layouts.get(prefs.get(cfg, "layout"))
+    LAYOUT = layouts.get(mobile.layout_id(cfg))
 
 
 def R(px: float) -> int:
@@ -183,7 +194,15 @@ def apply_theme(t: dict) -> None:
              "appimage": "#a78bd9" if dark else "#7a52c4", "snap": "#d9a05b" if dark else "#b56a12",
              "wine": "#d9858f" if dark else "#b3404f",
              **{k: mix(text, bg, 0.22) for k in system.NATIVE_SOURCES if k != "pacman"}, "winget": "#4cc2ff" if dark else "#0067c0", "msstore": "#9ad05a" if dark else "#3b7d00",
-             "addon": brand}
+             "addon": brand,
+             # sources uni knows beside these; language packages share one quiet tone, they are a group of their own
+             "paru": "#6b9de0" if dark else "#2f6fcf", "yay": "#6b9de0" if dark else "#2f6fcf",
+             **{k: mix(text, bg, 0.30) for k in ("nix", "brew", "choco", "scoop", *LANGUAGES)}}
+
+
+def default_sources() -> set:
+    """Every source but the language ones, which are only on when ticked."""
+    return {s for s in bk.SOURCES if s not in LANGUAGES}
 
 
 def theme_by_id(tid: str, cfg: dict | None = None) -> dict:
@@ -218,7 +237,8 @@ def palette_from_image(path: str) -> dict | None:
 
 def build_qss() -> str:
     # a skin's own corners are deliberate: they are added after the user's roundness is applied
-    return rounded(_qss() + _layout_qss() + _settings_qss()) + _skin_qss()
+    phone = mobile_ui.qss() if LAYOUT.id == mobile.ID else ""       # last: it wins over the rules above
+    return rounded(_qss() + _layout_qss() + _settings_qss() + phone) + _skin_qss()
 
 
 def _skin_qss() -> str:
@@ -809,6 +829,8 @@ class Row(QFrame):
             tags = f"<span style='color:{GOLD_B}'>★ NEW</span>&nbsp;&nbsp;&nbsp;" + tags
         t = lbl(tags)
         t.setStyleSheet(f"font-size: 10px; color: {MUTED};")
+        if LAYOUT.id == mobile.ID:             # a long list of sources is cut off, not allowed to widen the row
+            t.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         c.addWidget(t)
         lay.addLayout(c, 1)
         if app.installed:
@@ -869,7 +891,7 @@ class Page(QScrollArea):
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
-        side = max(24, (e.size().width() - LAYOUT.page_width) // 2)
+        side = max(LAYOUT.side, (e.size().width() - LAYOUT.page_width) // 2)
         m = self.v.contentsMargins()
         if m.left() != side:
             self.v.setContentsMargins(side, m.top(), side, m.bottom())
@@ -1343,13 +1365,14 @@ class Onboarding(QWidget):
 
     def __init__(self):
         super().__init__()
+        phone = LAYOUT.id == mobile.ID
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(40, 30, 40, 30)
+        outer.setContentsMargins(*([mobile.GAP] * 4 if phone else (40, 30, 40, 30)))
         outer.addStretch(1)
         panel = Panel(strong=True)
         panel.setMaximumWidth(860)
         v = QVBoxLayout(panel)
-        v.setContentsMargins(34, 30, 34, 30)
+        v.setContentsMargins(*([mobile.GUTTER] * 4 if phone else (34, 30, 34, 30)))
         v.setSpacing(12)
         v.addWidget(lbl("WELCOME", "step"))
         v.addWidget(lbl("What are you into?", "h1"))
@@ -1360,15 +1383,19 @@ class Onboarding(QWidget):
         gl = QGridLayout(grid)
         gl.setContentsMargins(0, 0, 0, 0)
         gl.setSpacing(8)
+        columns = 2 if phone else 4
         for i, (iid, emoji, label, _, _) in enumerate(bk.INTERESTS):
             b = QPushButton(f"{emoji}\n{label}".replace("&", "&&"))
             b.setObjectName("choice")
             b.setCheckable(True)
-            b.setFixedHeight(84)
+            b.setFixedHeight(mobile.space(5) if phone else 84)
+            if phone:                           # two columns of long labels: the button gives way, the text is wrapped
+                b.setText(f"{emoji}\n{textwrap.fill(label, 14)}".replace("&", "&&"))
+                b.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             self.choices[iid] = b
-            gl.addWidget(b, i // 4, i % 4)
-        for column in range(4):
+            gl.addWidget(b, i // columns, i % columns)
+        for column in range(columns):
             gl.setColumnStretch(column, 1)
         v.addWidget(grid)
         self.status = lbl("", "muted")
@@ -1384,9 +1411,9 @@ class Onboarding(QWidget):
         row.addWidget(go)
         v.addLayout(row)
         hb = QHBoxLayout()
-        hb.addStretch(1)
+        hb.addStretch(int(not phone))
         hb.addWidget(panel, 10)
-        hb.addStretch(1)
+        hb.addStretch(int(not phone))
         outer.addLayout(hb)
         outer.addStretch(2)
 
@@ -1407,21 +1434,32 @@ class Hero(Panel):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         outer = QHBoxLayout(self)
         outer.setContentsMargins(14, 18, 14, 12)
+        phone = LAYOUT.id == mobile.ID
+        if phone:
+            self.icon_size = mobile.space(4)
         left, right = QPushButton("‹"), QPushButton("›")
         for b, step in ((left, -1), (right, 1)):
             b.setObjectName("round")
             b.setVisible(len(apps) > 1)
             b.clicked.connect(lambda _, d=step: self.turn(d))
-        outer.addWidget(left)
         mid = QVBoxLayout()
         self.body = QStackedWidget()
         for app in apps:
             self.body.addWidget(self._slide(app))
         mid.addWidget(self.body, 1)
         self.dots = lbl("", "muted", align=Qt.AlignmentFlag.AlignCenter)
-        mid.addWidget(self.dots)
-        outer.addLayout(mid, 1)
-        outer.addWidget(right)
+        if phone:
+            outer.setContentsMargins(mobile.GAP, mobile.GAP, mobile.GAP, mobile.GAP)
+            foot = QHBoxLayout()
+            for part in (left, self.dots, right):
+                foot.addWidget(part, int(part is self.dots))
+            mid.addLayout(foot)
+            outer.addLayout(mid, 1)
+        else:
+            mid.addWidget(self.dots)
+            outer.addWidget(left)
+            outer.addLayout(mid, 1)
+            outer.addWidget(right)
         self.timer = QTimer(self)
         self.timer.setInterval(7000)
         self.timer.timeout.connect(lambda: self.turn(1))
@@ -1432,16 +1470,17 @@ class Hero(Panel):
     def _slide(self, app):
         pkg = app.pick(self.order)
         w = QWidget()
-        h = QHBoxLayout(w)
-        h.setContentsMargins(20, 6, 20, 0)
-        h.setSpacing(26)
+        phone = LAYOUT.id == mobile.ID
+        h = QVBoxLayout(w) if phone else QHBoxLayout(w)
+        h.setContentsMargins(*((0, 0, 0, 0) if phone else (20, 6, 20, 0)))
+        h.setSpacing(mobile.GAP if phone else 26)
         ic = IconLabel(self.icon_size)
         ic.set_app(app, pkg)
         h.addWidget(ic)
         c = QVBoxLayout()
         c.addStretch(1)
         c.addWidget(lbl(app.label, "h1"))
-        c.addWidget(lbl(elide(pkg.desc, 160), "dim", wrap=True))
+        c.addWidget(lbl(elide(pkg.desc, 60 if phone else 160), "dim", wrap=True))
         c.addSpacing(10)
         b = QPushButton("View")
         b.setObjectName("primary")
@@ -1591,7 +1630,7 @@ class CommandPopup(QFrame):
     def __init__(self, store, parent):
         super().__init__(parent, Qt.WindowType.Popup)
         self.setObjectName("popup")
-        self.setFixedWidth(440)
+        self.setFixedWidth(min(440, store.width() - 2 * LAYOUT.side))
         self.store = store
 
     def build(self, app: bk.App, pkg: bk.Pkg, switch):
@@ -1637,11 +1676,19 @@ class Detail(QWidget):
         super().__init__()
         self.store, self.app, self.pkg = store, None, None
         self._removal = False
-        outer = QVBoxLayout(self)
+        whole = QVBoxLayout(self)              # scrolls when the window is shorter than the page's head
+        whole.setContentsMargins(0, 0, 0, 0)
+        scroll = self.scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        page = QWidget()
+        scroll.setWidget(page)
+        whole.addWidget(scroll)
+        outer = self.column = QVBoxLayout(page)
         outer.setContentsMargins(32, 14, 32, 14)
         outer.setSpacing(12)
         head = Panel(strong=True)
-        hl = QHBoxLayout(head)
+        hl = self.head_box = QHBoxLayout(head)
         hl.setContentsMargins(26, 22, 26, 22)
         hl.setSpacing(22)
         self.icon = IconLabel(112)
@@ -1670,13 +1717,17 @@ class Detail(QWidget):
         self.arrow.setText("▾")
         self.arrow.setToolTip("Manual install, run command, other sources")
         self.arrow.clicked.connect(self.open_popup)
-        act.addWidget(self.btn)
-        act.addWidget(self.arrow)
-        act.addSpacing(12)
         self.heart = QPushButton("♡")
         self.heart.setObjectName("round")
         self.heart.clicked.connect(self.toggle_heart)
-        act.addWidget(self.heart)
+        get = QHBoxLayout()                    # these stay on one line when a narrow window stacks the rest
+        get.setSpacing(0)
+        get.addWidget(self.btn)
+        get.addWidget(self.arrow)
+        get.addSpacing(12)
+        get.addWidget(self.heart)
+        get.addStretch(1)
+        act.addLayout(get)
         act.addSpacing(8)
         self.queue_btn = QPushButton()
         self.queue_btn.setObjectName("queue")
@@ -1693,25 +1744,24 @@ class Detail(QWidget):
         outer.addWidget(head)
 
 
-        tabs = QHBoxLayout()
+        tabs = FlowRow()                       # wraps in a narrow window
         self.tab_btns = []
         for i, name in enumerate(("Overview", "Related versions", "Related software", "Details")):
             t = QPushButton(name)
             t.setObjectName("pill")
             t.setCheckable(True)
             t.clicked.connect(lambda _, i=i: self.tab(i))
-            tabs.addWidget(t)
+            tabs.add(t)
             self.tab_btns.append(t)
-        tabs.addStretch(1)
-        outer.addLayout(tabs)
+        outer.addWidget(tabs)
         self.body = Page()
         outer.addWidget(self.body, 1)
         self._idx = 0
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
-        side = max(24, (e.size().width() - LAYOUT.page_width) // 2)
-        self.layout().setContentsMargins(side, 14, side, 14)
+        side = max(LAYOUT.side, (e.size().width() - LAYOUT.page_width) // 2)
+        self.column.setContentsMargins(side, 14, side, 14)
 
     # ---- content
     def show_app(self, app: bk.App, pkg: bk.Pkg | None = None):
@@ -2273,7 +2323,7 @@ class DropZone(QFrame):
     def __init__(self):
         super().__init__()
         self.setAcceptDrops(True)
-        self.setFixedHeight(150)
+        self.setFixedHeight(mobile.space(8) if LAYOUT.id == mobile.ID else 150)     # the text wraps on a phone
         self.setObjectName("drop")
         self._style(False)
         v = QVBoxLayout(self)
@@ -2474,7 +2524,7 @@ class SettingsPage(QScrollArea):
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
-        side = max(24, (e.size().width() - self.WIDTH) // 2)
+        side = max(LAYOUT.side, (e.size().width() - self.WIDTH) // 2)
         self.box.setContentsMargins(side, 8, side, 24)
 
 
@@ -2484,7 +2534,7 @@ def searchable_text(panel: QWidget) -> str:
         if isinstance(w, (QLabel, QCheckBox, QPushButton)):
             words.append(w.text())
         words.append(w.toolTip())
-    return " ".join(words).replace("&&", "&").lower()
+    return " ".join(words).replace("&&", "&").replace("\n", " ").lower()
 
 
 class Settings(QWidget):
@@ -2535,6 +2585,8 @@ class Settings(QWidget):
         column.addStretch(1)
         row.addWidget(side)
         row.addWidget(self.pages_box, 1)
+        if LAYOUT.id == mobile.ID:
+            mobile_ui.settings_nav(row, side, column, list(self.entries.values()))
         self.show_section(getattr(store, "settings_section", "themes"))
 
     def show_section(self, key):
@@ -2568,7 +2620,7 @@ class Settings(QWidget):
     def panel(self, title, text=""):
         pa = Panel()
         v = QVBoxLayout(pa)
-        v.setContentsMargins(22, 18, 22, 18)
+        v.setContentsMargins(*([mobile.GUTTER] * 4 if LAYOUT.id == mobile.ID else (22, 18, 22, 18)))
         v.setSpacing(8)
         v.addWidget(lbl(title, "h3"))
         if text:
@@ -2625,7 +2677,7 @@ class Settings(QWidget):
         v = self.panel("Layout", "Where navigation sits, what the first page shows and how apps are drawn. Works with every theme.")
         grid = CardFlow()
         grid.MIN_W, grid.GAP = 250, 10
-        current = prefs.get(self.store.cfg, "layout")
+        current = mobile.layout_id(self.store.cfg)
         for layout in layouts.LAYOUTS:
             b = QPushButton()
             b.setObjectName("choice")
@@ -2742,6 +2794,11 @@ class Settings(QWidget):
         order = list(self.store.order)
         on = self.store._src_on
         for position, source in enumerate(order):
+            if source in LANGUAGES and (not position or order[position - 1] not in LANGUAGES):
+                v.addWidget(lbl("Language packages", "h3"))
+                v.addWidget(lbl("Off unless ticked. They are shown apart from programs and installed into your own folders only, "
+                                "never with administrator rights. PyPI cannot be searched: pip finds a package by its exact name.",
+                                "muted", wrap=True))
             box = QCheckBox(f"{position + 1}.  {SRC_NAME[source]}")
             box.setChecked(source in on)
             box.toggled.connect(lambda ticked, s=source: self.include(s, ticked))
@@ -2768,7 +2825,7 @@ class Settings(QWidget):
 
     def save_order(self, order):
         self.set_flag("hierarchy", order)
-        self.store.order = tuple(order)
+        self.store.order = bk.source_order(self.store.cfg)      # the engine keeps some sources below others
         self.store.rebuild_settings()
 
     def default_order(self):
@@ -3152,15 +3209,16 @@ class Store(QWidget):
     def __init__(self):
         super().__init__()
         layouts_ui.init(sys.modules[__name__])
+        mobile_ui.init(sys.modules[__name__])
         self.setWindowTitle("Sunshine Store")
         if not bk.WINDOWS:
             self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-        self.resize(1240, 800)
         self.cfg = bk.load_config()
+        self.resize(*((360, 800) if LAYOUT.id == mobile.ID else (1240, 800)))
         self.order = bk.source_order(self.cfg)
         self.procs, self._results, self._query = [], [], ""
         self.history, self._replaying, self._shown = nav.History(), False, {}
-        self._src_on = set(prefs.get(self.cfg, "sources")) or set(bk.SOURCES)
+        self._src_on = set(prefs.get(self.cfg, "sources")) or default_sources()
         self._building = False
         self._gen, self._gen_seen_at, self._first_build, self._ticks = index.generation(), time.time(), False, 0
         self._rel_open: set = set()
@@ -3262,8 +3320,7 @@ class Store(QWidget):
 
         self.pillbar = QHBoxLayout()
         self.pillbar.setContentsMargins(32, 6, 32, 4)
-        self.pill_w = QWidget()
-        self.pill_w.setLayout(self.pillbar)
+        self.pill_w = mobile_ui.PillBar(self.pillbar)
         self.pill_w.hide()
         main.addWidget(self.pill_w)
         self.status = lbl("", "muted", align=Qt.AlignmentFlag.AlignCenter)
@@ -3337,6 +3394,7 @@ class Store(QWidget):
         QShortcut(QKeySequence("Ctrl+R"), self, activated=self.surprise)
         QShortcut(QKeySequence("F1"), self, activated=self.show_shortcuts)
         self.sync_queue_button()
+        self.gestures = gestures.Gestures(self)         # touchpad and touchscreen, in every layout
 
         self._debounce = QTimer(self)
         self._debounce.setSingleShot(True)
@@ -3460,6 +3518,7 @@ class Store(QWidget):
             self.dock_box.addStretch(1)
         self.legend.setVisible(LAYOUT.legend)
         self.label_nav()
+        mobile_ui.arrange(self)
         for widget in [self.switcher, *self.nav.values()]:
             widget.style().unpolish(widget)
             widget.style().polish(widget)
@@ -3468,12 +3527,13 @@ class Store(QWidget):
         for key, emoji, label in self.views:
             count = f"  {self.update_count}" if key == "updates" and self.update_count else ""
             text = {"top": label + count, "side": f"{emoji}   {label}{count}", "rail": emoji,
-                    "bottom": f"{emoji}\n{label}{count}"}[LAYOUT.nav]
+                    "bottom": f"{emoji}{count}\n{label}" if LAYOUT.id == mobile.ID else f"{emoji}\n{label}{count}"}[LAYOUT.nav]
             self.nav[key].setText(text.replace("&", "&&"))
             self.nav[key].setToolTip(label + count if LAYOUT.nav == "rail" else "")
 
     def set_layout_id(self, layout_id):
         self.cfg["layout"] = layout_id
+        mobile.forced = ""                        # a choice made here wins over a start-up flag
         bk.save_config(self.cfg)
         self.apply_settings()
         for page in (self.home, self.results, self.installed_page, self.category_page):
@@ -3497,7 +3557,8 @@ class Store(QWidget):
 
     def fill_legend(self):
         c = FRAME
-        dots = [("winget", "winget")] if bk.WINDOWS else [(s, "Wine" if s == "wine" else SRC_NAME[s]) for s in bk.SOURCES]
+        dots = [("winget", "winget")] if bk.WINDOWS else [(s, "Wine" if s == "wine" else SRC_NAME[s]) for s in bk.SOURCES
+                                                           if s not in LANGUAGES or s in self._src_on]
         self.legend.setText("&nbsp;&nbsp;&nbsp;".join(f"<span style='color:{c[k]}'>●</span> {name}" for k, name in dots)
                             + f"&nbsp;&nbsp;&nbsp;<span style='color:{GREEN}'>●</span> Installed")
         self.legend.setStyleSheet("font-size: 10px;")
@@ -3538,7 +3599,7 @@ class Store(QWidget):
     def apply_settings(self):
         """After settings changed in bulk (profile, reset, advanced editor)."""
         self.order = bk.source_order(self.cfg)
-        self._src_on = set(prefs.get(self.cfg, "sources")) or set(bk.SOURCES)
+        self._src_on = set(prefs.get(self.cfg, "sources")) or default_sources()
         icon_service().download = prefs.get(self.cfg, "fetch_icons")
         icon_service().known.clear()
         bk.save_config(self.cfg)
@@ -3659,6 +3720,8 @@ class Store(QWidget):
         for k, b in self.nav.items():
             b.setChecked(k == key)
         self.queue_nav.setChecked(key == "queue")
+        if hasattr(self, "more_btn"):
+            self.more_btn.setChecked(key in self.nav and key not in mobile_ui.PRIMARY)
 
     def open_addon(self, addon):
         self.stack.setCurrentWidget(self.addon_detail)
@@ -3670,7 +3733,12 @@ class Store(QWidget):
             self.toast("Done." if not failed else "That did not work. The terminal below shows what happened.")
             if after:
                 after()
-        self.run_steps(actions.plan(changes, self.cfg.get("remember_auth", True)), done)
+        try:
+            steps = actions.plan(changes, self.cfg.get("remember_auth", True))
+        except ValueError as exc:       # a source that refuses says why
+            self.toast(str(exc))
+            return
+        self.run_steps(steps, done)
 
     # ---- catalog
     def refresh_catalog(self, first=False, quiet=False):
@@ -4203,7 +4271,8 @@ class Store(QWidget):
                 pg.v.addSpacing(6)
                 pg.v.addWidget(lbl("Everything is up to date." if not total else f"{total} updates available", "h2"))
                 for title, key in (("System packages", NATIVE or "pacman"), ("AUR packages", "aur"), ("Flatpak apps", "flatpak"),
-                                   ("Windows apps (winget)", "winget")):
+                                   ("Windows apps (winget)", "winget"), ("npm packages", "npm"), ("pnpm packages", "pnpm"),
+                                   ("pip packages", "pip")):
                     items = res.get(key, [])
                     if items:
                         pg.v.addWidget(lbl(f"{title}  ·  {len(items)}", "h3"))
@@ -4240,7 +4309,23 @@ class Store(QWidget):
             ms = (datetime.datetime.now() - t0).total_seconds() * 1000
             self.show_results(q, res, ms)
             self.start_snap(q)
+            self.start_languages(q)
         spawn(bk.search_all, q, on_done=fin)
+
+    def start_languages(self, q):
+        """npm, pnpm and pip are asked live, only when ticked; their results are listed apart from programs."""
+        wanted = [s for s in bk.SOURCES if s in LANGUAGES and s in self._src_on]
+        self._lang = (q, [], [])
+        if not wanted:
+            return
+        def fin(found):
+            if q != self._query or self.stack.currentWidget() is not self.results:
+                return
+            apps, notes = ([], [str(found)]) if isinstance(found, Exception) else found
+            self._lang = (q, apps, notes)
+            if isinstance(self._results, list):
+                self._keep_scroll(lambda: self.render_results(q))
+        spawn(bk.language_search, q, wanted, on_done=fin)
 
     def start_snap(self, q):
         """Snap Store results arrive after the local ones are on screen (a live request must never delay the catalogue)."""
@@ -4283,7 +4368,10 @@ class Store(QWidget):
             w = self.pillbar.takeAt(0).widget()
             if w:
                 w.deleteLater()
-        counts = {s: sum(1 for a in self._results if s in a.items) for s in bk.SOURCES}
+        asked, lang_apps, lang_notes = getattr(self, "_lang", ("", [], []))
+        if asked != q:
+            lang_apps, lang_notes = [], []
+        counts = {s: sum(1 for a in [*self._results, *lang_apps] if s in a.items) for s in bk.SOURCES}
         lab = lbl("SOURCES", "step")
         self.pillbar.addWidget(lab)
         for s in bk.SOURCES:
@@ -4298,20 +4386,22 @@ class Store(QWidget):
             self.pillbar.addWidget(b)
         allb = QPushButton("All")
         allb.setObjectName("pill")
-        allb.clicked.connect(lambda: self.set_sources(set(bk.SOURCES), q))
+        # "All" means every source of programs; language packages stay as they were ticked
+        allb.clicked.connect(lambda: self.set_sources(default_sources() | (self._src_on & set(LANGUAGES)), q))
         self.pillbar.addWidget(allb)
         self.pillbar.addStretch(1)
         self.pill_w.show()
         on = self._src_on
         eff_order = tuple(s for s in self.order if s in on)
         apps = [a for a in self._results if any(s in on for s in a.items)][:80]
+        lang_apps = [a for a in lang_apps if any(s in on for s in a.items)]
         pg = self.results
         pg.clear()
         shown = len(on) < len(bk.SOURCES)
         stale = getattr(self._results, "stale", [])
         pg.heading(f"Results for “{q}”", f"{len(apps)} apps" + (f"  ·  {len(on)} of {len(bk.SOURCES)} sources" if shown else "") + (f"  ·  {ms:.0f} ms" if ms else "")
                    + (f"  ·  ⚠ {'; '.join(stale)}" if stale else ""), "SEARCH")
-        if not apps:
+        if not apps and not lang_apps:
             pg.message("Nothing found in the selected sources. Try selecting more of them above, or a more general word.")
         HEAD = bk.HEAD_SIZE                                # best matches first, then what the catalogue knows around them
         def add_rows(items):
@@ -4344,6 +4434,15 @@ class Store(QWidget):
                 pg.v.addSpacing(16)
                 pg.v.addWidget(lbl("More results", "h2"))
             add_rows(apps[HEAD:])
+        if any(s in LANGUAGES for s in on) and (lang_apps or lang_notes):
+            pg.v.addSpacing(16)
+            pg.v.addWidget(lbl("Language packages", "h2"))
+            for note in lang_notes:
+                pg.v.addWidget(lbl(note, "dim", wrap=True))
+            for a in lang_apps:
+                r = Row(a, eff_order, self)
+                r.clicked.connect(self.open_app)
+                pg.v.addWidget(r)
         pg.end()
 
     def open_group(self, title, q):
@@ -4353,13 +4452,14 @@ class Store(QWidget):
     def toggle_source(self, s, q):
         on = set(self._src_on)
         on.symmetric_difference_update({s})
-        self.set_sources(on or set(bk.SOURCES), q)
+        self.set_sources(on or default_sources(), q)
 
     def set_sources(self, on, q):
         self._src_on = set(on)
         self.cfg["sources"] = [s for s in bk.SOURCES if s in self._src_on]
         bk.save_config(self.cfg)
         self.render_results(q)
+        self.start_languages(q)
 
     # ---- updates
     def full_update(self):
@@ -4470,6 +4570,7 @@ class Store(QWidget):
 
 def main():
     layouts_ui.init(sys.modules[__name__])
+    mobile_ui.init(sys.modules[__name__])
     app = QApplication(sys.argv)
     app.setDesktopFileName("sunshine-store")
     if bk.WINDOWS:                                     # its own taskbar entry and icon, not Python's
@@ -4484,6 +4585,7 @@ def main():
             cfg0["theme"] = preferred
             bk.save_config(cfg0)
     tid = sys.argv[sys.argv.index("--theme") + 1] if "--theme" in sys.argv else cfg0.get("theme", themes.DEFAULT_THEME)
+    mobile.forced = "mobile" if "--mobile" in sys.argv else "desktop" if "--desktop" in sys.argv else ""
     if "--layout" in sys.argv:
         cfg0["layout"] = sys.argv[sys.argv.index("--layout") + 1]
     first = theme_by_id(tid, cfg0)
@@ -4502,7 +4604,10 @@ def main():
     if "--size" in sys.argv:
         sw, sh = sys.argv[sys.argv.index("--size") + 1].split("x")
         w.resize(int(sw), int(sh))
-    w.show()
+    if mobile.is_android() and LAYOUT.id == mobile.ID and "--size" not in sys.argv:
+        w.showMaximized()
+    else:
+        w.show()
     w.permission_bar.tell(unreadable_files())
     if "--shot" in sys.argv:                          # test helper
         arg = lambda k, d="": sys.argv[sys.argv.index(k) + 1] if k in sys.argv else d  # noqa: E731

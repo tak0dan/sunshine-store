@@ -71,6 +71,36 @@ class Tui(unittest.TestCase):
         self.drive(steps)
         self.assertTrue(ran)
 
+    def test_language_packages_are_off_until_ticked_and_listed_after(self):
+        if not self.tui.LANGUAGES:
+            self.skipTest("this UNI has no language sources")
+        bk = self.tui.bk
+        entry = bk.App("npm:discord-thing")
+        entry.items["npm"] = bk.Pkg(name="discord-thing", source="npm", desc="[b]x")
+
+        async def steps(app, pilot):
+            from textual.widgets import Switch
+            switch = app.query_one("#lang-npm", Switch)
+            self.assertFalse(switch.value)
+            switch.value = True
+            await pilot.pause()
+            self.assertIn("npm", bk.load_config()["sources"])
+            self.assertIn("pacman", bk.load_config()["sources"])
+            with mock.patch.object(bk, "enabled_languages", return_value=["npm"]), \
+                    mock.patch.object(bk, "language_search", return_value=([entry], ["a note"])):
+                await pilot.press("slash")
+                app.query_one("#tabs").active = "search"
+                query = app.query_one("#query")
+                query.value = "discord"
+                query.focus()
+                await pilot.press("enter")
+                self.assertTrue(await self.settle(app, pilot, lambda: entry in app.rows.get("search", [])))
+            self.assertIs(app.rows["search"][-1], entry)
+            self.assertGreater(len(app.rows["search"]), 1)
+
+        with mock.patch.object(bk, "SOURCES", ("pacman", "aur", "npm")):
+            self.drive(steps)
+
     def test_failed_steps_stay_queued(self):
         async def steps(app, pilot):
             app.enqueue(self.tui.actions.Change("pacman", "a", "a"))

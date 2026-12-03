@@ -25,6 +25,7 @@ class Layout:
     page_width: int = 1080
     legend: bool = True
     shelf_size: int = 9
+    side: int = 24              # the least space left and right of a page
 
 
 LAYOUTS = (
@@ -49,6 +50,10 @@ LAYOUTS = (
     Layout("dock", "Dock", "Navigation in a dock at the bottom, like on a phone or tablet, with large touchable tiles.",
            nav="bottom", hero="wide", categories="tiles", card="tile", card_width=320, card_height=112, gap=16,
            page_width=1040, legend=False),
+    # its numbers are mobile.py's: card_width 360 - 2 * GUTTER, card_height space(6), gap GAP, side GUTTER
+    Layout("mobile", "Mobile", "For phones and narrow windows: one column, navigation at the bottom and large touch targets. The default on Android.",
+           nav="bottom", hero="wide", categories="chips", card="tile", news="ticker", card_width=336, card_height=128,
+           gap=8, page_width=1600, legend=False, shelf_size=6, side=12),
 )
 IDS = tuple(x.id for x in LAYOUTS)
 BY_ID = {x.id: x for x in LAYOUTS}

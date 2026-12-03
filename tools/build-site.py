@@ -18,7 +18,8 @@ from uni.engine import addons, categories, themes, themes_extra   # noqa: E402
 
 import layouts        # noqa: E402
 
-SHOTS = [f"layout-{x.id}" for x in layouts.LAYOUTS] + [f"world-{w['skin']}" for w in themes_extra.WORLDS] + ["store-addons", "store-settings", "store-categories", "store-queue", "store-widgets",
+PICTURED = [x for x in layouts.LAYOUTS if x.id != "mobile"]       # the site shows desktop layouts; there is no phone screenshot yet
+SHOTS = [f"layout-{x.id}" for x in PICTURED] + [f"world-{w['skin']}" for w in themes_extra.WORLDS] + ["store-addons", "store-settings", "store-categories", "store-queue", "store-widgets",
                                                        "tui-explore", "tui-detail", "tui-addons"]
 
 
@@ -49,7 +50,7 @@ def main() -> int:
         "themes": [{**{k: t[k] for k in keys}, "opacity": t.get("opacity", 100),
                     **({"skin": t["skin"], "radius": t["radius"], "about": t["source"]} if "skin" in t else {})} for t in every],
         "layouts": [{k: getattr(x, k) for k in ("id", "label", "about", "nav", "hero", "categories", "card", "news")}
-                    for x in layouts.LAYOUTS],
+                    for x in PICTURED],
         "categories": [{"emoji": c.emoji, "label": c.label, "color": c.color, "subs": [s.label for s in c.subs]}
                        for c in categories.CATEGORIES],
         "addons": [f"{k.emoji} {k.label}" for k in addons.KINDS],
