@@ -162,6 +162,8 @@ def arrange(store) -> None:
     else:
         store.dock_box.setContentsMargins(10, 6, 10, 8)
         restore(store)
+        for page in _growing(store):
+            page.inner.setMinimumHeight(0)
         store.detail.body.setMinimumHeight(0)
     store.setMinimumWidth(NARROWEST if on else 0)            # or the window could not get narrow enough to be fitted
     store.fitter.later()
@@ -174,6 +176,11 @@ def _open_more(store) -> None:
     corner = store.more_btn.mapToGlobal(store.more_btn.rect().topRight())
     size = menu.sizeHint()
     menu.popup(corner - type(corner)(size.width(), size.height()))
+
+
+def _growing(store) -> list:
+    return [p for p in (getattr(store, name, None) for name in ("queue_page", "updates_page", "history_page", "upkeep_page"))
+            if p is not None]
 
 
 def restore(store) -> None:
@@ -234,6 +241,11 @@ def fit(store) -> None:
         if layout.minimumSize().width() > room:
             layout.setDirection(QBoxLayout.Direction.TopToBottom)
             store.flipped.append(layout)
+    for page in _growing(store):                              # wrapped text and stacked rows need their full height
+        page.inner.setMinimumHeight(0)
+        lay = page.inner.layout()
+        if page is store.stack.currentWidget() and lay.hasHeightForWidth():
+            page.inner.setMinimumHeight(lay.totalHeightForWidth(page.viewport().width()))
     body = store.detail.body                                  # one scroll, not a small one inside another
     inner = body.inner.layout()
     body.setMinimumHeight(max(m.space(8), inner.totalHeightForWidth(store.width() - 2 * m.GUTTER)

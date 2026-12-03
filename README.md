@@ -76,7 +76,7 @@ installed font is used.
 
 ## In the terminal
 `sunshine-store-tui` (also `sunshine-store --tui`, or `uni store`) is the whole store without a window: categories,
-search, installed, updates, queue, add-ons, news, favourites, profiles and settings. Keys: `/` search, `a` queue,
+search, installed, updates, queue, history, upkeep, add-ons, news, favourites, profiles and settings. Keys: `/` search, `a` queue,
 `i` install, `f` favourite, `u` update all, `q` quit. Commands run in your terminal, so password prompts work as usual.
 On Arch the package brings `python-textual` with it.
 
@@ -87,6 +87,11 @@ On Arch the package brings `python-textual` with it.
 | ![Terminal: app details](screenshots/tui-detail.png) | ![Terminal: add-ons](screenshots/tui-addons.png) |
 
 ## New in 0.11
+- **See it before it runs.** Every install and removal shows a transaction summary and waits for a yes. The queue is
+  UNI's own, shared with `uni queue`, so runs are snapshotted (when snapper is on) and kept in the history.
+- **Updates, one by one**: hold, skip a version, pause or allow only small steps; other versions, downgrade, reinstall.
+- **History** (run again, revert, export), **Upkeep** (unneeded packages, caches, leftover settings files) and the
+  **build files** of AUR and Arch packages, in the window and the terminal.
 - **One line installs it**: it looks at your system and tools, says what it will do, and asks. Pinned to the release.
 - **`.deb` and `.rpm` packages** on the release page, and the Windows setup program.
 - **UNI has a logo.**

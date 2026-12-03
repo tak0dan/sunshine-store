@@ -165,6 +165,7 @@ class StoreTUI(App):
     #browse { height: 1fr; }
     #peek { display: none; height: auto; max-height: 6; color: $text-muted; padding: 0 1; }
     .-narrow #peek { display: block; }
+    .-narrow #tabs { height: 1fr; }          /* or the line under it pushes the screen into scrolling */
     .-narrow #browse { layout: vertical; }
     .-narrow #cats { width: 1fr; height: 35%; }
     .-narrow .row { layout: vertical; }

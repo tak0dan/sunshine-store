@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import threading
 
-from PyQt6.QtCore import QObject, Qt, pyqtSignal, pyqtSlot
+from PyQt6.QtCore import QCoreApplication, QEvent, QObject, Qt, QTimer, pyqtSignal, pyqtSlot
 from PyQt6.QtWidgets import (QCheckBox, QDialog, QFileDialog, QFrame, QHBoxLayout, QMenu, QMessageBox, QPlainTextEdit,
                              QPushButton, QSpinBox, QVBoxLayout)
 
@@ -46,6 +46,9 @@ def bar(*widgets):
     row = ui.FlowRow()
     for w in widgets:
         row.add(w)
+    for w in widgets:
+        w.ensurePolished()
+    row.setMinimumHeight(max((w.sizeHint().height() for w in widgets), default=0))
     return row
 
 
@@ -64,7 +67,8 @@ def code(text: str, height: int = 360) -> QPlainTextEdit:
     """Plain text only: build files and command output are never rendered."""
     view = QPlainTextEdit()
     view.setReadOnly(True)
-    view.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
+    view.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth if ui.LAYOUT.id == ui.mobile.ID
+                         else QPlainTextEdit.LineWrapMode.NoWrap)
     view.setStyleSheet("font-family: monospace;")
     view.setPlainText(text)
     view.setMinimumHeight(height)
@@ -91,12 +95,17 @@ def confirm(store, title: str, text: str, yes: str = "Run") -> bool:
     return dialog.exec() == QDialog.DialogCode.Accepted
 
 
+def settle(page) -> None:
+    """A page filled while on screen is not always given its new height: ask the scroll area to look again."""
+    QTimer.singleShot(0, lambda: QCoreApplication.sendEvent(page, QEvent(QEvent.Type.LayoutRequest)))
+
+
 def load(page, produce, show) -> None:
     """Fill a page with what `produce` finds, unless the page was rebuilt or left meanwhile."""
-    page.turn = turn = getattr(page, "turn", 0) + 1
+    page.fill_no = number = getattr(page, "fill_no", 0) + 1
 
     def done(result):
-        if page.turn == turn:
+        if page.fill_no == number:
             show(result)
     ui.spawn(produce, on_done=done)
 
@@ -273,7 +282,7 @@ def build_queue(store) -> None:
     load_queue(store)
     store.sync_queue_button()
     pg.clear()
-    pg.turn = getattr(pg, "turn", 0) + 1
+    pg.fill_no = getattr(pg, "fill_no", 0) + 1
     pg.heading("Queue", "Collect what you want to change, then apply it in one go. " + (
         "Windows may ask for permission for each installer." if ui.bk.WINDOWS else
         "Packages that need your password are installed together, so you are asked once for them."))
@@ -303,8 +312,7 @@ def build_queue(store) -> None:
         words.addWidget(plain(change.label, "h3"))
         words.addWidget(plain(f"{ui.SRC_NAME.get(change.source, change.source)}  ·  {change.ref}{note}", "muted"))
         row.addLayout(words, 1)
-        x = button("✕", lambda k=change.key: store.unqueue({k}), "round", f"Take {change.label} out of the queue")
-        row.addWidget(x)
+        row.addWidget(button("✕", lambda k=change.key: store.unqueue({k}), "round", f"Take {change.label} out of the queue"))
         frame = QFrame()
         frame.setObjectName("boxed")
         frame.setLayout(row)
@@ -322,9 +330,11 @@ def build_queue(store) -> None:
         pg.v.addWidget(bar(button("Clear finished", lambda: edit_queue(store, "clear_finished"))))
     if store.queue:
         pg.v.addSpacing(10)
-        preview = plain("Working out what will change…", "dim")
+        preview = code("Working out what will change…", 150)
+        preview.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)
+        preview.setFixedHeight(150)
         pg.v.addWidget(ui.lbl("What will change", "h3"))
-        pg.v.addWidget(box(preview))
+        pg.v.addWidget(preview)
         changes, remember = list(store.queue), store.cfg.get("remember_auth", True)
         try:
             lines = ops.commands(changes, remember)
@@ -334,8 +344,9 @@ def build_queue(store) -> None:
             pg.v.addWidget(plain(str(exc), "muted"))
             apply.setEnabled(False)
         load(pg, lambda: ops.summary(changes),
-             lambda found: preview.setText(str(found) if isinstance(found, Exception) else "\n".join(found)))
+             lambda found: preview.setPlainText(str(found) if isinstance(found, Exception) else "\n".join(found)))
     pg.end()
+    settle(pg)
 
 
 def edit_queue(store, what: str, *args) -> None:

@@ -162,9 +162,57 @@ class UiQueue(UiLive):
         self.assertEqual(self.store.queue, [])
 
 
+@unittest.skipUnless(HAVE_QT, "PyQt6 not installed")
+class UiEngine(UiLive):
+    """Updates and rules, history, upkeep and build files, on made-up answers."""
+
+    def shows(self, page, words):
+        return wait_for(lambda: any(words in w.text() for w in page.findChildren(QLabel)))
+
+    def answers(self, **values):
+        for name, value in values.items():
+            how = {"side_effect": value} if isinstance(value, Exception) else {"return_value": value}
+            patch = mock.patch.object(self.A.ops, name, **how)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def test_updates_say_why_update_everything_cannot_run_and_rules_can_be_removed(self):
+        ops = self.A.ops
+        item = ops.updates.Item("pacman", "<b>nano</b>", "1.0-1", "2.0-1")
+        rule = ops.rules.Rule("aur", "netflix", "hold")
+        self.answers(check_updates=ops.Updates([item], [], [], [rule], "rules hold apt packages"),
+                     update_all=ValueError("rules hold apt packages"))
+        self.store.go("updates")
+        page = self.store.updates_page
+        self.assertTrue(self.shows(page, "rules hold apt packages"))
+        self.assertTrue(self.shows(page, "<b>nano</b>"), "names from outside are not markup")
+        self.assertTrue(self.shows(page, "netflix: held"))
+        self.store.full_update()
+        self.assertTrue(wait_for(lambda: self.store.chain is None and "rules hold" in self.store.status.text()))
+
+    def test_history_upkeep_and_an_app_pages_new_tabs(self):
+        ops = self.A.ops
+        ops.history.record("install", [{"source": "pacman", "name": "htop", "before": False}], [["x"]], 0, 0.0)
+        found = ops.buildfiles.BuildFile("aur", "discord", "discord", "PKGBUILD", "https://example.org", "pkgname=<i>x</i>")
+        self.answers(upkeep_sources=["pacman"], orphans=["libfoo"], leftovers=(["/etc/a.pacnew"], 0),
+                     other_versions=["0.9-1"], build_file=found)
+        self.store.go("history")
+        self.assertTrue(self.shows(self.store.history_page, "pacman:htop"))
+        self.store.go("upkeep")
+        from PyQt6.QtWidgets import QPlainTextEdit
+        self.assertTrue(wait_for(lambda: any("/etc/a.pacnew" in v.toPlainText()
+                                             for v in self.store.upkeep_page.findChildren(QPlainTextEdit))))
+        self.store.open_versions("pacman", "discord")
+        self.assertEqual([t for t, _ in self.store.detail.extra_tabs], ["Versions", "Build files"])
+        self.store.detail.tab_named("Build files")
+        self.assertTrue(wait_for(lambda: any(v.toPlainText() == found.text
+                                             for v in self.store.detail.body.findChildren(QPlainTextEdit))))
+
+
 # the parent's tests need not run a second time
 for _name in [n for n in vars(UiLive) if n.startswith("test_")]:
     setattr(UiQueue, _name, None)
+    setattr(UiEngine, _name, None)
 
 
 if __name__ == "__main__":

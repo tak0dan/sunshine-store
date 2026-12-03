@@ -332,6 +332,7 @@ def _qss() -> str:
     return f"""
 * {{ font-family: {SANS}; }}
 QWidget {{ background: transparent; color: {PARCH}; font-size: 13px; }}
+QDialog {{ background: {VOID}; }}
 QLabel {{ background: transparent; }}
 QLabel#step {{ color: {GOLD_DIM}; font-size: 10px; letter-spacing: 2px; }}
 QLabel#h1 {{ font-weight: 800; font-size: 30px; color: {PARCH}; }}
@@ -1884,7 +1885,7 @@ class Detail(QWidget):
         for j, t in enumerate(self.tab_btns):
             t.setChecked(j == i)
         self.body.clear()
-        self.body.turn = getattr(self.body, "turn", 0) + 1       # an answer for the tab left behind is dropped
+        self.body.fill_no = getattr(self.body, "fill_no", 0) + 1       # an answer for the tab left behind is dropped
         p, a = self.pkg, self.app
         if i >= 4:
             self.extra_tabs[i - 4][1](self.store, self.body, p)
@@ -2220,6 +2221,7 @@ class FlowRow(QWidget):
         super().resizeEvent(e)
         x = y = line = 0
         for w in self.items:
+            w.ensurePolished()                  # or the style sheet's padding is not counted yet
             size = w.sizeHint().expandedTo(w.minimumSize())
             if x and x + size.width() > self.width():
                 x, y, line = 0, y + line + self.GAP, 0
