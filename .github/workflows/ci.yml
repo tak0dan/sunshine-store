@@ -24,7 +24,7 @@ jobs:
           ref: ${{ steps.engine.outputs.ref }}
           path: uni-src
       - name: Install test dependencies
-        run: python -m pip install -e ./uni-src PyQt6
+        run: python -m pip install -e ./uni-src PyQt6 textual rich
       - name: Test store and installer contract
         env:
           QT_QPA_PLATFORM: offscreen
@@ -50,7 +50,7 @@ jobs:
           ref: ${{ steps.engine.outputs.ref }}
           path: uni-src
       - name: Install test dependencies
-        run: python -m pip install -e ./uni-src PyQt6
+        run: python -m pip install -e ./uni-src PyQt6 textual rich
       - name: Test store and language package integrations
         env:
           QT_QPA_PLATFORM: offscreen

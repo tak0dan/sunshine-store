@@ -229,4 +229,4 @@
 - **Request:** Inspect failed GitHub Actions run 47197845740, fix Linux and Windows failures, rerun tests, and confirm the hosted pipeline.
 - **Linux finding:** Ubuntu 26.04 runner image omitted `libEGL.so.1`; PyQt6 imports failed in the GUI source tests and caused one permissions test to terminate at startup. CI now installs `libegl1` and `libgl1` before the suite.
 - **Windows finding:** The real-winget smoke test expected the update-source keys to equal only `winget` and `msstore`, but the newly integrated latest UNI engine correctly added `npm` and `pip`. The check now requires both native sources and allows supported language sources.
-- **Verification:** Pending local rerun and new hosted Actions run.
+- **Verification:** Store suite passed locally (51 tests); shell syntax and `git diff --check` passed. Hosted rerun 47199009371 confirmed the EGL fix. It also exposed missing `textual`/`rich` dependencies on Linux and macOS where the terminal UI source-name test imports `tui`; the jobs now install both. Windows minimum/newest were still running during this follow-up.
