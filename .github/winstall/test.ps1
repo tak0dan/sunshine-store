@@ -177,7 +177,9 @@ function Assert-Installed([switch]$Store, [switch]$Older) {
         # Outside the system code page the scripting interface answers with "?". Explorer follows the Unicode
         # %LOCALAPPDATA% form the installer stored, so that is what has to be in the file.
         $stored = '%LOCALAPPDATA%\uni\venv\Scripts\pythonw.exe'
-        if ($targetPath -match '\?' -and [Text.Encoding]::Unicode.GetString([IO.File]::ReadAllBytes($copy)).Contains($stored)) {
+        $bytes = [IO.File]::ReadAllBytes($copy)      # the string may start at an odd offset: decode both ways
+        $raw = [Text.Encoding]::Unicode.GetString($bytes) + [Text.Encoding]::Unicode.GetString($bytes, 1, $bytes.Length - 1)
+        if ($targetPath -match '\?' -and $raw.Contains($stored)) {
             $targetPath = [Environment]::ExpandEnvironmentVariables($stored)
         }
         Assert ($targetPath -like '*\pythonw.exe' -and (Test-Path -LiteralPath $targetPath)) "shortcut target exists: $targetPath"
