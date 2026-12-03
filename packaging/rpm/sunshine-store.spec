@@ -11,7 +11,7 @@ BuildArch:      noarch
 BuildRequires:  python3-devel make
 Requires:       uni-pkg >= %{uni_minimum}
 Requires:       python3-pyqt6 python3-textual python3-rich qt6-qtsvg
-Recommends:     qt6-qtwayland qt6-qtimageformats libnotify
+Recommends:     qt6-qtwayland qt6-qtimageformats libnotify google-noto-color-emoji-fonts
 
 %description
 Sunshine Store draws; UNI does the work: search, every package source, the queue and the privileged helper.

@@ -62,7 +62,7 @@ python3 -m zipfile -e "$work/textual.whl" "$root/usr/lib/sunshine-store/vendor"
 install -Dm644 "$work/copyright" "$root/usr/share/doc/sunshine-store/copyright"
 control "$root" sunshine-store "$STORE_VERSION" "App store on top of UNI, as a window and in the terminal" <<END
 Depends: python3 (>= 3.11), uni-pkg (>= $UNI_MINIMUM), python3-pyqt6, python3-rich (>= 13.3.3), python3-markdown-it, python3-mdit-py-plugins, python3-linkify-it, python3-platformdirs, python3-typing-extensions
-Recommends: qt6-wayland, qt6-svg-plugins | libqt6svg6, qt6-image-formats-plugins, libnotify-bin
+Recommends: qt6-wayland, qt6-svg-plugins | libqt6svg6, qt6-image-formats-plugins, libnotify-bin, fonts-noto-color-emoji
 Suggests: flatpak, snapd, fonts-inter
 END
 bytecode "$root" /usr/lib/sunshine-store
