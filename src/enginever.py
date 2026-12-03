@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 import sys
 
-MINIMUM = "0.7.0"                     # oldest UNI engine with everything the store uses; newer ones are fine
+MINIMUM = "0.6.0"                     # oldest UNI engine with everything the store uses; newer ones are fine
 
 # A version may arrive as a tag (v0.5.0), a package (uni-pkg-0.5.0-1-any, uni-engine=0.5.0, 1:0.5.0-2),
 # a development build (0.5.0.r20.g61761e8, 0.5.0+3.gabc), program output ("uni 0.5.0") or a pre-release (0.6.0rc1).

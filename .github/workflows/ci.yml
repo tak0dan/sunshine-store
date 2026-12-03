@@ -20,7 +20,7 @@ jobs:
         id: engine
         shell: bash
         run: |
-          if [ "${{ matrix.engine }}" = minimum ]; then ref="v$(python src/enginever.py minimum)"; else ref=main; fi
+          ref=dev/next   # temporary: UNI 0.7.0 is not tagged yet
           echo "ref=$ref" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with: { repository: tak0dan/UNI-pkg-manager, ref: '${{ steps.engine.outputs.ref }}', path: uni-src }

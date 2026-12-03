@@ -168,6 +168,13 @@ function Assert-Installed([switch]$Store, [switch]$Older) {
     if ($Store) {
         Assert-EngineEnough
         Assert-StoreWorks
+        if (-not (Test-Path -LiteralPath $shortcut)) {
+            Write-Host "diagnosis: test looks at   $shortcut"
+            $child = Invoke-Quiet $shellExe @('-NoProfile', '-Command', "[Console]::OutputEncoding=[Text.Encoding]::UTF8; [Environment]::GetFolderPath('Programs','DoNotVerify'); `$env:APPDATA; `$env:USERPROFILE")
+            Write-Host "diagnosis: a child sees      $($child.Text)"
+            Get-ChildItem -Path $env:RUNNER_TEMP, "$env:SystemDrive\Users" -Recurse -Force -Filter 'Sunshine Store.lnk' -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "diagnosis: found $($_.FullName)" }
+            Select-String -LiteralPath $storeLog -Pattern 'shortcut' -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "diagnosis: log $($_.Line)" }
+        }
         Assert (Test-Path -LiteralPath $shortcut) 'Start menu shortcut exists'
         $link = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
         $targetPath = [Environment]::ExpandEnvironmentVariables($link.TargetPath)
