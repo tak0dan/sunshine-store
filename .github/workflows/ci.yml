@@ -58,7 +58,10 @@ jobs:
         run: python -m unittest discover tests
       - name: Test language package and platform detection contracts
         working-directory: uni-src
-        run: python -m unittest tests.test_langpkg tests.test_systems.Detection
+        run: >-
+          python -m unittest tests.test_langpkg
+          tests.test_systems.Detection.test_language_managers_are_offered_only_when_present
+          tests.test_systems.Detection.test_windows_and_macos_offer_native_language_tools
   windows:
     runs-on: windows-latest
     strategy:
