@@ -292,39 +292,86 @@ class Skin:
         return f"QLabel#h1, QLabel#h2, QLabel#brand {{ {rules} }}"
 
 
+
 class Cyberpunk(Skin):
     """Night-city neon: cut corners, hazard yellow, cyan ticks, scanlines and a perspective grid."""
+
     heading = ("Rajdhani", "Orbitron", "Oxanium", "Share Tech Mono", "Fira Sans Compressed", "DejaVu Sans Condensed")
-    veil = (112, 176)  # derived from the painting: headings keep 3:1 and text 4.5:1 over its bright parts
+    veil = (112, 176)
     upper, letter = True, 3
 
     def backdrop(self, p, w, h, t, rng):
-        _glow(p, w * 0.85, h * 0.1, w * 0.45, "#ff2a6d", 55)
-        _glow(p, w * 0.05, h * 0.75, w * 0.4, "#00f0ff", 40)
+        # Fully opaque background
+        p.fillRect(0, 0, w, h, C("#080b16", 255))
+
+        # Neon glows
+        _glow(p, w * 0.85, h * 0.1, w * 0.45, "#ff2a6d", 255)
+        _glow(p, w * 0.05, h * 0.75, w * 0.4, "#00f0ff", 255)
+
         horizon = h * 0.62
+
+        # Perspective grid
         for i in range(-14, 15):
-            _line(p, C("#00f0ff", 38), 1, w / 2 + i * 26, horizon, w / 2 + i * w * 0.14, h)
+            _line(p, C("#00f0ff", 255), 1,
+                  w / 2 + i * 26, horizon,
+                  w / 2 + i * w * 0.14, h)
+
+        # Horizontal grid
         y, gap = horizon, 5.0
         while y < h:
-            _line(p, C("#ff2a6d", 46), 1, 0, y, w, y)
+            _line(p, C("#ff2a6d", 255), 1, 0, y, w, y)
             y += gap
             gap *= 1.32
+
+        # Scanlines
         for y in range(0, h, 4):
-            p.fillRect(0, y, w, 1, C("#000000", 36))
-        for _ in range(26):                                   # glitch bars
-            p.fillRect(QRectF(rng.uniform(0, w), rng.uniform(0, h), rng.uniform(14, 150), rng.choice((2, 3, 6))),
-                       C(rng.choice(("#fcee0a", "#00f0ff", "#ff2a6d")), rng.randint(22, 70)))
-        _relic(p, "relic-chip", w * .90, h * .22, min(w, h) * .19, "#00f0ff", "#fcee0a")
+            p.fillRect(0, y, w, 1, C("#000000", 255))
+
+        # Glitch bars
+        for _ in range(26):
+            p.fillRect(
+                QRectF(
+                    rng.uniform(0, w),
+                    rng.uniform(0, h),
+                    rng.uniform(14, 150),
+                    rng.choice((2, 3, 6))
+                ),
+                C(rng.choice(("#fcee0a", "#00f0ff", "#ff2a6d")), 255)
+            )
+
+        # Relic
+        _relic(p, "relic-chip", w * .90, h * .22,
+               min(w, h) * .19, "#00f0ff", "#fcee0a")
 
     def frame(self, p, r, k):
         cut = 16 if k.kind != "panel" else 26
         path = chamfer(r.adjusted(1, 1, -1, -1), cut)
-        _fill(p, path, k.body(236), QPen(C("#00f0ff" if k.hover else k.primary, 255 if k.hover else 135), 2 if k.hover else 1))
-        p.fillRect(QRectF(r.left() + 1, r.top() + cut + 6, 3, min(26, r.height() / 3)), C(k.primary))
-        _line(p, C("#00f0ff", 220), 2, r.right() - cut - 46, r.bottom() - 2, r.right() - cut - 6, r.bottom() - 2)
-        if k.hover or k.kind == "panel":                      # a red/cyan misprint along the top edge
-            _line(p, C("#ff2a6d", 170), 1, r.left() + cut + 3, r.top() + 3, r.left() + cut + 70, r.top() + 3)
-            _line(p, C("#00f0ff", 170), 1, r.left() + cut - 3, r.top() + 5, r.left() + cut + 64, r.top() + 5)
+
+        _fill(
+            p,
+            path,
+            k.body(255),
+            QPen(C("#00f0ff" if k.hover else k.primary, 255), 2 if k.hover else 1)
+        )
+
+        p.fillRect(
+            QRectF(r.left() + 1, r.top() + cut + 6,
+                   3, min(26, r.height() / 3)),
+            C(k.primary, 255)
+        )
+
+        _line(p, C("#00f0ff", 255), 2,
+              r.right() - cut - 46, r.bottom() - 2,
+              r.right() - cut - 6, r.bottom() - 2)
+
+        if k.hover or k.kind == "panel":
+            _line(p, C("#ff2a6d", 255), 1,
+                  r.left() + cut + 3, r.top() + 3,
+                  r.left() + cut + 70, r.top() + 3)
+
+            _line(p, C("#00f0ff", 255), 1,
+                  r.left() + cut - 3, r.top() + 5,
+                  r.left() + cut + 64, r.top() + 5)
 
     def qss(self, t):
         return f"""
