@@ -483,6 +483,7 @@ switch ($Scenario) {
         $target = Get-VenvTarget
         $hash = Get-AppHash
         $sleeper = Start-Sleeper "$venv\Scripts\python.exe" @('-c', '"import time; time.sleep(900)"') ''
+        $env:UNI_NO_FORCE_CLOSE = '1'          # the refusal: nothing is closed for the person
         try {
             $r = Install-Store
             Assert-ClearFailure $r $storeLog 'Checking that'
@@ -495,6 +496,7 @@ switch ($Scenario) {
             Assert (Test-Path -LiteralPath $shortcut) 'the shortcut is still there'
         } finally {
             Stop-Tree $sleeper
+            Remove-Item Env:\UNI_NO_FORCE_CLOSE -ErrorAction SilentlyContinue
         }
         Assert-Succeeds (Install-Store) 'installing after the program was closed'
         Assert-Installed -Store
@@ -505,6 +507,18 @@ switch ($Scenario) {
         Assert-Succeeds (Install-Store) 'installing while waiting for the program to close'
         Assert ((Read-Log $storeLog) -match 'Please close:') 'it asked to close the program'
         Assert-Installed -Store
+
+        Write-Host '### after the wait, the installer closes our own program itself'
+        $env:UNI_CLOSE_WAIT = '0'
+        $sleeper = Start-Sleeper "$venv\Scripts\python.exe" @('-c', '"import time; time.sleep(900)"') ''
+        try {
+            Assert-Succeeds (Install-Store) 'installing while the program keeps running'
+            Assert ((Read-Log $storeLog) -match "Closing:.*process $($sleeper.Id)\b") 'it says which program it closed'
+            Assert $sleeper.HasExited 'the program was closed'
+            Assert-Installed -Store
+        } finally {
+            Stop-Tree $sleeper
+        }
     }
 
     'locked-folder' {
