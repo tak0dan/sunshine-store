@@ -471,7 +471,7 @@ def remove_rule(rule) -> None:
 
 # ---------------------------------------------------------------- versions
 def can_version(source: str) -> bool:
-    return source in versions.LISTABLE or source in versions.REINSTALLABLE or source == "pip"
+    return source in versions.LISTABLE or source in versions.REINSTALLABLE      # pip lists none: nothing to offer
 
 
 def _backend(source: str):
