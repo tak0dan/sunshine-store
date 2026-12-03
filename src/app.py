@@ -27,7 +27,7 @@ if sys.platform != "win32":                          # Windows has no pseudo-ter
     import termios
 
 from PyQt6.QtCore import QEvent, QFileInfo, QLibraryInfo, QObject, QRect, QRectF, QUrl, QSize, Qt, QThread, QTimer, pyqtSignal, QProcess
-from PyQt6.QtGui import (QDesktopServices, QColor, QFont, QGuiApplication, QIcon, QImageReader, QKeySequence, QLinearGradient, QPainter,
+from PyQt6.QtGui import (QCursor, QDesktopServices, QColor, QFont, QGuiApplication, QIcon, QImageReader, QKeySequence, QLinearGradient, QPainter,
                          QPixmap, QRadialGradient, QPen, QShortcut, QTextCharFormat, QTextCursor)
 from PyQt6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMenu, QMessageBox, QFileIconProvider, QSlider, QSpinBox, QInputDialog,
                              QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy, QSplitter, QStackedWidget, QToolButton, QVBoxLayout, QWidget,
@@ -129,7 +129,10 @@ def set_shape(cfg: dict, theme: dict) -> None:
     chosen_radius = prefs.get(cfg, "radius")
     RADIUS = chosen_radius if chosen_radius >= 0 else theme.get("radius", prefs.DEFAULT_RADIUS)
     chosen = prefs.get(cfg, "opacity")
-    WINDOW_ALPHA = max(40, chosen or theme.get("opacity", 100)) / 100
+    # A world's backdrop is its picture: it is never see-through unless the person asked for it
+    # (older UNI releases gave some worlds an opacity of their own).
+    own = 100 if theme.get("skin") else theme.get("opacity", 100)
+    WINDOW_ALPHA = max(40, chosen or own) / 100
 
 
 def all_themes(cfg: dict) -> list:
@@ -545,7 +548,7 @@ class IconLabel(QLabel):
                     break
 
     def set_pkg(self, name: str, icon: str):
-        self.setPixmap(letter_pixmap(name, GOLD, self.px))
+        self._apply(letter_pixmap(name, GOLD, self.px))
         if not icon:
             return
         if icon.startswith("http"):
@@ -574,8 +577,12 @@ class IconLabel(QLabel):
             pass
 
     def _apply(self, pm: QPixmap):
-        if not pm.isNull():
-            self.setPixmap(pm.scaled(self.px, self.px, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+        if pm.isNull():
+            return
+        if SKIN_THEME:                               # a world draws its icons its own way (see skins.framed_icon)
+            self.setPixmap(skins.framed_icon(pm, self.px, SKIN_THEME, R(8)))
+            return
+        self.setPixmap(pm.scaled(self.px, self.px, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
 
 
 class Panel(QFrame):
@@ -1527,6 +1534,10 @@ class CategoryTile(QPushButton):
                 self.setText(label.replace("&", "&&"))
             ink = "#ffffff" if lum(self.tint) < 0.42 else "#14100c"
             room = "padding-left: 84px; text-align: left;" if self.item is not None else ""
+            if self.item is None and emoji:              # the emoji becomes an icon coloured like the world's others
+                self.setText("  " + label.replace("&", "&&"))
+                self.setIcon(QIcon(skins.emoji_pixmap(emoji, 22, SKIN_THEME)))
+                self.setIconSize(QSize(22, 22))
             self.setStyleSheet(f"QPushButton {{ border: none; background: transparent; color: {ink}; font-size: 14px; font-weight: 700; {room} }}")
             return
         self.setStyleSheet(rounded(
@@ -2752,8 +2763,85 @@ class Settings(QWidget):
             self.line(v, box, up, down)
         if bk.WINDOWS:
             self.check(v, "msstore_search", "Search the Microsoft Store as you type (live; needs a connection)")
-            v.addWidget(lbl("Flatpak appears here after you enable it in WSL:  sunstore enable flatpak", "muted"))
         self.line(v, self.button("Default order", self.default_order), self.button("Use this order in uni / sunstore too", self.sync_uni))
+        if bk.WINDOWS:
+            self._managers()
+
+    # ---- Windows package managers: whether each works, and setting it up from here
+    WIN_MANAGERS = (("winget", "Windows programs"), ("msstore", "Microsoft Store apps, reached through winget"),
+                    ("flatpak", "Linux apps from Flathub, run in WSL"))
+
+    def _managers(self):
+        v = self.panel("Package managers", "What each source needs on this computer. Set up installs or repairs it; "
+                       "what it runs is shown in the terminal, and Windows asks before anything runs as administrator.")
+        self._mgr = {}
+        for source, about in self.WIN_MANAGERS:
+            name = QLabel(f"<b>{SRC_NAME[source]}</b><br><span style='opacity:.7'>{about}</span>")
+            name.setMinimumWidth(260)
+            state = lbl("Checking…", "muted")
+            state.setWordWrap(True)
+            go = self.button("Set up", lambda s=source: self.setup_manager(s))
+            go.setEnabled(False)
+            self._mgr[source] = (state, go)
+            self.line(v, name, state, go)
+        self.line(v, self.button("Check again", self.check_managers))
+        self.check_managers()
+
+    @staticmethod
+    def manager_status() -> dict:
+        """Runs in a worker: asking winget and WSL takes seconds."""
+        from uni import sources_setup
+        out = {}
+        for source, _ in Settings.WIN_MANAGERS:
+            if source == "msstore":
+                problem = sources_setup.msstore_problem()
+                out[source] = (not problem, {"": "Works", "no-winget": "Needs winget",
+                                             "pinning": "This network blocks it (error 0x8a15005e, certificate check). Set up allows it."
+                                             }.get(problem, f"Does not answer: {problem}"))
+            elif source == "flatpak":
+                ok = sources_setup.installed("flatpak")
+                out[source] = (ok, "Works, in WSL" if ok else "Not set up (needs WSL with Ubuntu; the setup installs it)")
+            else:
+                ok = sources_setup.installed(source)
+                out[source] = (ok, "Works" if ok else "Not installed")
+        return out
+
+    def check_managers(self):
+        for state, go in self._mgr.values():
+            state.setText("Checking…")
+            go.setEnabled(False)
+
+        def done(found):
+            try:
+                for source, (state, go) in self._mgr.items():
+                    ok, text = found.get(source, (False, "Could not be checked")) if isinstance(found, dict) else (False, str(found))
+                    state.setText(("✔ " if ok else "✖ ") + text)
+                    go.setText("Repair" if ok else "Set up")
+                    go.setEnabled(True)
+            except RuntimeError:          # the settings were closed meanwhile
+                pass
+        spawn(self.manager_status, on_done=done)
+
+    def setup_manager(self, source):
+        store = self.store
+        if store.term.busy or store.chain is not None:
+            store.toast("Another task is running in the terminal. Wait for it or press Stop there.")
+            return
+        store.term_btn.setChecked(True)
+
+        def done(code):
+            bk._cache.pop("wslfp", None)                      # Flatpak in WSL is looked for again
+            if code == 0:
+                store._src_on = store._src_on | {source}
+                self.set_flag("sources", [s for s in bk.SOURCES if s in store._src_on])
+                store.toast(f"{SRC_NAME[source]} is set up.")
+            else:
+                store.toast(f"Setting up {SRC_NAME[source]} did not finish. The terminal says why.")
+            try:
+                self.check_managers()
+            except RuntimeError:
+                pass
+        store.term.run([actions.python(), "-m", "uni", "enable", source, "--yes"], f"Setting up {SRC_NAME[source]}", on_finished=done)
 
     def include(self, source, ticked):
         self.store._src_on = (self.store._src_on | {source}) if ticked else (self.store._src_on - {source})
@@ -3065,40 +3153,6 @@ BACK_BUTTONS = (Qt.MouseButton.BackButton, Qt.MouseButton.ExtraButton4)
 FORWARD_BUTTONS = (Qt.MouseButton.ForwardButton, Qt.MouseButton.TaskButton)
 
 
-class UpdateBar(QFrame):
-    """A newer Sunshine Store exists. "Update" installs it; ✕ ignores it until the next start."""
-
-    def __init__(self, store):
-        super().__init__()
-        self.store, self.update_found = store, None
-        self.setObjectName("boxed")
-        row = QHBoxLayout(self)
-        row.setContentsMargins(16, 8, 10, 8)
-        row.setSpacing(10)
-        self.text = lbl("", "h3")
-        row.addWidget(self.text, 1)
-        self.notes = QPushButton("What's new")
-        self.notes.setObjectName("pill")
-        self.notes.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(self.update_found.page)))
-        self.go = QPushButton("Update")
-        self.go.setObjectName("primary")
-        self.go.clicked.connect(lambda: self.store.update_app(self.update_found))
-        self.close_button = QPushButton("✕")
-        self.close_button.setObjectName("round")
-        self.close_button.setToolTip("Ignore for now")
-        self.close_button.clicked.connect(self.hide)
-        for b in (self.notes, self.go, self.close_button):
-            b.setCursor(Qt.CursorShape.PointingHandCursor)
-            row.addWidget(b)
-        self.hide()
-
-    def offer(self, found):
-        self.update_found = found
-        where = "the AUR" if found.channel == "aur" else "GitHub"
-        self.text.setText(f"Sunshine Store {found.version} is available on {where}  (you have {VERSION})")
-        self.show()
-
-
 class PermissionBar(QFrame):
     """Some files cannot be read. "Details" says which, whose they are and what would open them."""
 
@@ -3232,6 +3286,13 @@ class Store(QWidget):
         self.update_btn.clicked.connect(self.full_update)
         self.nav["settings"] = round_button("⚙", "Settings", True)
         self.nav["settings"].clicked.connect(lambda: self.go("settings"))
+        # A newer Sunshine Store: appears beside the settings button when one is found (see check_app_update).
+        self.store_update = None
+        self.store_update_btn = QPushButton()
+        self.store_update_btn.setObjectName("get")
+        self.store_update_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.store_update_btn.clicked.connect(lambda: self.store_update and self.update_app(self.store_update))
+        self.store_update_btn.hide()
         main.addWidget(header)
         self.dock = QFrame()
         self.dock.setObjectName("dock")
@@ -3268,11 +3329,6 @@ class Store(QWidget):
         main.addWidget(self.pill_w)
         self.status = lbl("", "muted", align=Qt.AlignmentFlag.AlignCenter)
         main.addWidget(self.status)
-        self.update_bar = UpdateBar(self)
-        holder = QHBoxLayout()
-        holder.setContentsMargins(24, 0, 24, 0)
-        holder.addWidget(self.update_bar)
-        main.addLayout(holder)
         self.permission_bar = PermissionBar()
         holder = QHBoxLayout()
         holder.setContentsMargins(24, 0, 24, 0)
@@ -3352,9 +3408,13 @@ class Store(QWidget):
         self._watch.setInterval(3000)
         self._watch.timeout.connect(self.check_catalogue)
         self._watch.start()
+        self._glitch = QTimer(self)                 # worlds whose hovered frames move (skins.Skin.glitch)
+        self._glitch.setInterval(80)
+        self._glitch.timeout.connect(self.glitch_tick)
+        self._glitch.start()
         if prefs.get(self.cfg, "check_updates"):
             QTimer.singleShot(7000, self.refresh_update_count)
-            QTimer.singleShot(1500, self.check_app_update)
+            QTimer.singleShot(0, self.check_app_update)
         if not self.cfg.get("onboarded"):
             self.show_onboarding()
         else:
@@ -3430,6 +3490,7 @@ class Store(QWidget):
         right.addStretch(1)
         right.addWidget(self.queue_nav)
         right.addWidget(self.update_btn)
+        right.addWidget(self.store_update_btn)
         self.nav["settings"].setObjectName("round")
         self.nav["settings"].setText("⚙")
         self.header_box.addLayout(left, 1)
@@ -3699,9 +3760,21 @@ class Store(QWidget):
                 self.toast("Catalog ready." if ok else f"Could not build the catalog: {res}")
             bk.refresh_installed()
             self.check_catalogue()
+            self.check_app_update()                     # every re-fetch also asks for a newer store
         def work(progress):                          # "Refresh now" forces a real check of every source
             return index.refresh(progress, force=not (first or quiet))
         spawn(work, on_done=done, on_progress=prog, with_progress=True)
+
+    def glitch_tick(self):
+        """Repaint the frame under the mouse in a world that animates hovered frames. Cheap: a few widgets."""
+        if not SKIN_THEME or not skins.get(SKIN_THEME).glitch or not self.isActiveWindow():
+            return
+        w = QApplication.widgetAt(QCursor.pos())
+        for _ in range(4):                            # the label under the mouse, up to the card it sits on
+            if w is None or w is self:
+                break
+            w.update()
+            w = w.parentWidget()
 
     # ---- live catalogue updates
     def check_catalogue(self):
@@ -3724,6 +3797,7 @@ class Store(QWidget):
 
     def catalogue_updated(self):
         self.settings.refresh_summary()
+        self.check_app_update()                         # a re-fetch by the background service counts too
         n = index.new_since(self._gen_seen_at)
         self._gen_seen_at = time.time()
         cur = self.stack.currentWidget()
@@ -4388,9 +4462,20 @@ class Store(QWidget):
 
     # ---- the store's own updates
     def check_app_update(self):
+        if not prefs.get(self.cfg, "check_updates") or getattr(self, "_app_update_asking", False):
+            return
+        self._app_update_asking = True
+
         def done(found):
-            if isinstance(found, appupdate.Update):
-                self.update_bar.offer(found)
+            self._app_update_asking = False
+            if not isinstance(found, appupdate.Update):
+                return                                  # up to date, or offline: a button already shown stays
+            self.store_update = found
+            where = "the AUR" if found.channel == "aur" else "GitHub"
+            self.store_update_btn.setText(f"⬆  Store {found.version}")
+            self.store_update_btn.setToolTip(f"Sunshine Store {found.version} is available on {where} (you have {VERSION}). "
+                                             "Click to update.")
+            self.store_update_btn.show()
         spawn(appupdate.check, VERSION, on_done=done)
 
     def update_app(self, found):
@@ -4413,7 +4498,7 @@ class Store(QWidget):
         def done(code):
             if code == 0:
                 self.toast("Updated. Close and reopen the store to use the new version.")
-                self.update_bar.hide()
+                self.store_update_btn.hide()
         self.term.run(argv, f"Updating Sunshine Store to {found.version}", on_finished=done)
 
     # ---- Windows apps (Wine / Proton)

@@ -14,9 +14,10 @@ from __future__ import annotations
 import math
 import os
 import random
+import time
 
 from PyQt6.QtCore import QPointF, QRectF, Qt
-from PyQt6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QPolygonF, QRadialGradient
+from PyQt6.QtGui import QColor, QFont, QImage, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap, QPolygonF, QRadialGradient
 
 
 # ------------------------------------------------------------------------------------------------ painted art
@@ -32,9 +33,14 @@ def art_folders() -> list:
 _art: dict = {}
 
 
+def art_file(name: str) -> str:
+    """The path of a painting, or "" when it is not there."""
+    return next((p for f in art_folders() if os.path.isfile(p := os.path.join(f, name + ".jpg"))), "")
+
+
 def art(name: str) -> QPixmap | None:
     if name not in _art:
-        path = next((p for f in art_folders() if os.path.isfile(p := os.path.join(f, name + ".jpg"))), "")
+        path = art_file(name)
         pm = QPixmap(path) if path else QPixmap()
         _art[name] = None if pm.isNull() else pm
     return _art[name]
@@ -267,6 +273,13 @@ class Skin:
     heading: tuple = ()
     veil = (20, 150)                 # how much the painting is dimmed at the sides and in the middle
     keep: tuple | None = None        # the part of the painting no window shape may crop (see art_place)
+    trim: tuple | None = None        # the part of the painting to use at all (left, top, right, bottom fractions)
+    # Icons. A cozy world keeps them in full colour; every other world draws them in one colour, the way
+    # Opera GX does, from its most prominent colour (icon) with an edge of their own (icon_edge).
+    cozy = False
+    icon = ""                        # "" = the theme's primary colour
+    glitch = False                   # hovered frames are repainted several times a second (see Cyberpunk.frame)
+    icon_edge = ""                   # "" = the icon colour
     slots: dict = {}                 # category -> number of an item painting, for worlds that have them
 
     def slot_art(self, name: str, iid: str) -> QPixmap | None:
@@ -297,6 +310,8 @@ class Cyberpunk(Skin):
     """Night-city neon: cut corners, hazard yellow, cyan ticks, scanlines and a perspective grid."""
 
     heading = ("Rajdhani", "Orbitron", "Oxanium", "Share Tech Mono", "Fira Sans Compressed", "DejaVu Sans Condensed")
+    icon, icon_edge = "#00f0ff", "#fcee0a"     # cyan glyphs in hazard-yellow frames
+    glitch = True
     veil = (112, 176)
     upper, letter = True, 3
 
@@ -345,50 +360,81 @@ class Cyberpunk(Skin):
 
     def frame(self, p, r, k):
         cut = 16 if k.kind != "panel" else 26
-        path = chamfer(r.adjusted(1, 1, -1, -1), cut)
+        body = r.adjusted(1, 1, -1, -1)
+        _fill(p, chamfer(body, cut), k.body(255), QPen(C("#00f0ff" if k.hover else "#fcee0a", 255), 2 if k.hover else 1))
+        # Night City UI furniture, the same at both cut corners (top left, and mirrored at bottom right):
+        # a solid wedge in the cut-off corner, a rail along the edge ending in a block, a bar down the side
+        # with data ticks below it. Yellow leads and cyan trails; hovering swaps them.
+        lead, trail = ("#00f0ff", "#fcee0a") if k.hover else ("#fcee0a", "#00f0ff")
+        span = min(64.0, body.width() * 0.22)
+        bar = min(26.0, body.height() / 3)
 
-        _fill(
-            p,
-            path,
-            k.body(255),
-            QPen(C("#00f0ff" if k.hover else k.primary, 255), 2 if k.hover else 1)
-        )
+        def box(xa, ya, xb, yb):
+            return QRectF(QPointF(xa, ya), QPointF(xb, yb)).normalized()
 
-        p.fillRect(
-            QRectF(r.left() + 1, r.top() + cut + 6,
-                   3, min(26, r.height() / 3)),
-            C(k.primary, 255)
-        )
+        for sx, x0, y0 in ((1, body.left(), body.top()), (-1, body.right(), body.bottom())):
+            sy = sx
+            wedge = cut - 7
+            _fill(p, _polygon([(x0, y0), (x0 + sx * wedge, y0), (x0, y0 + sy * wedge)]), C(lead, 255))
+            rail_y = y0 + sy * 3
+            _line(p, C(trail, 255), 2, x0 + sx * (cut + 4), rail_y, x0 + sx * (cut + 4 + span), rail_y)
+            p.fillRect(box(x0 + sx * (cut + 8 + span), y0 + sy * 1.5, x0 + sx * (cut + 18 + span), y0 + sy * 4.5), C(lead, 255))
+            p.fillRect(box(x0 + sx * 1, y0 + sy * (cut + 5), x0 + sx * 4, y0 + sy * (cut + 5 + bar)), C(lead, 255))
+            for n in range(3):
+                ty = y0 + sy * (cut + 9 + bar + n * 5)
+                p.fillRect(box(x0 + sx * 1, ty, x0 + sx * 4, ty + sy * 2), C(trail, 230 - n * 50))
+        if k.hover:
+            self.glitch_burst(p, body, cut)
 
-        _line(p, C("#00f0ff", 255), 2,
-              r.right() - cut - 46, r.bottom() - 2,
-              r.right() - cut - 6, r.bottom() - 2)
-
-        if k.hover or k.kind == "panel":
-            _line(p, C("#ff2a6d", 255), 1,
-                  r.left() + cut + 3, r.top() + 3,
-                  r.left() + cut + 70, r.top() + 3)
-
-            _line(p, C("#00f0ff", 255), 1,
-                  r.left() + cut - 3, r.top() + 5,
-                  r.left() + cut + 64, r.top() + 5)
+    @staticmethod
+    def glitch_burst(p, body, cut):
+        """A hacked display: in bursts, the outline splits into cyan and yellow, slices tear sideways and
+        noise blocks flicker. A new picture about twelve times a second (the store repaints hovered frames)."""
+        tick = int(time.monotonic() * 12)
+        rng = random.Random(tick * 7919 + int(body.width()) * 31 + int(body.height()))
+        if rng.random() > 0.55:                                          # calm between bursts
+            return
+        w, h = body.width(), body.height()
+        shift = rng.choice((-1, 1)) * rng.uniform(2, 5)
+        p.save()
+        _fill(p, chamfer(body.translated(shift, 0), cut), Qt.BrushStyle.NoBrush, QPen(C("#00f0ff", 150), 1))
+        _fill(p, chamfer(body.translated(-shift, 0), cut), Qt.BrushStyle.NoBrush, QPen(C("#fcee0a", 120), 1))
+        for _ in range(rng.randint(2, 4)):                               # torn slices
+            y = body.top() + rng.uniform(0.08, 0.92) * h
+            tall = rng.choice((1, 2, 2, 3, 5))
+            x = body.left() + rng.uniform(0, 0.6) * w
+            wide = rng.uniform(0.15, 0.45) * w
+            color = rng.choice(("#00f0ff", "#00f0ff", "#fcee0a"))
+            p.fillRect(QRectF(x + rng.uniform(-8, 8), y, wide, tall), C(color, rng.randint(70, 170)))
+            p.fillRect(QRectF(x + wide + 3, y, rng.uniform(4, 18), tall), C(color, 220))
+        for _ in range(rng.randint(3, 8)):                               # noise blocks
+            s = rng.choice((2, 3, 4))
+            p.fillRect(QRectF(body.left() + rng.uniform(0, w - s), body.top() + rng.uniform(0, h - s), s * rng.uniform(1, 3), s),
+                       C(rng.choice(("#00f0ff", "#fcee0a", "#ffffff")), rng.randint(120, 230)))
+        if rng.random() < 0.35:                                          # a scan band rolling through
+            y = body.top() + (tick % 12) / 12 * h
+            p.fillRect(QRectF(body.left(), y, w, 3), C("#00f0ff", 45))
+        p.restore()
 
     def qss(self, t):
         return f"""
-QPushButton#primary, QPushButton#get, QPushButton#update {{ background: {t['primary']}; color: #0a0a0f; border: none; font-weight: 800; border-radius: 0px; }}
+QPushButton#primary, QPushButton#get, QPushButton#update {{ background: #fcee0a; color: #0a0a0f; border: none; font-weight: 800; border-radius: 0px; }}
 QPushButton#primary:hover, QPushButton#get:hover, QPushButton#update:hover {{ background: #00f0ff; color: #0a0a0f; }}
-QToolButton#getarrow {{ background: {t['primary']}; color: #0a0a0f; border: none; border-radius: 0px; }}
+QToolButton#getarrow {{ background: #fcee0a; color: #0a0a0f; border: none; border-radius: 0px; }}
 QLabel#step {{ color: #00f0ff; letter-spacing: 4px; }}
-QLineEdit#search {{ border: 1px solid #00f0ff; border-left: 6px solid {t['primary']}; }}
-QFrame#boxed {{ border: 1px solid #00f0ff; border-left: 4px solid {t['primary']}; }}
-QPushButton#view:checked, QPushButton#side:checked {{ background: {t['primary']}; color: #0a0a0f; }}
+QLineEdit#search {{ border: 1px solid #00f0ff; border-left: 6px solid #fcee0a; }}
+QFrame#boxed {{ border: 1px solid #00f0ff; border-left: 4px solid #fcee0a; }}
+QPushButton#view:checked, QPushButton#side:checked {{ background: #fcee0a; color: #0a0a0f; }}
 """
 
 
 class Witcher(Skin):
     """A monster hunter's journal: old leather, drifting embers, double gilt rules with diamond corners."""
     heading = ("Cinzel", "IM Fell English", "Cormorant Garamond", "Noto Serif Display", "Noto Serif", "DejaVu Serif")
+    icon, icon_edge = "#a19c93", "#6e6961"     # dull steel: silver that has seen weather
     letter = 1
+    veil = (40, 120)
+    keep = (0.10, 0.52, 0.27, 0.90)       # the rider on the left
 
     def backdrop(self, p, w, h, t, rng):
         _dots(p, rng, w, h, "#000000", int(w * h / 900), (0.6, 2.6), (14, 60))       # leather grain
@@ -430,6 +476,9 @@ class Hob(Skin):
     """A quiet overgrown machine world: soft hills, great sunken gears, drifting spores, leaf-shaped cards."""
     heading = ("Quicksand", "Comfortaa", "Exo 2", "Fira Sans", "Noto Sans")
     veil = (10, 150)
+    icon, icon_edge = "#8ee8e4", "#5fbfbb"     # the sky blue of the Old World
+    keep = (0.42, 0.86, 0.58, 0.97)       # the hero on the ledge; the sky above gives way to wide windows
+    trim = (0.04, 0.0, 0.95, 1.0)         # the lower corners are open sky: they would edge the window in teal
 
     def backdrop(self, p, w, h, t, rng):
         _glow(p, w * 0.72, h * 0.18, w * 0.42, "#ffd27a", 70)
@@ -463,11 +512,32 @@ class Hob(Skin):
         _fill(p, path, g, QPen(C("#ffd27a" if k.hover else "#7fe0cf", 220 if k.hover else 85), 2))
         _line(p, C(k.primary, 235), 3, r.left() + 4, r.bottom() - 18 - k.radius, r.left() + 4, r.bottom() - 10)
 
+    def qss(self, t):
+        wall = art_file("hob-header").replace("\\", "/")
+        if not wall:
+            return ""
+        return f"""
+QFrame#header {{ background: {t['bg']} url("{wall}") repeat-x top left; border-bottom: 2px solid #5fbfbb; }}
+"""
+
+
+def sewing_button(p, x, y, s, color):
+    """A small four-hole button with a thread across it."""
+    p.setBrush(C(color, 235))
+    p.setPen(QPen(C(color, 255).darker(135), 1))
+    p.drawEllipse(QPointF(x, y), s, s)
+    p.setBrush(C("#fff4e0", 230))
+    p.setPen(Qt.PenStyle.NoPen)
+    for dx, dy in ((-0.3, -0.3), (0.3, -0.3), (-0.3, 0.3), (0.3, 0.3)):
+        p.drawEllipse(QPointF(x + dx * s, y + dy * s), s * 0.15, s * 0.15)
+    _line(p, C("#7a5c43", 170), 0.9, x - 0.3 * s, y - 0.3 * s, x + 0.3 * s, y + 0.3 * s)
+
 
 class ItTakesTwo(Skin):
     """A handmade story for two: a torn-paper split of coral and sky blue, buttons, and stitched cards."""
     heading = ("Comfortaa", "Quicksand", "Baloo 2", "Fredoka", "Ubuntu", "Noto Sans")
     veil = (91, 155)
+    cozy = True
     PAIR = ("#e8503a", "#1f7fd6")
 
     def backdrop(self, p, w, h, t, rng):
@@ -500,6 +570,10 @@ class ItTakesTwo(Skin):
         pen = QPen(C(color, 190), 1.4, Qt.PenStyle.CustomDashLine)
         pen.setDashPattern([4, 4])
         _fill(p, rounded_path(body.adjusted(5, 5, -5, -5), max(0, k.radius)), Qt.BrushStyle.NoBrush, pen)
+        inset = 9 + k.radius * 0.3                                        # tiny sewing buttons hold the corners down
+        for n, (x, y) in enumerate(((body.left() + inset, body.top() + inset), (body.right() - inset, body.top() + inset),
+                                    (body.left() + inset, body.bottom() - inset), (body.right() - inset, body.bottom() - inset))):
+            sewing_button(p, x, y, 4.2, (*self.PAIR, "#f2b134", "#67a86b")[(n + k.index) % 4])
 
     def qss(self, t):
         return """
@@ -513,6 +587,7 @@ QFrame#boxed { border: 2px dashed #1f7fd6; }
 class Plast(Skin):
     """A scout camp in the Carpathians: dusk sky, stars, ridges, pines, a campfire, and rope-lashed cards."""
     heading = ("Montserrat", "Oswald", "Ubuntu", "Fira Sans", "Noto Sans")
+    cozy = True
     letter = 1
     veil = (0, 105)
 
@@ -961,6 +1036,7 @@ class LofiKohana(Skin):
     """The supplied late study session: a desk lamp, a violet dusk window and soft rounded cards."""
     heading = ("Comfortaa", "Quicksand", "Nunito", "Ubuntu", "Noto Sans")
     veil = (114, 146)
+    cozy = True
     keep = (0.40, 0.09, 0.57, 0.36)       # her face
 
     def backdrop(self, p, w, h, t, rng):                      # only when the painting is not there
@@ -985,6 +1061,75 @@ def get(theme: dict) -> Skin | None:
     return SKINS.get(theme.get("skin", ""))
 
 
+# ------------------------------------------------------------------------------------------------ icons
+def icon_colors(theme: dict) -> tuple:
+    """(glyph colour or "" for full colour, edge colour) of a world's icons; ("", "") outside worlds."""
+    skin = get(theme)
+    if skin is None:
+        return "", ""
+    glyph = "" if skin.cozy else (skin.icon or theme["primary"])
+    return glyph, skin.icon_edge or glyph or theme["primary"]
+
+
+def monochrome(image: QImage, color: str) -> QImage:
+    """The picture in one colour: its light and shade kept as brightness, its shape as transparency."""
+    src = image.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
+    out = src.convertToFormat(QImage.Format.Format_Grayscale8).convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
+    p = QPainter(out)
+    p.setOpacity(0.35)                                   # lift the shadows: dark parts must stay visible on dark cards
+    p.fillRect(out.rect(), QColor("#ffffff"))
+    p.setOpacity(1)
+    p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Multiply)
+    p.fillRect(out.rect(), QColor(color))
+    p.setCompositionMode(QPainter.CompositionMode.CompositionMode_DestinationIn)
+    p.drawImage(0, 0, src)                               # the shape of the original
+    p.end()
+    return out
+
+
+def framed_icon(picture: QPixmap, size: int, theme: dict, radius: float = 8) -> QPixmap:
+    """A world's icon: in one colour unless the world is cozy, always inside a border of the world's colour."""
+    glyph, edge = icon_colors(theme)
+    pm = QPixmap(size, size)
+    pm.fill(Qt.GlobalColor.transparent)
+    if picture is None or picture.isNull():
+        return pm
+    p = QPainter(pm)
+    p.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.SmoothPixmapTransform)
+    box = QRectF(1, 1, size - 2, size - 2)
+    p.setBrush(C(theme.get("surface", "#000000"), 215))
+    p.setPen(Qt.PenStyle.NoPen)
+    p.drawRoundedRect(box, radius, radius)
+    inner = round(size * 0.74)
+    image = picture.toImage().scaled(inner, inner, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+    if glyph:
+        image = monochrome(image, glyph)
+    p.drawImage(QPointF((size - image.width()) / 2, (size - image.height()) / 2), image)
+    p.setBrush(Qt.BrushStyle.NoBrush)
+    p.setPen(QPen(C(edge, 235), max(1.5, size / 40)))
+    p.drawRoundedRect(box.adjusted(0.5, 0.5, -0.5, -0.5), radius, radius)
+    p.end()
+    return pm
+
+
+def emoji_pixmap(emoji: str, size: int, theme: dict) -> QPixmap:
+    """An emoji drawn once and coloured like the world's other icons (no frame: it sits in a tile)."""
+    pm = QPixmap(size * 2, size * 2)
+    pm.fill(Qt.GlobalColor.transparent)
+    p = QPainter(pm)
+    font = QFont("Segoe UI Emoji")
+    font.setFamilies(["Segoe UI Emoji", "Noto Color Emoji", "Apple Color Emoji"])
+    font.setPixelSize(round(size * 1.6))
+    p.setFont(font)
+    p.drawText(pm.rect(), Qt.AlignmentFlag.AlignCenter, emoji)
+    p.end()
+    glyph, _ = icon_colors(theme)
+    image = pm.toImage()
+    if glyph:
+        image = monochrome(image, glyph)
+    return QPixmap.fromImage(image)
+
+
 _cache: dict = {}
 
 
@@ -1001,6 +1146,10 @@ def backdrop_pixmap(theme: dict, width: int, height: int) -> QPixmap:
         picture = art(theme.get("skin", ""))
         if picture is not None:
             skin = get(theme)
+            if skin.trim:
+                x0, y0, x1, y1 = skin.trim
+                pw, ph = picture.width(), picture.height()
+                picture = picture.copy(round(x0 * pw), round(y0 * ph), round((x1 - x0) * pw), round((y1 - y0) * ph))
             paint_art(painter, picture, width, height, *skin.veil, theme["bg"], skin.keep)
         else:
             get(theme).backdrop(painter, width, height, theme, random.Random(theme.get("skin", "") + ":backdrop"))
