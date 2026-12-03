@@ -30,6 +30,9 @@ UNREADABLE = perms.own_files(_HERE, perms.package_dir("uni", sys.path))
 if any(f.fatal for f in UNREADABLE):
     perms.stop(UNREADABLE)
 
+# this front end can show npm, pnpm and pip; the engine hides them from one that does not say so
+os.environ["UNI_FRONT_END_LANGUAGES"] = "1"
+
 try:
     import uni
     from uni.engine import (actions, addons, appimage, backend, categories, icons, index, news, prefs, themes,  # noqa: F401

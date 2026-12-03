@@ -684,6 +684,8 @@ switch ($Scenario) {
         $uniSource = $env:UNI_SOURCE
         $storeSource = $env:SUNSTORE_SOURCE
         Set-Paths
+        # This process already knows its Start menu; the installer, a child process, resolves it under the new profile.
+        $script:shortcut = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Sunshine Store.lnk'
         Assert-Succeeds (Install-Store) 'installing under a non-ASCII user folder'
         Assert-Installed -Store
         Assert-Succeeds (Install-Store) 'installing again'
