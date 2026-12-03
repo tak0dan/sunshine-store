@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Sunshine Store update check
+Exec=/usr/bin/python3 /usr/lib/sunshine-store/updatecheck.py
+NoDisplay=true
+Terminal=false

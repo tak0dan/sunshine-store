@@ -21,6 +21,10 @@ for _path in (os.environ.get("UNI_PATH"), os.path.join(_HERE, "..", "..", "UNI-p
         sys.path.insert(0, os.path.abspath(_path))
         break
 
+_vendor = os.path.join(_HERE, "vendor")      # the .deb only: textual for a distribution whose own is too old
+if os.path.isdir(_vendor):
+    sys.path.insert(0, _vendor)
+
 # before UNI is imported: an unreadable file would end in a traceback that explains nothing
 UNREADABLE = perms.own_files(_HERE, perms.package_dir("uni", sys.path))
 if any(f.fatal for f in UNREADABLE):

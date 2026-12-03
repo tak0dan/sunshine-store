@@ -18,6 +18,11 @@ main() {
     venv=$data/uni/venv
     app=$data/sunshine-store/app
     bin=$HOME/.local/bin
+    # Termux (Android): the terminal store only. There is no PyQt6 to install there, and no desktop.
+    termux=
+    case ${PREFIX:-} in *com.termux*) termux=1; bin=$PREFIX/bin ;; esac
+    toolkits="PyQt6 textual rich"
+    [ -z "$termux" ] || toolkits="textual rich"
     say() { printf '==> %s\n' "$*"; }
     die() { printf 'error: %s\n' "$*" >&2; exit 1; }
     fetch() {   # fetch ADDRESS FILE
@@ -135,20 +140,22 @@ main() {
         kept=$venv.kept
         mv "$venv" "$kept"
     fi
-    UNI_REF=$uni_ref UNI_EXTRA_PACKAGES="PyQt6 textual rich" UNI_ENGINE_CHECK=$source/src/enginever.py sh "$work/uni.sh"
+    UNI_REF=$uni_ref UNI_EXTRA_PACKAGES=$toolkits UNI_ENGINE_CHECK=$source/src/enginever.py sh "$work/uni.sh"
     [ -x "$venv/bin/python" ] || die "UNI was not installed, so the store cannot be installed either"
     "$venv/bin/python" -c 'import sys; sys.path.insert(0, sys.argv[1]); import enginever, uni
 sys.exit(0 if enginever.satisfies(uni.__version__) else 1)' "$source/src" || die "the installed UNI is older than $need"
 
-    if ! "$venv/bin/python" -c 'import PyQt6.sip, textual, rich' >/dev/null 2>&1; then     # only after an older UNI installer
-        say "Installing the interface toolkits (PyQt6 for the window, textual for the terminal)"
-        "$venv/bin/python" -m pip install --quiet --disable-pip-version-check --upgrade PyQt6 textual rich
+    imports='import textual, rich'
+    [ -n "$termux" ] || imports="import PyQt6.sip; $imports"
+    if ! "$venv/bin/python" -c "$imports" >/dev/null 2>&1; then     # only after an older UNI installer
+        say "Installing the interface toolkits ($toolkits)"
+        "$venv/bin/python" -m pip install --quiet --disable-pip-version-check --upgrade $toolkits
     fi
 
     # PyQt6 brings Qt itself, but Qt uses a few system libraries that a small installation may not have.
     qt_works() { "$venv/bin/python" -c 'from PyQt6 import QtWidgets' >/dev/null 2>&1; }
     missing_xcb() { ! ldconfig -p 2>/dev/null | grep -q 'libxcb-cursor\.so'; }
-    if ! qt_works || missing_xcb; then
+    if [ -z "$termux" ] && { ! qt_works || missing_xcb; }; then
         say "Installing the system libraries the window needs"
         if [ "$(id -u)" = 0 ]; then root=; else root=sudo; fi
         if (: </dev/tty) 2>/dev/null; then tty=/dev/tty; else tty=/dev/stdin; fi
@@ -195,9 +202,14 @@ sys.exit(0 if enginever.satisfies(uni.__version__) else 1)' "$source/src" || die
     for dir in "$store"/app-*; do
         case ${dir##*/} in "${staged##*/}"|"${previous##*/}") ;; *) rm -rf "$dir" ;; esac
     done
-    cp "$source/data/sunshine-store.png" "$data/icons/hicolor/256x256/apps/"
-    sed "s|^Exec=sunshine-store|Exec=$bin/sunshine-store|" "$source/data/sunshine-store.desktop" > "$data/applications/sunshine-store.desktop"
-    printf '#!/bin/sh\nexec "%s" "%s" "$@"\n' "$venv/bin/python" "$app/app.py" > "$bin/sunshine-store"
+    window=$app/app.py
+    if [ -n "$termux" ]; then
+        window=$app/tui.py
+    else
+        cp "$source/data/sunshine-store.png" "$data/icons/hicolor/256x256/apps/"
+        sed "s|^Exec=sunshine-store|Exec=$bin/sunshine-store|" "$source/data/sunshine-store.desktop" > "$data/applications/sunshine-store.desktop"
+    fi
+    printf '#!/bin/sh\nexec "%s" "%s" "$@"\n' "$venv/bin/python" "$window" > "$bin/sunshine-store"
     if [ -f "$app/tui.py" ]; then
         printf '#!/bin/sh\nexec "%s" "%s" "$@"\n' "$venv/bin/python" "$app/tui.py" > "$bin/sunshine-store-tui"
     else                                    # releases up to 0.9: the terminal store was still part of UNI
@@ -205,7 +217,12 @@ sys.exit(0 if enginever.satisfies(uni.__version__) else 1)' "$source/src" || die
     fi
     chmod 755 "$bin/sunshine-store" "$bin/sunshine-store-tui"
     # a restrictive umask or a default ACL (or a run through sudo) must not leave files their user cannot read
-    chmod -R a+rX "$venv/." "$app/." "$data/applications/sunshine-store.desktop" "$data/icons/hicolor/256x256/apps/sunshine-store.png"
+    chmod -R a+rX "$venv/." "$app/."
+    if [ -n "$termux" ]; then
+        say "The terminal store is installed (there is no window on Android yet). Type: sunshine-store"
+        return 0
+    fi
+    chmod a+rX "$data/applications/sunshine-store.desktop" "$data/icons/hicolor/256x256/apps/sunshine-store.png"
     update_check
 
     say "Sunshine Store is installed. Open it from your menu, or type: sunshine-store"

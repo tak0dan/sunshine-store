@@ -1,8 +1,8 @@
 # Sunshine Store
 
-An app store for **Arch, Debian, Fedora and openSUSE** based Linux (and for Windows), built on the
-[UNI package manager](https://github.com/tak0dan/UNI-pkg-manager). One search covers **your distribution's
-repositories** (pacman, apt, dnf or zypper), the **AUR** on Arch, **Flatpak**, **AppImage** and **Snap**, and the same app from several places is shown as one card.
+An app store for **Arch, Debian, Fedora, openSUSE and Void** based Linux and for Windows (in Termux on Android, the
+terminal store), built on the [UNI package manager](https://github.com/tak0dan/UNI-pkg-manager). One search covers
+**your distribution's repositories** (pacman, apt, dnf, zypper, xbps or Termux's pkg), the **AUR** on Arch, **Flatpak**, **AppImage** and **Snap**, and the same app from several places is shown as one card.
 Built for [Sunshine OS](https://github.com/tak0dan).
 
 ![Home](screenshots/store-home.png)
@@ -10,12 +10,13 @@ Built for [Sunshine OS](https://github.com/tak0dan).
 **Website:** [tak0dan.github.io/sunshine-store](https://tak0dan.github.io/sunshine-store/): try the layouts and themes,
 and get the install commands.
 
-## A front end for UNI
-Sunshine Store draws; [**UNI**](https://github.com/tak0dan/UNI-pkg-manager) does the work. Its engine owns the catalogue and
-search, every package source, the queue's commands, the privileged helper, add-ons, widgets, profiles, news, icons and
-the terminal store. The store itself is the window: layouts, themes and the pages that show what the engine offers (and
-the place where future add-ons plug in). Installing the store installs UNI first: on Arch the build produces two
-packages, `uni-pkg` and `sunshine-store`; on Windows the installer sets up UNI and then adds the window.
+## Powered by UNI
+<img src="docs/img/uni-logo.png" width="64" align="left" alt="UNI logo">
+
+Sunshine Store draws; [**UNI**](https://github.com/tak0dan/UNI-pkg-manager), its engine, does the work. UNI owns the
+catalogue and search, every package source, the queue's commands, the privileged helper, add-ons, widgets, profiles, news
+and icons, and it works on its own from the command line (`uni`, `sunstore`). The store is the front end on top: the
+window and the terminal store, with layouts and themes. Installing the store installs UNI first.
 
 ## Widgets
 The **Widgets** page lists what your desktop offers and switches it:
@@ -84,6 +85,19 @@ On Arch the package brings `python-textual` with it.
 | An app | Add-ons |
 |---|---|
 | ![Terminal: app details](screenshots/tui-detail.png) | ![Terminal: add-ons](screenshots/tui-addons.png) |
+
+## New in 0.11
+- **One line installs it**: it looks at your system and tools, says what it will do, and asks. Pinned to the release.
+- **`.deb` and `.rpm` packages** on the release page, and the Windows setup program.
+- **UNI has a logo.**
+
+## New in 0.10
+- The **terminal store is part of Sunshine Store** (`sunshine-store-tui`).
+- Files that cannot be read because of their permissions are **named and explained** instead of crashing the store.
+- **Full-resolution world backgrounds** and a new **Lofi Kohana** world.
+- Outside Arch, a **daily check** tells you about new releases; installers keep the previous version working if an update
+  fails.
+- **Void Linux** support. Needs UNI 0.6.0.
 
 ## New in 0.9
 - **Gaming layout, rebuilt** like a gaming browser's start page: a thin icon bar, a **speed dial**, and a corner with
@@ -178,22 +192,63 @@ On Arch the package brings `python-textual` with it.
 
 ## Install
 
+**Linux, and Android in Termux**:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/tak0dan/sunshine-store/v0.11.0/bootstrap.sh | sh
+```
+
+(`wget -qO- ... | sh` works too.)
+
 **Windows 10 / 11** (PowerShell, no administrator rights):
 
 ```powershell
-irm https://raw.githubusercontent.com/tak0dan/sunshine-store/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/tak0dan/sunshine-store/v0.11.0/bootstrap.ps1 | iex
 ```
 
-**Arch Linux and its derivatives**: `yay -S sunshine-store` (the AUR package is updated at each release)
+The two lines are separate because no one script is both a POSIX shell script and PowerShell. Each one is **pinned to a
+release tag**, looks at the system and the tools it has, says what it is going to do and asks before it does it
+(`SUNSTORE_YES=1` for unattended installs). A download that was cut off runs nothing.
 
-**Debian, Ubuntu, Fedora, openSUSE and their derivatives** (run it again to update):
+| System | What the line does |
+|---|---|
+| Arch and derivatives | installs `sunshine-store` from the AUR with paru or yay, or with `git` and `makepkg` if you have neither (the AUR provides its current release) |
+| Debian, Ubuntu, Fedora, openSUSE, Void | installs what the installer itself needs, then runs this release's `install.sh`: the store goes into your home folder, and your package manager asks before adding Python and the like |
+| Android (Termux) | the **terminal store only**; there is no window or mobile interface yet |
+| Windows | runs this release's `install.ps1`, which installs Python if it is missing |
+| macOS | **not supported yet**: the script says so and changes nothing |
+
+Prefer your AUR helper on Arch directly: `yay -S sunshine-store`.
+
+### Packages from the release page
+Each file comes with a `.sha256` (`sha256sum -c FILE.sha256`). They are **not signed**.
+
+- **Debian 13, Ubuntu 24.04**: `sudo apt install ./uni-pkg_*_all.deb ./sunshine-store_*_all.deb`. The distribution's
+  PyQt6, rich and rapidfuzz are used. One library, [textual](https://github.com/Textualize/textual) (MIT), is shipped
+  inside the package because Ubuntu 24.04's is too old; it was downloaded and checksum-checked when the package was
+  built. Installing the package downloads nothing by itself.
+- **Fedora**: `sudo dnf install ./uni-pkg-*.rpm ./sunshine-store-*.rpm`, taking the files for your release (`fc44`,
+  `fc45`).
+- **Windows**: `SunshineStoreSetup.exe` installs and updates: run it again to update, `--check` only looks, `--repair`
+  reinstalls. It asks before it changes anything (`--yes --quiet` for unattended use). It fetches the newest release's
+  `install.ps1`. The program is **not code-signed**, so Windows SmartScreen will warn. Build it yourself with
+  `sh windows/updater/build.sh` (Docker or Podman).
+
+A packaged store looks for a newer release at each login and tells you; you update by installing the newer packages
+(*Update* in the window points you to the release page). If you installed with the one line before, remove that copy
+first, or it keeps taking precedence. This leaves your settings and installed apps:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/tak0dan/sunshine-store/main/install.sh | sh
+systemctl --user disable --now sunshine-store-update.timer 2>/dev/null
+rm -rf ~/.local/share/sunshine-store/app* ~/.local/share/uni ~/.local/bin/uni ~/.local/bin/uni-cli ~/.local/bin/sunstore \
+  ~/.local/bin/sunshine-store* ~/.local/share/applications/sunshine-store.desktop \
+  ~/.config/autostart/sunshine-store-update.desktop ~/.config/systemd/user/sunshine-store-update.*
 ```
 
-Installing and updating go from release tags only, never go back to an older release by themselves, and
-switch to the new version only when it is ready.
+Removing the packages (`apt remove` / `dnf remove sunshine-store uni-pkg`) leaves your settings and what you installed
+through the store.
+
+To build the packages: `sh tools/build-packages.sh ../UNI-pkg-manager` (Docker or Podman; a checkout of the UNI release).
 
 **Update check.** Outside Arch (where your AUR helper does it) the store looks once a day for a newer
 release tag and tells you; you update with the button in the store. It is a systemd user timer
@@ -202,12 +257,6 @@ on Windows. It never installs anything by itself. Turn it off with the setting "
 the installer with `SUNSTORE_NO_UPDATE_CHECK=1` (remembered for later updates; `=0` brings it back).
 On Linux, remove it by hand with `systemctl --user disable --now sunshine-store-update.timer` or by deleting
 `~/.config/autostart/sunshine-store-update.desktop`.
-
-**Windows installer as a program.** `SunshineStoreSetup.exe` installs and updates: run it again to update,
-`--check` only looks, `--repair` reinstalls. It asks before it changes
-anything (`--yes --quiet` for unattended use). It fetches the newest release's `install.ps1`, which installs
-Python if it is missing. The program is **not code-signed**, so Windows SmartScreen will warn. Build it
-yourself with `sh windows/updater/build.sh` (Docker or Podman).
 
 After changing themes, layouts or screenshots, rebuild the website with `python3 tools/build-site.py`.
 From source: install [UNI](https://github.com/tak0dan/UNI-pkg-manager) first, then `sudo make install` here.

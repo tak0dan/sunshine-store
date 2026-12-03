@@ -1,0 +1,75 @@
+# Builds SunshineStoreSetup.exe on Windows and runs it for real. The program installs the newest PUBLISHED
+# release (it downloads that tag's install.ps1), so the install steps test the program, not this branch's store.
+name: Windows setup program
+on:
+  workflow_dispatch:
+  push:
+    branches: ['dev/**']
+    paths: ['windows/**', '.github/workflows/windows-setup-exe.yml']
+permissions:
+  contents: read
+jobs:
+  exe:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - run: git config --global core.autocrlf false      # gofmt and a reproducible build need the files as committed
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: '1.27.4', cache: false }      # the same as windows/updater/build.sh
+      - name: Test and build
+        shell: pwsh
+        working-directory: windows/updater
+        env: { CGO_ENABLED: '0', GOTOOLCHAIN: local, GOFLAGS: -buildvcs=false }
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          if (gofmt -l .) { throw 'gofmt: files are not formatted' }
+          go vet ./...
+          go test ./...
+          New-Item -ItemType Directory -Force ..\..\dist | Out-Null
+          go build -trimpath '-ldflags=-s -w -buildid=' -o ..\..\dist\SunshineStoreSetup.exe .
+          $hash = (Get-FileHash -Algorithm SHA256 ..\..\dist\SunshineStoreSetup.exe).Hash.ToLower()
+          "$hash  SunshineStoreSetup.exe" | Set-Content -Encoding ascii ..\..\dist\SunshineStoreSetup.exe.sha256
+          Write-Host "$hash  (windows/updater/build.sh on Linux should print the same)"
+      - name: On a fresh machine --check reports work and changes nothing
+        shell: pwsh
+        run: |
+          & .\dist\SunshineStoreSetup.exe --check
+          if ($LASTEXITCODE -ne 10) { throw "--check gave $LASTEXITCODE, expected 10" }
+          if (Test-Path "$env:LOCALAPPDATA\sunshine-store\app") { throw '--check installed something' }
+          exit 0
+      - name: Saying no changes nothing
+        shell: pwsh
+        run: |
+          'n' | & .\dist\SunshineStoreSetup.exe --quiet
+          if ($LASTEXITCODE) { throw "declining gave $LASTEXITCODE" }
+          if (Test-Path "$env:LOCALAPPDATA\sunshine-store\app") { throw 'declining installed something' }
+      - name: Install
+        shell: pwsh
+        run: |
+          & .\dist\SunshineStoreSetup.exe --yes --quiet
+          if ($LASTEXITCODE) { throw "install gave $LASTEXITCODE" }
+          foreach ($file in "$env:LOCALAPPDATA\sunshine-store\app\app.py", "$env:LOCALAPPDATA\uni\bin\sunshine-store.cmd") {
+            if (-not (Test-Path $file)) { throw "missing $file" }
+          }
+          & "$env:LOCALAPPDATA\uni\bin\sunshine-store-tui.cmd" --help
+          if ($LASTEXITCODE) { throw 'the installed terminal store does not start' }
+      - name: Then it is up to date, and --repair reinstalls
+        shell: pwsh
+        run: |
+          & .\dist\SunshineStoreSetup.exe --check
+          if ($LASTEXITCODE) { throw "--check after installing gave $LASTEXITCODE" }
+          & .\dist\SunshineStoreSetup.exe --repair --yes --quiet
+          if ($LASTEXITCODE) { throw "--repair gave $LASTEXITCODE" }
+      - if: always()
+        shell: pwsh                  # the env context of an expression does not hold the runner's own LOCALAPPDATA
+        run: Copy-Item "$env:LOCALAPPDATA\sunshine-store\install.log" dist\ -ErrorAction SilentlyContinue; exit 0
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SunshineStoreSetup
+          path: |
+            dist/SunshineStoreSetup.exe*
+            dist/install.log
+          if-no-files-found: ignore

@@ -60,7 +60,8 @@ SRC_NAME = {"msstore": "MS Store", "winget": "winget", "addon": "KDE Store", "au
 SRC_KIND = {"msstore": "Microsoft Store app", "winget": "Windows app", "aur": "AUR package", "pacman": "Arch package", "apt": "Debian package", "dnf": "RPM package", "zypper": "openSUSE package", "xbps": "Void package", "pkg": "Termux package", "flatpak": "Flatpak app", "appimage": "AppImage", "snap": "Snap", "wine": "Windows app",
             "paru": "AUR package", "yay": "AUR package", "nix": "Nix package", "brew": "Homebrew package", "choco": "Chocolatey package",
             "scoop": "Scoop package", "addon": "KDE Store add-on", "npm": "npm package", "pnpm": "npm package", "pip": "Python package"}
-VERSION = "0.10.0"
+VERSION = "0.11.0"
+SYSTEM_COPY = os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "packaged"))      # a .deb or .rpm
 # the distribution's own manager on this computer ("" on Windows), and every kind there is
 NATIVE = system.native()
 NATIVE_SOURCES = system.NATIVE_SOURCES
@@ -4494,6 +4495,10 @@ class Store(QWidget):
         spawn(appupdate.check, VERSION, on_done=done)
 
     def update_app(self, found):
+        if found.channel == "github" and SYSTEM_COPY:      # the per-user installer would only add a second copy
+            QMessageBox.information(self, "Sunshine Store", f"Sunshine Store {found.version} is out. This copy is "
+                                    f"installed for the whole system: install the new .deb or .rpm from\n{found.page}")
+            return
         argv = appupdate.command(found)
         if not argv:
             QMessageBox.information(self, "Sunshine Store", "Updating from the AUR needs paru or yay.\n"
