@@ -29,7 +29,13 @@ install:
 	install -Dm644 data/sunshine-store.desktop $(DESTDIR)$(PREFIX)/share/applications/sunshine-store.desktop
 	install -Dm644 data/sunshine-store.png     $(DESTDIR)$(PREFIX)/share/icons/hicolor/256x256/apps/sunshine-store.png
 
+# What only the .deb and .rpm add: the update check at each login (the installers set up their own) and
+# the mark that tells the window to point at the release page instead of installing a second copy.
+package-extras:
+	install -Dm644 packaging/sunshine-store-update.desktop $(DESTDIR)/etc/xdg/autostart/sunshine-store-update.desktop
+	install -Dm644 /dev/null $(LIB)/packaged
+
 test:
 	UNI_PATH=$(abspath $(UNI_DIR)) QT_QPA_PLATFORM=offscreen python3 -m unittest discover tests
 
-.PHONY: install test
+.PHONY: install package-extras test
