@@ -16,7 +16,8 @@
 # keeps it from being set up, now and on later updates ('0' sets it up again).
 # The new version is prepared first and switched in at the end, so a failed installation leaves
 # the previous one in place. Log: %LOCALAPPDATA%\sunshine-store\install.log
-# $env:UNI_CLOSE_WAIT: seconds to wait for you to close the running store (default 60).
+# $env:UNI_CLOSE_WAIT: seconds to wait for you to close the running store (default 60); after that
+# it is closed for you, unless $env:UNI_NO_FORCE_CLOSE is 1.
 #
 # This file must stay pure ASCII and must never call `exit` (it runs through `irm | iex`).
 
@@ -164,10 +165,23 @@
         if ($env:UNI_CLOSE_WAIT -match '^\d{1,4}$') { $limit = [int]$env:UNI_CLOSE_WAIT }
         $clock = [Diagnostics.Stopwatch]::StartNew()
         $told = $false
+        $forced = $false
         while ($true) {
             $running = @(Get-BlockingProcess)
             if ($running.Count -eq 0) { return }
             if ($clock.Elapsed.TotalSeconds -ge $limit) {
+                # Our own programs: closing them is what the person was asked to do. A window gets the
+                # chance to close by itself first; what is left after that is stopped.
+                if ($env:UNI_NO_FORCE_CLOSE -ne '1' -and -not $forced) {
+                    $forced = $true
+                    $ids = @($running | ForEach-Object { if ($_ -match 'process (\d+)\]$') { [int]$Matches[1] } })
+                    Write-Note "Still running after $limit seconds. Closing: $($running -join '; ')"
+                    foreach ($id in $ids) { try { [void](Get-Process -Id $id -ErrorAction Stop).CloseMainWindow() } catch { } }
+                    Start-Sleep -Seconds 5
+                    foreach ($id in $ids) { try { Stop-Process -Id $id -Force -ErrorAction Stop; Write-Log "stopped process $id" } catch { } }
+                    Start-Sleep -Seconds 2
+                    continue
+                }
                 throw "Close these programs, then run the installer again: $($running -join '; ')."
             }
             if (-not $told) {
