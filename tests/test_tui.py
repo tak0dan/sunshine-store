@@ -9,7 +9,7 @@ from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UNI = os.path.abspath(os.environ.get("UNI_PATH") or os.path.join(ROOT, "..", "UNI-pkg-manager"))
-sys.path[:0] = [os.path.join(ROOT, "src"), UNI]
+sys.path[:0] = [os.path.join(ROOT, "src"), UNI, os.path.join(ROOT, "tests")]
 # The catalogue fixtures live with the engine. Loaded by path: both projects have a "tests" folder.
 _spec = importlib.util.spec_from_file_location("uni_catalogue_fixtures", os.path.join(UNI, "tests", "test_catalogue.py"))
 T = importlib.util.module_from_spec(_spec)
@@ -28,6 +28,8 @@ class Tui(unittest.TestCase):
         self.dir = T.fresh_env(self)
         cfg = tempfile.mkdtemp(prefix="sstore-tui-")
         T.index.refresh(lambda m: None, source_list=T.sources(), enrich=False)
+        import isolated
+        isolated.isolate(self)
         import tui
         self.tui = tui
         real = tui.bk.CONFIG_PATH
@@ -62,11 +64,20 @@ class Tui(unittest.TestCase):
             self.assertTrue(await self.settle(app, pilot, lambda: app.rows.get("search")))
             await pilot.press("a")
             self.assertEqual(len(app.queue), 1)
-            self.assertEqual(len(self.tui.bk.load_config()["queue"]), 1)
+            self.assertEqual(len(self.tui.ops.entries()), 1)
+
+            def run(argv, title):
+                ran.append(argv)
+                return 0, []
             # the top result may be an AUR package: planning it needs a helper, which a CI machine lacks
             with mock.patch.object(self.tui.actions, "aur_helper", return_value="paru"), \
-                    mock.patch.object(app, "hand_over", side_effect=lambda s, **k: (ran.extend(s) or [c for x in s for c in x.changes], 0)):
+                    mock.patch.object(app, "hand_over", side_effect=lambda work: work(run)):
                 app.apply_queue()
+                self.assertTrue(await self.settle(app, pilot, lambda: isinstance(app.screen, self.tui.Confirm)))
+                self.assertEqual(ran, [], "nothing runs before the summary is confirmed")
+                await pilot.pause()
+                await pilot.click("#yes")
+                self.assertTrue(await self.settle(app, pilot, lambda: not app.queue))
             self.assertEqual(app.queue, [])
         self.drive(steps)
         self.assertTrue(ran)
@@ -104,9 +115,14 @@ class Tui(unittest.TestCase):
     def test_failed_steps_stay_queued(self):
         async def steps(app, pilot):
             app.enqueue(self.tui.actions.Change("pacman", "a", "a"))
-            with mock.patch.object(app, "hand_over", return_value=([], 1)):
+            with mock.patch.object(app, "hand_over", side_effect=lambda work: work(lambda argv, title: (1, ["no"]))):
                 app.apply_queue()
+                self.assertTrue(await self.settle(app, pilot, lambda: isinstance(app.screen, self.tui.Confirm)))
+                await pilot.pause()
+                await pilot.click("#yes")
+                self.assertTrue(await self.settle(app, pilot, lambda: self.tui.ops.history_entries()))
             self.assertEqual(len(app.queue), 1)
+            self.assertEqual(self.tui.ops.entries()[0].state, "failed")
         self.drive(steps)
 
     def test_every_tab_opens_and_order_can_change(self):
@@ -114,8 +130,10 @@ class Tui(unittest.TestCase):
             from textual.widgets import TabbedContent, OptionList
             tabs = app.query_one("#tabs", TabbedContent)
             with mock.patch.object(app, "load_addons"), mock.patch.object(self.tui.bk, "list_installed", return_value=[]), \
-                    mock.patch.object(self.tui.bk, "list_updates", return_value={}):
-                for name in ("explore", "search", "installed", "updates", "queue", "addons", "news", "favourites", "profiles", "settings"):
+                    mock.patch.object(self.tui.ops, "check_updates", return_value=self.tui.ops.Updates([], [], [], [])), \
+                    mock.patch.object(self.tui.ops, "upkeep_sources", return_value=[]), \
+                    mock.patch.object(self.tui.ops, "leftovers", return_value=([], 0)):
+                for name in ("explore", "search", "installed", "updates", "queue", "history", "upkeep", "addons", "news", "favourites", "profiles", "settings"):
                     tabs.active = name
                     await pilot.pause()
             second = app.order[1]

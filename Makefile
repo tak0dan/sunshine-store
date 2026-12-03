@@ -16,6 +16,9 @@ install:
 	install -Dm644 src/mobile_ui.py   $(LIB)/mobile_ui.py
 	install -Dm644 src/gestures.py    $(LIB)/gestures.py
 	install -Dm644 src/nav.py        $(LIB)/nav.py
+	install -Dm644 src/ops.py        $(LIB)/ops.py
+	install -Dm644 src/ops_ui.py     $(LIB)/ops_ui.py
+	install -Dm644 src/ops_tui.py    $(LIB)/ops_tui.py
 	install -Dm644 src/system_lang.py $(LIB)/system_lang.py
 	install -Dm644 src/term_theme.py $(LIB)/term_theme.py
 	install -Dm644 src/perms.py      $(LIB)/perms.py

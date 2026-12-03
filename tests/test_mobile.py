@@ -54,7 +54,8 @@ class Window(U.UiLive):
         A.set_layout(cfg)
         self.addCleanup(A.set_layout, {"layout": "modern"})
         # nothing outside the fixtures: no look at this computer's updates, nothing fetched
-        for owner, name, value in ((A.bk, "list_updates", {}), (A.addons, "browse", ([], 0))):
+        for owner, name, value in ((A.ops, "check_updates", A.ops.Updates([], [], [], [])), (A.ops, "upkeep_sources", []),
+                                   (A.ops, "leftovers", ([], 0)), (A.addons, "browse", ([], 0))):
             patch = mock.patch.object(owner, name, return_value=value)
             patch.start()
             self.addCleanup(patch.stop)
@@ -101,7 +102,7 @@ class Window(U.UiLive):
         self.assert_fits("results")
         s.open_app(s.results.findChildren(self.A.Row)[0].app)
         self.assert_fits("detail")
-        for page in ("home", "installed", "updates", "queue", "addons", "widgets", "windows", "settings"):
+        for page in ("home", "installed", "updates", "queue", "history", "upkeep", "addons", "widgets", "windows", "settings"):
             s.go(page)
             self.assert_fits(page)
         for key in s.settings.pages:

@@ -3,6 +3,7 @@ manager, in a GNOME Software layout with its own themes."""
 from __future__ import annotations
 
 import codecs
+import collections
 import dataclasses
 import json
 import datetime
@@ -44,6 +45,8 @@ import gestures  # noqa: E402
 import mobile  # noqa: E402
 import mobile_ui  # noqa: E402
 import nav  # noqa: E402
+import ops  # noqa: E402
+import ops_ui  # noqa: E402
 import perms  # noqa: E402
 import system_lang  # noqa: E402
 import term_theme  # noqa: E402
@@ -1045,6 +1048,7 @@ class TerminalPanel(Panel):
         self.setMinimumHeight(150)
         self.reader = None
         self.stopped = False
+        self.output = collections.deque(maxlen=ops_ui.OUTPUT_LIMIT)   # of the last command, for the history
         self._cb = None
         self._fmt = QTextCharFormat()
         self._reset_fmt()
@@ -1241,7 +1245,13 @@ class TerminalPanel(Panel):
             self.reader = None
             return False
         decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
-        self.reader.data.connect(lambda b: self.feed(decoder.decode(b)))
+        self.output.clear()
+
+        def heard(data):
+            text = decoder.decode(data)
+            self.output.append(text)
+            self.feed(text)
+        self.reader.data.connect(heard)
         self.reader.ended.connect(self._ended)
         self.reader.start()
         self.stop_btn.setEnabled(True)
@@ -1745,9 +1755,9 @@ class Detail(QWidget):
         outer.addWidget(head)
 
 
-        tabs = FlowRow()                       # wraps in a narrow window
-        self.tab_btns = []
-        for i, name in enumerate(("Overview", "Related versions", "Related software", "Details")):
+        tabs = self.tab_row = FlowRow()        # wraps in a narrow window
+        self.tab_btns, self.extra_tabs = [], []
+        for i, name in enumerate(("Overview", "Related versions", "Related software", "Details", "", "")):
             t = QPushButton(name)
             t.setObjectName("pill")
             t.setCheckable(True)
@@ -1793,6 +1803,11 @@ class Detail(QWidget):
         self.rm.setVisible(p.installed)
         self.sync_queue()
         self.sync_heart()
+        self.extra_tabs = ops_ui.detail_tabs(p)
+        for n, button in enumerate(self.tab_btns[4:]):
+            button.setVisible(n < len(self.extra_tabs))
+            button.setText(self.extra_tabs[n][0] if n < len(self.extra_tabs) else "")
+        self.tab_row.resizeEvent(None)                          # the new names have new widths
         self.tab(0)
         if p.source == "winget":
             spawn(bk.live_winget, p.name, on_done=lambda r, p=p: self.live(p, r))
@@ -1859,12 +1874,21 @@ class Detail(QWidget):
         else:
             self.store.run(self.pkg)
 
+    def tab_named(self, name):
+        for n, (title, _build) in enumerate(self.extra_tabs):
+            if title == name:
+                self.tab(4 + n)
+
     def tab(self, i):
         self._idx = i
         for j, t in enumerate(self.tab_btns):
             t.setChecked(j == i)
         self.body.clear()
+        self.body.turn = getattr(self.body, "turn", 0) + 1       # an answer for the tab left behind is dropped
         p, a = self.pkg, self.app
+        if i >= 4:
+            self.extra_tabs[i - 4][1](self.store, self.body, p)
+            return
         if i == 0:
             self.body.v.addWidget(lbl(p.desc or "No description available.", "dim", wrap=True))
             if p.cats:
@@ -3211,6 +3235,7 @@ class Store(QWidget):
         super().__init__()
         layouts_ui.init(sys.modules[__name__])
         mobile_ui.init(sys.modules[__name__])
+        ops_ui.init(sys.modules[__name__])
         self.setWindowTitle("Sunshine Store")
         if not bk.WINDOWS:
             self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
@@ -3227,7 +3252,7 @@ class Store(QWidget):
         self._home_data, self._news_busy = None, False
 
         self.chain = None                           # the steps being run, if any
-        self.queue = [actions.Change(**c) for c in self.cfg.get("queue", []) if isinstance(c, dict)]
+        ops_ui.load_queue(self)                      # UNI's queue, shared with `uni queue`
         icon_service().download = self.cfg.get("fetch_icons", True)
 
         shell = QHBoxLayout(self)
@@ -3268,9 +3293,11 @@ class Store(QWidget):
         self.switch_box.setContentsMargins(4, 4, 4, 4)
         self.switch_box.setSpacing(2)
         views = [("home", "🧭", "Explore"), ("installed", "✔", "Installed"), ("updates", "⬆", "Updates"), ("addons", "✨", "Add-ons"),
-                 ("widgets", "🧩", "Widgets")]
+                 ("widgets", "🧩", "Widgets"),
+                 ("history", "🕘", "History")]
         if not bk.WINDOWS:
             views.append(("windows", "🪟", "Windows"))     # running Windows programs with Wine
+            views.append(("upkeep", "🧹", "Upkeep"))
         self.views, self.update_count, self.nav = views, 0, {}
         self._updates_known, self.gx_corner = False, None
         for key, _emoji, _label in views:
@@ -3349,6 +3376,7 @@ class Store(QWidget):
         self.installed_page = Page()
         self.updates_page = Page()
         self.queue_page = Page()
+        self.history_page, self.upkeep_page = Page(), Page()
         self.category_page = Page()
         self.windows_page = WindowsPage(self)
         self.addons_page = AddonsPage(self)
@@ -3358,6 +3386,7 @@ class Store(QWidget):
         self.detail = Detail(self)
         self.detail.back.connect(self.go_back)
         for w in (self.welcome, self.home, self.results, self.installed_page, self.windows_page, self.updates_page, self.queue_page,
+                  self.history_page, self.upkeep_page,
                   self.category_page, self.addons_page, self.widgets_page, self.addon_detail, self.settings, self.detail):
             self.stack.addWidget(w)
         self.stack.currentChanged.connect(self.page_changed)
@@ -3730,18 +3759,8 @@ class Store(QWidget):
         self.visited(self.addon_detail, ("addon", addon))
 
     def run_changes(self, changes, after=None):
-        def done(failed):
-            self.toast("Done." if not failed else "That did not work. The terminal below shows what happened.")
-            if after:
-                after()
-        try:
-            steps = actions.plan(changes, self.cfg.get("remember_auth", True))
-        except ValueError as exc:       # a source that refuses says why
-            self.toast(str(exc))
-            return
-        self.run_steps(steps, done)
+        ops_ui.run_changes(self, changes, (lambda _result: after()) if after else None)
 
-    # ---- catalog
     def refresh_catalog(self, first=False, quiet=False):
         if self._building:
             return
@@ -3842,7 +3861,8 @@ class Store(QWidget):
         self.pill_w.hide()
         self.toast("")
         pages = {"home": self.home, "installed": self.installed_page, "windows": self.windows_page, "updates": self.updates_page,
-                 "addons": self.addons_page, "widgets": self.widgets_page, "queue": self.queue_page}
+                 "addons": self.addons_page, "widgets": self.widgets_page, "queue": self.queue_page,
+                 "history": self.history_page, "upkeep": self.upkeep_page}
         page = pages.get(key, self.settings)
         self.visited(page, ("go", key if key in pages else "settings"))
         if key == "home":
@@ -3866,6 +3886,12 @@ class Store(QWidget):
         elif key == "queue":
             self.stack.setCurrentWidget(self.queue_page)
             self.build_queue()
+        elif key == "history":
+            self.stack.setCurrentWidget(self.history_page)
+            ops_ui.build_history(self)
+        elif key == "upkeep":
+            self.stack.setCurrentWidget(self.upkeep_page)
+            ops_ui.build_upkeep(self)
         else:
             self.settings.refresh_summary()
             self.stack.setCurrentWidget(self.settings)
@@ -4056,11 +4082,6 @@ class Store(QWidget):
         spawn(bk.category_apps, iid, sub, 90, on_done=done)
 
     # ---- the queue
-    def save_queue(self):
-        self.cfg["queue"] = [dataclasses.asdict(c) for c in self.queue]
-        bk.save_config(self.cfg)
-        self.sync_queue_button()
-
     def offer_apps(self, profile_name, missing, foreign):
         note = f" {foreign} come from sources this system does not have." if foreign else ""
         if not missing:
@@ -4075,11 +4096,8 @@ class Store(QWidget):
 
     def queue_apps(self, apps):
         have = {c.key for c in self.queue}
-        for a in apps:
-            change = actions.Change(a["source"], a["ref"], a["label"])
-            if change.key not in have:
-                self.queue.append(change)
-        self.save_queue()
+        self.change_queue(ops.add, [actions.Change(a["source"], a["ref"], a["label"]) for a in apps
+                                    if (a["source"], a["ref"]) not in have])
         self.go("queue")
 
     def sync_queue_button(self):
@@ -4089,6 +4107,25 @@ class Store(QWidget):
         self.queue_nav.style().unpolish(self.queue_nav)
         self.queue_nav.style().polish(self.queue_nav)
 
+    def sync_queue(self):
+        """The queue changed, here or through `uni queue`: read it again and redraw what shows it."""
+        ops_ui.load_queue(self)
+        self.sync_queue_button()
+        if self.stack.currentWidget() is self.queue_page:
+            self.build_queue()
+        elif self.stack.currentWidget() is self.detail:
+            self.detail.sync_queue()
+
+    def change_queue(self, change, what) -> bool:
+        """ops.add or ops.drop. False, with the reason shown, when the queue cannot be written."""
+        try:
+            change(self.cfg, what, bk.save_config)
+        except ops.ERRORS as exc:
+            self.toast(str(exc))
+            return False
+        self.sync_queue()
+        return True
+
     def is_queued(self, pkg) -> bool:
         key = actions.change_for(pkg).key
         return any(c.key == key for c in self.queue)
@@ -4096,125 +4133,22 @@ class Store(QWidget):
     def toggle_queue(self, pkg, remove=False):
         change = actions.change_for(pkg, remove)
         if any(c.key == change.key for c in self.queue):
-            self.queue = [c for c in self.queue if c.key != change.key]
-            self.toast("Taken out of the queue: " + change.label)
-        else:
-            self.queue.append(change)
+            if self.change_queue(ops.drop, {change.key}):
+                self.toast("Taken out of the queue: " + change.label)
+        elif self.change_queue(ops.add, [change]):
             self.toast(f"Queued: {change.verb.lower()} {change.label}. Open the queue to apply everything at once.")
-        self.save_queue()
 
     def unqueue(self, keys):
-        self.queue = [c for c in self.queue if c.key not in keys]
-        self.save_queue()
-        if self.stack.currentWidget() is self.queue_page:
-            self.build_queue()
+        self.change_queue(ops.drop, set(keys))
 
     def build_queue(self):
-        pg = self.queue_page
-        pg.clear()
-        pg.heading("Queue", "Collect what you want to change, then apply it in one go. " + (
-            "Windows may ask for permission for each installer." if bk.WINDOWS else
-            "Packages that need your password are installed together, so you are asked once for them."))
-        if not self.queue:
-            pg.message("Nothing is queued.\nPress + next to an app, or “Add to queue” on its page.")
-            pg.end()
-            return
-        bar = QHBoxLayout()
-        apply = QPushButton(f"Apply {len(self.queue)} change" + ("s" if len(self.queue) > 1 else ""))
-        apply.setObjectName("primary")
-        apply.clicked.connect(self.apply_queue)
-        clear = QPushButton("Clear")
-        clear.setObjectName("danger")
-        clear.clicked.connect(lambda: self.unqueue({c.key for c in self.queue}))
-        bar.addWidget(apply)
-        bar.addWidget(clear)
-        bar.addStretch(1)
-        pg.v.addLayout(bar)
-        box = QFrame()
-        box.setObjectName("boxed")
-        v = QVBoxLayout(box)
-        v.setContentsMargins(16, 10, 12, 10)
-        for change in self.queue:
-            line = QHBoxLayout()
-            verb = lbl(change.verb)
-            verb.setFixedWidth(70)
-            verb.setStyleSheet(f"font-weight: 700; color: {DANGER if change.remove else GREEN};")
-            line.addWidget(verb)
-            line.addWidget(lbl(change.label, "h3"))
-            line.addWidget(lbl(f"{SRC_NAME[change.source]}  ·  {change.ref}", "muted"), 1)
-            x = QPushButton("✕")
-            x.setObjectName("round")
-            x.setToolTip("Take out of the queue")
-            x.clicked.connect(lambda _, k=change.key: self.unqueue({k}))
-            line.addWidget(x)
-            v.addLayout(line)
-        pg.v.addWidget(box)
-        try:
-            steps = actions.plan(self.queue, self.cfg.get("remember_auth", True))
-            pg.v.addSpacing(10)
-            pg.v.addWidget(lbl(f"What will run  ·  {len(steps)} command" + ("s" if len(steps) != 1 else ""), "h3"))
-            pg.v.addWidget(CopyBox("\n".join(shlex.join(step.argv) for step in steps), self))
-        except ValueError as exc:
-            pg.v.addWidget(lbl(str(exc), "muted", wrap=True))
-            apply.setEnabled(False)
-        pg.end()
+        ops_ui.build_queue(self)
 
     def apply_queue(self):
-        try:
-            steps = actions.plan(self.queue, self.cfg.get("remember_auth", True))
-        except ValueError as exc:
-            self.toast(str(exc))
-            return
+        ops_ui.apply_queue(self)
 
-        def done(failed):
-            self.toast("The queue is done." if not failed else "Not everything worked. What is left stays in the queue; see the terminal.")
-            if self.stack.currentWidget() is self.queue_page:
-                self.build_queue()
-        self.run_steps(steps, done, stop_on_error=True,
-                       step_done=lambda step: self.unqueue({c.key for c in step.changes}))
-
-    # ---- running steps one after another, each started directly by the store
-    def run_steps(self, steps, on_done, stop_on_error=True, step_done=None) -> bool:
-        if self.term.busy or self.chain is not None:
-            self.toast("Another task is running in the terminal. Wait for it or press Stop there.")
-            self.term_btn.setChecked(True)
-            return False
-        if not steps:
-            self.toast("There is nothing to run.")
-            return False
-        if self.cfg.get("auto_terminal", True):
-            self.term_btn.setChecked(True)
-        self.chain = list(steps)
-        failed = []
-
-        def finish():
-            self.chain = None
-            bk.refresh_installed()
-            on_done(failed)
-
-        def next_step():
-            if not self.chain:
-                finish()
-                return
-            step = self.chain.pop(0)
-            if not self.term.run(step.argv, step.title, on_finished=lambda code: ended(step, code)):
-                failed.append(step)
-                finish()
-                return
-            self.toast(step.title + "…")
-
-        def ended(step, code):
-            if code == 0 or code in step.ok_codes:
-                if step_done:
-                    step_done(step)
-            else:
-                failed.append(step)
-                if stop_on_error or self.term.stopped:
-                    self.chain.clear()
-            next_step()
-
-        next_step()
-        return True
+    def confirm(self, title: str, text: str, yes: str = "Run") -> bool:
+        return ops_ui.confirm(self, title, text, yes)
 
     def build_installed(self):
         pg = self.installed_page
@@ -4244,48 +4178,15 @@ class Store(QWidget):
         pg.end()
 
     def build_updates(self):
-        pg = self.updates_page
-        pg.clear()
-        pg.heading("Updates", UPDATE_TEXT, "KEEP IT FRESH")
-        b = QPushButton("⟳  Update everything now")
-        b.setObjectName("primary")
-        b.setFixedWidth(280)
-        b.clicked.connect(self.full_update)
-        pg.v.addWidget(b, 0, Qt.AlignmentFlag.AlignLeft)
-        pg.v.addSpacing(8)
-        pg.v.addWidget(lbl("Checking what can be updated…", "muted"))
-        pg.end()
-        def done(res):
-            if self.stack.currentWidget() is not pg:
-                return
-            pg.clear()
-            pg.heading("Updates", UPDATE_TEXT, "KEEP IT FRESH")
-            b2 = QPushButton("⟳  Update everything now")
-            b2.setObjectName("primary")
-            b2.setFixedWidth(280)
-            b2.clicked.connect(self.full_update)
-            pg.v.addWidget(b2, 0, Qt.AlignmentFlag.AlignLeft)
-            if isinstance(res, Exception):
-                pg.v.addWidget(lbl(f"Could not check for updates: {res}", "muted", wrap=True))
-            else:
-                total = sum(len(v) for v in res.values())
-                pg.v.addSpacing(6)
-                pg.v.addWidget(lbl("Everything is up to date." if not total else f"{total} updates available", "h2"))
-                for title, key in (("System packages", NATIVE or "pacman"), ("AUR packages", "aur"), ("Flatpak apps", "flatpak"),
-                                   ("Windows apps (winget)", "winget"), ("npm packages", "npm"), ("pnpm packages", "pnpm"),
-                                   ("pip packages", "pip")):
-                    items = res.get(key, [])
-                    if items:
-                        pg.v.addWidget(lbl(f"{title}  ·  {len(items)}", "h3"))
-                        box = lbl("\n".join(items[:60]) + ("\n…" if len(items) > 60 else ""), "dim")
-                        box.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-                        box.setStyleSheet("font-family: monospace; font-size: 12px;")
-                        pg.v.addWidget(box)
-                self._updates = res
-                self.update_count = total
-                self.label_nav()
-            pg.end()
-        spawn(bk.list_updates, on_done=done)
+        ops_ui.build_updates(self)
+
+    def open_versions(self, source: str, name: str, version: str = ""):
+        """The app page of something installed, on its Versions tab."""
+        pkg = bk.Pkg(name=name, source=source, installed=True, version=version, app_id=name if source == "flatpak" else "")
+        entry = bk.App(name)
+        entry.items[source] = pkg
+        self.open_app(entry)
+        self.detail.tab_named("Versions")
 
     # ---- search
     def on_text(self, text):
@@ -4464,28 +4365,23 @@ class Store(QWidget):
 
     # ---- updates
     def full_update(self):
-        def done(failed):
-            self.refresh_update_count()
-            if self.nav["updates"].isChecked():
-                self.build_updates()
-            self.toast("Everything is updated." if not failed else "Some updates did not finish. The terminal below shows why.")
-        self.run_steps(actions.update_plan(self.cfg.get("remember_auth", True)), done, stop_on_error=False)
+        ops_ui.full_update(self)
+
+    def set_update_count(self, n: int):
+        self.update_count, self._updates_known = n, True
+        self.label_nav()
+        if self.gx_corner is not None and LAYOUT.news == "corner":
+            try:
+                self.gx_corner.numbers["updates"].setText(str(n))
+            except RuntimeError:                              # the page was rebuilt meanwhile
+                self.gx_corner = None
+        self.update_btn.setText("⟳  Update all" + (f"  ({n})" if n else ""))
 
     def refresh_update_count(self):
         def done(res):
-            if isinstance(res, Exception):
-                return
-            n = sum(len(v) for v in res.values())
-            self._updates = res
-            self.update_count, self._updates_known = n, True
-            self.label_nav()
-            if self.gx_corner is not None and LAYOUT.news == "corner":
-                try:
-                    self.gx_corner.numbers["updates"].setText(str(n))
-                except RuntimeError:                              # the page was rebuilt meanwhile
-                    self.gx_corner = None
-            self.update_btn.setText("⟳  Update all" + (f"  ({n})" if n else ""))
-        spawn(bk.list_updates, on_done=done)
+            if not isinstance(res, Exception):
+                self.set_update_count(res.count)
+        spawn(ops.check_updates, self.cfg, on_done=done)
 
     # ---- the store's own updates
     def check_app_update(self):
@@ -4552,12 +4448,7 @@ class Store(QWidget):
     # ---- install / remove (everything runs in the linked terminal)
     def run(self, pkg, remove=False):
         change = actions.change_for(pkg, remove)
-        try:
-            steps = actions.plan([change], self.cfg.get("remember_auth", True))
-        except ValueError as exc:
-            self.toast(str(exc))
-            return
-        self.run_steps(steps, lambda failed: self.finished(pkg, remove, 1 if failed else 0))
+        ops_ui.run_changes(self, [change], lambda result: self.finished(pkg, remove, 0 if change.key in result.done else 1))
 
     def finished(self, pkg, remove, code):
         if code == 0:
@@ -4576,6 +4467,7 @@ class Store(QWidget):
 def main():
     layouts_ui.init(sys.modules[__name__])
     mobile_ui.init(sys.modules[__name__])
+    ops_ui.init(sys.modules[__name__])
     app = QApplication(sys.argv)
     app.setDesktopFileName("sunshine-store")
     if bk.WINDOWS:                                     # its own taskbar entry and icon, not Python's
@@ -4631,8 +4523,7 @@ def main():
             elif page == "queue":
                 w.queue = [actions.Change("pacman", "htop", "htop"), actions.Change("flatpak", "com.spotify.Client", "Spotify"),
                            actions.Change("aur", "netflix", "Netflix"), actions.Change("pacman", "nano", "nano", True)]
-                w.sync_queue_button()
-                w.save_queue = lambda: w.sync_queue_button()
+                ops_ui.load_queue = lambda store: setattr(store, "queue_error", "") or setattr(store, "queue_entries", [])
                 w.go("queue")
             elif page == "category":
                 w.open_category(q or "games")
@@ -4644,8 +4535,8 @@ def main():
                     QTimer.singleShot(5000, lambda: w.addons_page.found and w.open_addon(w.addons_page.found[0]))
             elif page == "installed":
                 w.go("installed")
-            elif page == "updates":
-                w.go("updates")
+            elif page in ("updates", "history", "upkeep"):
+                w.go(page)
             elif page == "windows":
                 w.go("windows")
             elif page == "windows-ask":

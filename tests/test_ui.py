@@ -13,7 +13,7 @@ from unittest import mock
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UNI = os.path.abspath(os.environ.get("UNI_PATH") or os.path.join(ROOT, "..", "UNI-pkg-manager"))
-sys.path[:0] = [os.path.join(ROOT, "src"), UNI]
+sys.path[:0] = [os.path.join(ROOT, "src"), UNI, os.path.join(ROOT, "tests")]
 import importlib.util   # noqa: E402
 
 # The catalogue fixtures live with the engine. Loaded by path: both projects have a "tests" folder.
@@ -54,6 +54,8 @@ class UiLive(unittest.TestCase):
         self.filler = [T.R("aur", f"discord-stats-{i}", "1", "Chat statistics", votes=1000 + i) for i in range(8)]
         self.srcs[1].set(T.AUR + self.filler)
         T.index.refresh(lambda m: None, source_list=self.srcs, enrich=False)
+        import isolated
+        isolated.isolate(self)
         import app as A
         self.A = A
         # the config path is read once at import: point it at this test's own folder
@@ -124,6 +126,8 @@ class UiQueue(UiLive):
         real = actions.plan
         actions.plan = plan
         self.addCleanup(setattr, actions, "plan", real)
+        self.asked = []
+        self.store.confirm = lambda title, text, yes="Run": self.asked.append((title, text)) or True
 
     def queue_two(self):
         from uni.engine import backend as bk
@@ -134,12 +138,14 @@ class UiQueue(UiLive):
     def test_apply_empties_the_queue_and_it_persists(self):
         self.fake_plan({"one": 0, "two": 0})
         self.queue_two()
-        self.assertEqual(len(self.A.bk.load_config()["queue"]), 2)
+        self.assertEqual(len(self.A.ops.entries()), 2)
         self.store.go("queue")
         self.store.apply_queue()
         self.assertTrue(wait_for(lambda: self.store.chain is None and not self.store.term.busy))
         self.assertEqual(self.store.queue, [])
-        self.assertEqual(self.A.bk.load_config()["queue"], [])
+        self.assertEqual(self.A.ops.entries(), [])
+        done = self.A.ops.history_entries()
+        self.assertEqual([(e["op"], e["origin"], e["rc"]) for e in done], [("install", "store", 0)])
 
     def test_a_failure_stops_the_run_and_keeps_what_is_left(self):
         self.fake_plan({"one": 1, "two": 0})

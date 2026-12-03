@@ -10,9 +10,7 @@ work as they always do.
 """
 from __future__ import annotations
 
-import dataclasses
 import os
-import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -34,6 +32,9 @@ try:
     from textual.widgets import (Button, DataTable, Footer, Header, Input, Label, OptionList, Select, Static, Switch,
                                  TabbedContent, TabPane)
     from textual.widgets.option_list import Option
+    import ops  # noqa: E402
+    import ops_tui  # noqa: E402
+    from ops_tui import Confirm  # noqa: E402
 except PermissionError as exc:
     perms.stop([perms.Finding(exc.filename or str(exc), fatal=True)])
 except ImportError as exc:      # pragma: no cover
@@ -46,8 +47,8 @@ NAMES = {"winget": "winget", "msstore": "MS Store", "aur": "AUR", "pacman": "Pac
          "paru": "paru", "yay": "yay", "nix": "Nix", "brew": "Homebrew", "choco": "Chocolatey", "scoop": "Scoop",
          "npm": "npm", "pnpm": "pnpm", "pip": "pip"}
 # narrow screens: which columns of a table stay (the rest is in the app's own dialog); the first one kept gets the spare width
-NARROW = {"t-explore": (0, 1), "t-search": (0, 1), "t-favourites": (0, 1), "t-installed": (0, 2), "t-updates": (1, 0),
-          "t-queue": (1, 0, 2), "t-addons": (0, 3), "t-widgets": (0, 2), "t-news": (2,), "t-profiles": (0, 1)}
+NARROW = {"t-explore": (0, 1), "t-search": (0, 1), "t-favourites": (0, 1), "t-installed": (0, 2), "t-updates": (1, 3, 4),
+          "t-queue": (1, 0, 4), "t-history": (3, 1, 2), "t-upkeep": (2, 0), "t-addons": (0, 3), "t-widgets": (0, 2), "t-news": (2,), "t-profiles": (0, 1)}
 OTHER_CELLS = 12                  # the width of each further column in the narrow arrangement
 TOGGLES = (("show_news", "Show news"),
            ("fetch_icons", "Find missing icons"), ("auto_terminal", "Open the window's terminal automatically"),
@@ -88,6 +89,8 @@ class AppDetail(ModalScreen):
                 yield Button("Install now", id="now", variant="primary")
                 yield Button("Add to queue", id="queue")
                 yield Button("Remove", id="remove", variant="error")
+                yield Button("Versions", id="versions")
+                yield Button("Build files", id="files")
                 yield Button("♡ Favourite", id="favourite")
                 yield Button("Close", id="close")
 
@@ -102,6 +105,8 @@ class AppDetail(ModalScreen):
         pkg = self.chosen
         self.query_one("#command", Static).update(Text("$ " + bk.command_for(pkg), style="dim"))
         self.query_one("#remove", Button).display = pkg.installed
+        self.query_one("#versions", Button).display = pkg.installed and ops.can_version(pkg.source)
+        self.query_one("#files", Button).display = pkg.source in ops.BUILD_SOURCES
         marked = prefs.is_favourite(self.app.cfg, pkg.source, ref_of(pkg))
         self.query_one("#favourite", Button).label = "♥ Favourite" if marked else "♡ Favourite"
 
@@ -117,8 +122,13 @@ class AppDetail(ModalScreen):
             bk.save_config(self.app.cfg)
             self.show_command()
             return
+        if which == "files":
+            ops_tui.show_build_file(self.app, pkg.source, pkg.name)
+            return
         self.dismiss(None)
-        if which == "now":
+        if which == "versions":
+            ops_tui.show_versions(self.app, pkg.source, ref_of(pkg))
+        elif which == "now":
             self.app.run_changes([actions.change_for(pkg)])
         elif which == "queue":
             self.app.enqueue(actions.change_for(pkg, pkg.installed))
@@ -126,31 +136,10 @@ class AppDetail(ModalScreen):
             self.app.run_changes([actions.change_for(pkg, True)])
 
 
-class Confirm(ModalScreen):
-    BINDINGS = [Binding("escape", "no", "No")]
-
-    def __init__(self, question: str):
-        super().__init__()
-        self.question = question
-
-    def compose(self) -> ComposeResult:
-        with Vertical(id="dialog"):
-            yield Static(Text(self.question))
-            with Horizontal(classes="buttons"):
-                yield Button("No", id="no", variant="primary")
-                yield Button("Yes", id="yes")
-
-    def action_no(self):
-        self.dismiss(False)
-
-    @on(Button.Pressed)
-    def pressed(self, event):
-        self.dismiss(event.button.id == "yes")
-
-
 COLUMNS = {"t-explore": ("App", "Sources", "Description"), "t-search": ("App", "Sources", "Description"),
-           "t-installed": ("App", "Source", "Version"), "t-updates": ("Source", "Update"),
-           "t-queue": ("Action", "App", "Source", "Package"), "t-addons": ("Add-on", "Author", "Downloads", "Installed"),
+           "t-installed": ("App", "Source", "Version"), "t-updates": ("Source", "Package", "Installed", "New", "Note"),
+           "t-queue": ("Action", "App", "Source", "Package", "State"),
+           "t-history": ("When", "Operation", "Result", "Packages"), "t-upkeep": ("What", "Source", "Detail"), "t-addons": ("Add-on", "Author", "Downloads", "Installed"),
            "t-widgets": ("Widget", "System", "State", "About"),
            "t-news": ("Date", "From", "Headline"), "t-favourites": ("App", "Sources", "Description"),
            "t-profiles": ("Profile", "Apps", "From")}
@@ -163,6 +152,9 @@ class StoreTUI(App):
     ModalScreen { align: center middle; }
     .buttons { height: auto; margin-top: 1; }
     .buttons Button { margin-right: 1; min-width: 10; }
+    .long { height: auto; max-height: 20; }
+    #dialog.tall { height: 90%; }
+    #dialog.tall .long { height: 1fr; max-height: 100%; }
     .hint { color: $text-muted; padding: 0 1; }
     #cats { width: 30; height: 1fr; }
     DataTable { height: 1fr; }
@@ -200,7 +192,7 @@ class StoreTUI(App):
         self.cfg = bk.load_config()
         self.narrow = mobile.narrow_terminal(self.cfg, argv)
         self.order = bk.source_order(self.cfg)
-        self.queue = [actions.Change(**c) for c in self.cfg.get("queue", []) if isinstance(c, dict)]
+        self.queue = []               # UNI's queue, shared with `uni queue`; read when the screen is up
         self.rows: dict = {}          # table id -> the objects behind its rows
         self.lines: dict = {}         # table id -> how its objects become cells
         self.category = categories.CATEGORIES[0].id
@@ -224,14 +216,26 @@ class StoreTUI(App):
             with TabPane("Installed", id="installed"):
                 yield DataTable(id="t-installed", cursor_type="row")
             with TabPane("Updates", id="updates"):
-                yield Label("Press u to update everything.", classes="hint")
+                yield Label("u updates everything. Enter on a line: hold, skip, pause, other versions.", classes="hint")
+                yield Static("", id="update-problem", classes="hint")
                 yield DataTable(id="t-updates", cursor_type="row")
             with TabPane("Queue", id="queue"):
                 with Horizontal(classes="buttons"):
                     yield Button("Apply all", id="apply", variant="primary")
                     yield Button("Clear", id="clear")
-                yield Label("Delete takes the selected line out.", classes="hint")
+                yield Label("Delete takes the selected line out; Enter tries a stopped one again.", classes="hint")
                 yield DataTable(id="t-queue", cursor_type="row")
+            with TabPane("History", id="history"):
+                with Horizontal(classes="row"):
+                    yield Input(placeholder="File to export the history to", id="history-path")
+                    yield Button("Export", id="export")
+                    yield Button("Clear", id="clear-history")
+                yield Label("Enter shows an entry, to run it again or revert it.", classes="hint")
+                yield DataTable(id="t-history", cursor_type="row")
+            if not bk.WINDOWS:
+                with TabPane("Upkeep", id="upkeep"):
+                    yield Label("Unneeded packages, caches and settings files to merge. Enter acts on a line.", classes="hint")
+                    yield DataTable(id="t-upkeep", cursor_type="row")
             with TabPane("Add-ons", id="addons"):
                 with Horizontal(classes="row"):
                     yield Select([(f"{k.emoji} {k.label}", k.id) for k in addons.available_kinds()],
@@ -291,7 +295,7 @@ class StoreTUI(App):
         self.apply_theme(self.cfg.get("theme", themes.DEFAULT_THEME))
         self.set_class(self.narrow, "-narrow")
         self.query_one(Footer).compact = self.narrow
-        for table in COLUMNS:
+        for table in self.tables():
             self.add_columns(table)
         self.show_order()
         self.show_queue()
@@ -302,6 +306,13 @@ class StoreTUI(App):
             self.build_catalogue()
         else:
             self.load_category(self.category)
+
+    def query_one(self, *args, **kwargs):
+        # the tables live on the first screen and are filled while a dialog is up in front of it
+        return self.screen_stack[0].query_one(*args, **kwargs) if self.screen_stack else super().query_one(*args, **kwargs)
+
+    def tables(self) -> list:
+        return [t for t in COLUMNS if self.screen_stack[0].query("#" + t)]
 
     def add_columns(self, table):
         names = COLUMNS[table]
@@ -321,7 +332,8 @@ class StoreTUI(App):
 
     @on(DataTable.RowHighlighted)
     def row_highlighted(self, event):
-        self.peek(event.data_table.id[2:])
+        if self.screen_stack:                       # not while the program is closing
+            self.peek(event.data_table.id[2:])
 
     def peek(self, name):
         item = self.selected(name) if name in self.lines else None
@@ -382,7 +394,7 @@ class StoreTUI(App):
             try:
                 result = produce()
             except Exception as exc:        # a failing source must not end the program
-                self.call_from_thread(self.notify, str(exc) or exc.__class__.__name__, severity="error")
+                self.call_from_thread(self.notify, str(exc) or exc.__class__.__name__, severity="error", markup=False)
                 return
             self.call_from_thread(show, result)
         self.run_worker(run, thread=True, group=group, exclusive=True)
@@ -432,9 +444,13 @@ class StoreTUI(App):
             self.in_background(lambda: bk.list_installed(True),
                                lambda pkgs: self.fill("installed", pkgs, lambda p: (p.label, NAMES[p.source], p.version)), tab)
         elif tab == "updates":
-            self.in_background(bk.list_updates, lambda found: self.fill(
-                "updates", [(source, line) for source, lines in found.items() for line in lines],
-                lambda item: (NAMES.get(item[0], item[0]), item[1])), tab)
+            self.load_updates()
+        elif tab == "queue":
+            self.show_queue()
+        elif tab == "history":
+            ops_tui.load_history(self)
+        elif tab == "upkeep":
+            ops_tui.load_upkeep(self)
         elif tab == "widgets":
             self.load_widgets()
         elif tab == "news":
@@ -461,6 +477,14 @@ class StoreTUI(App):
             entry.items[item.source] = item
             if item.source in self.order:
                 self.push_screen(AppDetail(entry))
+        elif name == "updates":
+            ops_tui.update_chosen(self, item)
+        elif name == "queue":
+            self.retry(item)
+        elif name == "history":
+            ops_tui.history_chosen(self, item)
+        elif name == "upkeep":
+            ops_tui.upkeep_chosen(self, item)
         elif name == "news":
             import webbrowser
 
@@ -509,81 +533,87 @@ class StoreTUI(App):
         self.build_catalogue()
 
     # ---- queue and running
-    def save_queue(self):
-        self.cfg["queue"] = [dataclasses.asdict(c) for c in self.queue]
-        bk.save_config(self.cfg)
+    def show_queue(self):
+        """Read the shared queue again and show it, with how each line stands."""
+        found, states = [], {}
+        try:
+            ops.migrate(self.cfg, bk.save_config)
+            found = ops.entries()
+            self.queue = ops.pending(self.cfg, found)
+        except ops.ERRORS as exc:
+            self.queue = ops._extras(self.cfg)
+            self.notify(str(exc), severity="error", markup=False)
+        shown = list(self.queue)
+        for entry in found:
+            states[(entry.source, entry.ref)] = entry.state + (f": {entry.reason}" if entry.reason else "")
+            if entry.state not in ops.uniq.PENDING and all(c.key != (entry.source, entry.ref) for c in shown):
+                shown.append(ops.change_of(entry))
+        self.fill("queue", shown, lambda c: (c.verb, c.label, NAMES.get(c.source, c.source), c.ref, states.get(c.key, "waiting")))
+        self.sub_title = f"{len(self.queue)} queued" if self.queue else ""
+
+    def change_queue(self, change, what) -> bool:
+        try:
+            change(self.cfg, what, bk.save_config)
+        except ops.ERRORS as exc:
+            self.notify(str(exc), severity="error", markup=False)
+            return False
         self.show_queue()
+        return True
 
     def enqueue(self, change):
-        self.queue = [c for c in self.queue if c.key != change.key] + [change]
-        self.save_queue()
-        self.notify(f"Queued: {change.verb.lower()} {change.label}")
+        if self.change_queue(ops.add, [change]):
+            self.notify(f"Queued: {change.verb.lower()} {change.label}", markup=False)
 
-    def show_queue(self):
-        self.fill("queue", self.queue, lambda c: (c.verb, c.label, NAMES.get(c.source, c.source), c.ref))
-        self.sub_title = f"{len(self.queue)} queued" if self.queue else ""
+    def retry(self, change):
+        try:
+            entry = next((e for e in ops.entries() if (e.source, e.ref) == change.key
+                          and e.state in ops.uniq.FINISHED), None)
+            if entry is not None:
+                ops.the_queue().retry(entry.id)
+        except ops.ERRORS as exc:
+            self.notify(str(exc), severity="error", markup=False)
+        self.show_queue()
 
     def action_drop_row(self):
         if self.query_one("#tabs", TabbedContent).active == "queue":
             item = self.selected("queue")
             if item is not None:
-                self.queue = [c for c in self.queue if c.key != item.key]
-                self.save_queue()
+                self.change_queue(ops.drop, {item.key})
 
     @on(Button.Pressed, "#apply")
     def apply_queue(self):
-        if self.queue:
-            self.run_changes(list(self.queue))
+        ops_tui.apply_queue(self)
 
     @on(Button.Pressed, "#clear")
     def clear_queue(self):
-        self.queue = []
-        self.save_queue()
+        if self.change_queue(ops.drop, {c.key for c in self.rows.get("queue", [])}):
+            self.notify("The queue is empty.")
 
-    def hand_over(self, steps, stop_on_error=True) -> tuple:
-        """Run the steps in the real terminal. Returns (changes done, steps failed)."""
-        done, failed = [], 0
-        with self.suspend():
-            for step in steps:
-                print(f"\n== {step.title}\n$ {' '.join(step.argv)}", flush=True)
-                try:
-                    code = subprocess.run(actions.unib.resolve_argv(step.argv), check=False).returncode
-                except (OSError, KeyboardInterrupt) as exc:
-                    print(f"error: {exc}")
-                    code = 1
-                if code == 0 or code in step.ok_codes:
-                    done += step.changes
-                else:
-                    failed += 1
-                    print(f"\nThis step failed (exit {code}).")
-                    if stop_on_error:
-                        break
-            try:
-                input("\nPress Enter to return to the store…")
-            except (EOFError, KeyboardInterrupt):
-                pass
-        bk.refresh_installed()
-        return done, failed
+    def hand_over(self, work):
+        return ops_tui.hand_over(self, work)
 
     def run_changes(self, changes):
-        try:
-            steps = actions.plan(changes, prefs.get(self.cfg, "remember_auth"))
-        except ValueError as exc:
-            self.notify(str(exc), severity="error")
-            return
-        done, failed = self.hand_over(steps)
-        finished = {c.key for c in done}
-        self.queue = [c for c in self.queue if c.key not in finished]
-        self.save_queue()
-        self.notify("Done." if not failed else "Not everything worked; what is left stays queued.",
-                    severity="information" if not failed else "warning")
+        ops_tui.run_changes(self, changes)
 
     def action_update_all(self):
-        def decided(yes):
-            if yes:
-                _done, failed = self.hand_over(actions.update_plan(prefs.get(self.cfg, "remember_auth")), stop_on_error=False)
-                self.notify("Everything is updated." if not failed else "Some updates did not finish.")
-        self.push_screen(Confirm("Update everything now?"), decided)
+        ops_tui.update_all(self)
+
+    def load_updates(self):
+        def show(found):
+            self.fill("updates", ops_tui.update_rows(found), lambda row: ops_tui.update_line(row, NAMES))
+            self.query_one("#update-problem", Static).update(
+                Text(("Update everything cannot run: " + found.problem) if found.problem else
+                     f"{found.count} updates available." if found.count else "Nothing to update."))
+        self.query_one("#update-problem", Static).update(Text("Checking what can be updated…"))
+        self.in_background(lambda: ops.check_updates(self.cfg, with_plan=True), show, "updates")
+
+    @on(Button.Pressed, "#export")
+    def export_history(self):
+        ops_tui.export_history(self, self.query_one("#history-path", Input).value)
+
+    @on(Button.Pressed, "#clear-history")
+    def clear_history(self):
+        ops_tui.clear_history(self)
 
     # ---- add-ons
     def load_addons(self):
@@ -697,12 +727,10 @@ class StoreTUI(App):
 
             def offer(pkgs):
                 missing, _foreign = prefs.missing_apps(profile, {(p.source, ref_of(p)) for p in pkgs})
-                for entry in missing:
-                    change = actions.Change(entry["source"], entry["ref"], entry["label"])
-                    if all(c.key != change.key for c in self.queue):
-                        self.queue.append(change)
-                self.save_queue()
-                self.notify(f"Settings loaded. {len(missing)} missing app(s) are in the queue for you to review.")
+                have = {c.key for c in self.queue}
+                wanted = [actions.Change(e["source"], e["ref"], e["label"]) for e in missing]
+                if self.change_queue(ops.add, [c for c in wanted if c.key not in have]):
+                    self.notify(f"Settings loaded. {len(missing)} missing app(s) are in the queue for you to review.")
             self.in_background(lambda: bk.list_installed(False), offer, "profile")
         self.push_screen(Confirm(f"Load “{profile['name']}”? It replaces your settings. Missing apps are only queued."), decided)
 
@@ -748,7 +776,7 @@ class StoreTUI(App):
                 self.cfg["layout"] = self.cfg.pop("layout_before_mobile", "modern")
             self.set_class(self.narrow, "-narrow")
             self.query_one(Footer).compact = self.narrow
-            for table in COLUMNS:
+            for table in self.tables():
                 self.query_one("#" + table, DataTable).clear(columns=True)
                 self.add_columns(table)
             for filled, objects in list(self.rows.items()):
