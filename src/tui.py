@@ -38,7 +38,9 @@ try:
 except PermissionError as exc:
     perms.stop([perms.Finding(exc.filename or str(exc), fatal=True)])
 except ImportError as exc:      # pragma: no cover
-    sys.exit(f"The terminal store needs the Python package 'textual' (python-textual or python3-textual): {exc}")
+    if (exc.name or "").split(".")[0] == "textual":
+        sys.exit(f"The terminal store needs the Python package 'textual' (python-textual or python3-textual): {exc}")
+    sys.exit(f"The terminal store cannot start; UNI or Sunshine Store is too old or incomplete, update both: {exc}")
 
 # empty with a UNI that has no language sources yet: the store still runs on its minimum engine
 LANGUAGES = getattr(detect, "LANGUAGE_SOURCES", ())
