@@ -1,4 +1,5 @@
 import os
+import re
 import sys
 import unittest
 
@@ -28,10 +29,30 @@ class Versions(unittest.TestCase):
 
     def test_requirement_is_written_once(self):
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        # install.ps1 joins this list once its dynamic version is tested on Windows
+        # Windows pins are checked separately below; these values come from the engine minimum.
         for name in ("src/engine.py", "install.sh", ".github/workflows/ci.yml"):
             with open(os.path.join(root, name), encoding="utf-8") as f:
                 self.assertNotRegex(f.read(), r"(NEEDED|uni_?ref|ref:)\s*[=:]\s*['\"]?v?\d+\.\d+\.\d+", name)
+
+    def test_windows_installer_defaults_to_app_release_and_keeps_override(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(root, "install.ps1"), encoding="utf-8") as f:
+            script = f.read()
+        with open(os.path.join(root, "src/app.py"), encoding="utf-8") as f:
+            app = f.read()
+        selected = re.search(r"\$storeRef\s*=\s*if\s*\(\$env:SUNSTORE_REF\)\s*\{\s*\$env:SUNSTORE_REF\s*\}\s*else\s*\{\s*'([^']+)'\s*\}", script)
+        version = re.search(r'^VERSION = "([^"]+)"$', app, re.MULTILINE)
+        self.assertIsNotNone(selected, "Windows installer must keep SUNSTORE_REF as its override")
+        self.assertIsNotNone(version, "the store UI must declare its release version")
+        self.assertEqual(selected.group(1), "v" + version.group(1))
+
+    def test_windows_installer_engine_meets_minimum(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(root, "install.ps1"), encoding="utf-8") as f:
+            script = f.read()
+        engine = re.search(r"^\s*\$uniRef\s*=\s*'([^']+)'", script, re.MULTILINE)
+        self.assertIsNotNone(engine, "Windows installer must pin a UNI release")
+        self.assertTrue(ev.satisfies(engine.group(1), ev.MINIMUM), (engine.group(1), ev.MINIMUM))
 
 
 if __name__ == "__main__":

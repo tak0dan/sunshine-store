@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sunshine Store</title>
-<meta name="description" content="One app store for Arch Linux and Windows: pacman, AUR, Flatpak, AppImage, Snap, winget and the Microsoft Store. In a window or in the terminal.">
+<meta name="description" content="One app store for Arch, Debian, Ubuntu, Fedora, openSUSE and Windows: pacman, apt, dnf, zypper, AUR, Flatpak, AppImage, Snap, winget and the Microsoft Store.">
 <link rel="icon" href="img/icon.png">
 <style>
 :root{--bg:#101521;--surface:#171d2b;--primary:#e2b977;--text:#e9e2d3;--accent:#c18f55;--r:12px;
@@ -174,9 +174,9 @@ footer{margin:70px 0 0;padding:26px 0 40px;border-top:1px solid var(--line);colo
 <main class="wrap">
 <section class="hero">
   <h1>Every package source.<br><em>One store.</em></h1>
-  <p>An app store for Arch Linux and Windows, built on the UNI package manager. Use it in a window or in the terminal, and make it look the way you like.</p>
+  <p>An app store for Arch, Debian, Ubuntu, Fedora, openSUSE and Windows, built on the UNI package manager. Use it in a window or in the terminal, and make it look the way you like.</p>
   <p><button class="get big" data-get>Get Sunshine Store</button></p>
-  <div class="chips"><span class="chip">pacman</span><span class="chip">AUR</span><span class="chip">Flatpak</span><span class="chip">AppImage</span><span class="chip">Snap</span><span class="chip">winget</span><span class="chip">Microsoft Store</span></div>
+  <div class="chips"><span class="chip">pacman</span><span class="chip">apt</span><span class="chip">dnf</span><span class="chip">zypper</span><span class="chip">AUR</span><span class="chip">Flatpak</span><span class="chip">AppImage</span><span class="chip">Snap</span><span class="chip">winget</span><span class="chip">Microsoft Store</span></div>
   <p class="note" id="version"></p>
 </section>
 
@@ -323,6 +323,12 @@ $("addon-list").textContent="From the KDE Store: "+S.addons.map(function(a){retu
 var GET={
  "Arch Linux":[["Build the current version and install it","git clone https://github.com/tak0dan/sunshine-store\ncd sunshine-store/packaging/aur\nmakepkg -si"],
    ["Or from the AUR, which can be a few releases behind","yay -S sunshine-store"],["Start it","sunshine-store"]],
+ "Debian / Ubuntu":[["Paste into a terminal. Run the same command again to update.","curl -fsSL https://raw.githubusercontent.com/tak0dan/sunshine-store/main/install.sh | sh"],
+   ["Then open it from your applications menu, or type","sunshine-store"]],
+ "Fedora":[["Paste into a terminal. Run the same command again to update.","curl -fsSL https://raw.githubusercontent.com/tak0dan/sunshine-store/main/install.sh | sh"],
+   ["Then open it from your applications menu, or type","sunshine-store"]],
+ "openSUSE":[["Paste into a terminal. Run the same command again to update.","curl -fsSL https://raw.githubusercontent.com/tak0dan/sunshine-store/main/install.sh | sh"],
+   ["Then open it from your applications menu, or type","sunshine-store"]],
  "Windows 10 / 11":[["Paste into PowerShell. No administrator rights needed; Python is installed if it is missing.","irm https://raw.githubusercontent.com/tak0dan/sunshine-store/main/install.ps1 | iex"],
    ["Then open it from the Start menu, or type","sunshine-store"]],
  "Terminal only":[["Installing the store (see your system's tab) also installs the terminal interface","sunshine-store-tui"],

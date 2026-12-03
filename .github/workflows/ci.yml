@@ -6,6 +6,33 @@ on:
 permissions:
   contents: read
 jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Which engine
+        id: engine
+        run: echo "ref=v$(python src/enginever.py minimum)" >> "$GITHUB_OUTPUT"
+      - name: Check out the minimum supported UNI
+        uses: actions/checkout@v4
+        with:
+          repository: tak0dan/UNI-pkg-manager
+          ref: ${{ steps.engine.outputs.ref }}
+          path: uni-src
+      - name: Install test dependencies
+        run: python -m pip install -e ./uni-src PyQt6
+      - name: Test store and installer contract
+        env:
+          QT_QPA_PLATFORM: offscreen
+          UNI_PATH: ${{ github.workspace }}/uni-src
+        run: |
+          sh -n install.sh
+          python -m unittest discover tests
+      - name: Test Linux distro detection and command plans
+        working-directory: uni-src
+        run: python -m unittest tests.test_systems
   windows:
     runs-on: windows-latest
     strategy:

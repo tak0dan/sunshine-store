@@ -85,6 +85,12 @@ On Arch it needs `python-textual`.
 |---|---|
 | ![Terminal: app details](screenshots/tui-detail.png) | ![Terminal: add-ons](screenshots/tui-addons.png) |
 
+## New in 0.9.3
+- **Windows installer follows the release.** The default PowerShell install now matches the tagged Store version, with `SUNSTORE_REF` available for another tag or branch.
+- **A current engine is required.** UNI 0.5.1 or newer supplies the complete set of sixteen built-in worlds.
+- **Linux support is easier to find.** The website lists Debian, Ubuntu, Fedora and openSUSE install commands, and Linux CI checks the installer contract and minimum supported UNI version.
+- **Clearer catalogue refresh details.** Scheduled refresh uses a Linux systemd user service; on-demand refresh remains available on Linux and Windows.
+
 ## New in 0.9
 - **Gaming layout, rebuilt** like a gaming browser's start page: a thin icon bar, a **speed dial**, and a corner with
   news, trending apps and a **control** column (updates waiting, queue, favourites, *Update all*), in sharp boxes with
@@ -153,8 +159,8 @@ On Arch it needs `python-textual`.
   *one* app. Search "discord" and you also get what is built around it, grouped: **clients & front-ends**, **plugins &
   integrations**, **forks & derivatives**, each with the evidence behind it. A client is never mistaken for a distribution of the
   app it connects to. New discoveries are marked **★ NEW** and appear in an open search by themselves.
-- **Optional background service** keeps the catalog fresh: every **5 hours of active use** or every **36 hours** in
-  total, whichever comes first. Turn it on or off in *Settings*; it also refreshes on demand. Settings shows each source's
+- **Optional Linux background service** keeps the catalog fresh: the systemd user service runs every **5 hours of active use** or every **36 hours** in
+  total, whichever comes first. Turn it on or off in *Settings*. On-demand refresh is available on Linux and Windows; Settings shows each source's
   freshness (available / stale / unavailable). If Flathub or the AUR is down, its last indexed data stays searchable.
 - **Five sources, colour-coded frames:** blue = AUR, white = Pacman, gray = Flatpak, violet = AppImage, orange = Snap,
   **green = installed**. You choose the source order (default AUR, Pacman, Flatpak, AppImage, Snap).
@@ -162,8 +168,8 @@ On Arch it needs `python-textual`.
 - **The install command is always visible** and copyable, and it changes with the source you pick.
 - **Linked terminal.** A terminal at the bottom (toggle with Ctrl+`) runs every install and removal, with full colour
   output and live progress, and answers prompts typed into it. Drag its top edge to resize it; the height is remembered.
-- **Theme changer.** 20 themes in *Settings → Appearance*, applied instantly: three calm Sunshine themes from the Sunshine OS
-  wallpapers (the default, *Sunshine Dusk*, is navy and soft gold) and 17 palettes from the Ingama Textil theme set.
+- **Theme changer.** 20 base colour themes in *Settings → Appearance*, applied instantly: three calm Sunshine themes from the Sunshine OS
+  wallpapers (the default, *Sunshine Dusk*, is navy and soft gold) and 17 palettes from the Ingama Textil theme set. The separate Worlds collection is described above.
   *Build a theme from a wallpaper…* makes a palette from any image. Text contrast is checked so every theme stays readable.
 - **Flathub-style install dropdown.** The arrow next to *Get* opens *Manual Install* and *Run* boxes with copy icons, plus the other places to get the app.
 - **Update all** button in the header bar: system packages, the AUR and Flatpak in one go, in the terminal below. The *Updates* page lists what is pending and shows a count.
@@ -193,7 +199,7 @@ curl -fsSL https://raw.githubusercontent.com/tak0dan/sunshine-store/main/install
 ```
 
 After changing themes, layouts or screenshots, rebuild the website with `python3 tools/build-site.py`.
-From source: install [UNI](https://github.com/tak0dan/UNI-pkg-manager) first, then `sudo make install` here.
+From source: install [UNI 0.5.1 or newer](https://github.com/tak0dan/UNI-pkg-manager) first, then `sudo make install` here.
 Developing: clone UNI next to this repository (or set `UNI_PATH`); the window uses that checkout. Tests: `make test`.
 
 Tested in clean Debian 13, Fedora and openSUSE Tumbleweed containers (installation, catalogue, installing and removing
