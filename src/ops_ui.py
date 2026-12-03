@@ -26,6 +26,8 @@ def plain(text: str, name: str = "", wrap: bool = True):
     label = ui.lbl("", name, wrap=wrap)
     label.setTextFormat(Qt.TextFormat.PlainText)
     label.setText(text)
+    if wrap:
+        label.setMinimumWidth(1)       # a long path or message cannot be word-wrapped: it must not widen the page
     label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
     return label
 

@@ -96,6 +96,10 @@ class Window(U.UiLive):
             if area.isVisible() and area.objectName() != "strip" and area.widget():
                 self.assertLessEqual(area.widget().minimumSizeHint().width(), area.viewport().width(), f"{where}: {type(area).__name__}")
 
+    def test_a_long_unbroken_text_does_not_widen_a_page(self):
+        import ops_ui
+        self.assertLess(ops_ui.box(ops_ui.plain("/etc/" + "x" * 200)).minimumSizeHint().width(), 360)
+
     def test_every_page_fits_a_360_by_800_screen(self):
         s = self.store
         self.results()
