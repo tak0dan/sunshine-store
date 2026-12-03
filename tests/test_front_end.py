@@ -67,10 +67,10 @@ class FrontEnd(unittest.TestCase):
     def test_no_window_shape_crops_what_a_painting_must_keep(self):
         sizes = ((1920, 1080), (1280, 800), (1024, 768), (800, 1200), (360, 780), (3440, 1440), (5120, 1440), (1600, 400), (264, 128))
         keeping = {name: s.keep for name, s in skins.SKINS.items() if s.keep}
-        self.assertEqual(set(keeping), {"arch", "lofi-kohana"})
+        self.assertEqual(set(keeping), {"arch", "lofi-kohana", "hob", "witcher"})
         for name, keep in keeping.items():
             self.assertTrue(os.path.isfile(os.path.join(ROOT, "src", "art", name + ".jpg")))
-            for pw, ph in ((3840, 2160), (1824, 862)):
+            for pw, ph in ((3840, 2160), (1824, 862), (1920, 2002)):
                 for w, h in sizes:
                     r = skins.art_place(pw, ph, w, h, keep)
                     box = (r.x() + keep[0] * r.width(), r.y() + keep[1] * r.height(),
