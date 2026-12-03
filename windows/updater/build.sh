@@ -9,7 +9,7 @@ out=${1:-$store/dist}
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
 engine=$(command -v docker || command -v podman) || { echo "docker or podman is needed" >&2; exit 1; }
-"$engine" run --rm --memory 2g -v "$store:/src:ro" -v "$out:/out" -w /src/windows/updater \
+"$engine" run --rm --memory 2g --name "${CONTAINER_NAME:-sunshine-store-setup-build}" -v "$store:/src:ro" -v "$out:/out" -w /src/windows/updater \
     -e CGO_ENABLED=0 -e GOTOOLCHAIN=local -e GOFLAGS=-buildvcs=false "${GO_IMAGE:-docker.io/library/golang:1.27.4}" sh -ec '
     gofmt -l . | tee /tmp/unformatted; [ ! -s /tmp/unformatted ]
     go vet ./...
