@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Sunshine Store in the terminal:  sunshine-store-tui   (also: sunshine-store --tui, uni store)
 
+On Android, or with --mobile, it uses a narrow arrangement for 40 to 50 columns (--desktop: never).
+
 The same engine the window uses: catalogue, sources, queue, add-ons, widgets, profiles and
 settings. Commands run in the real terminal, so password prompts and package manager questions
 work as they always do.
@@ -15,6 +17,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import engine  # noqa: E402  (checks that files are readable, then finds UNI)
+import mobile  # noqa: E402
 import perms  # noqa: E402
 from uni import detect  # noqa: E402
 from uni.engine import (actions, addons, categories, index, news, prefs, themes, themes_extra)  # noqa: E402
@@ -42,6 +45,10 @@ NAMES = {"winget": "winget", "msstore": "MS Store", "aur": "AUR", "pacman": "Pac
          "appimage": "AppImage", "snap": "Snap", "wine": "Wine", "addon": "KDE Store",
          "paru": "paru", "yay": "yay", "nix": "Nix", "brew": "Homebrew", "choco": "Chocolatey", "scoop": "Scoop",
          "npm": "npm", "pnpm": "pnpm", "pip": "pip"}
+# narrow screens: which columns of a table stay (the rest is in the app's own dialog); the first one kept gets the spare width
+NARROW = {"t-explore": (0, 1), "t-search": (0, 1), "t-favourites": (0, 1), "t-installed": (0, 2), "t-updates": (1, 0),
+          "t-queue": (1, 0, 2), "t-addons": (0, 3), "t-widgets": (0, 2), "t-news": (2,), "t-profiles": (0, 1)}
+OTHER_CELLS = 12                  # the width of each further column in the narrow arrangement
 TOGGLES = (("show_news", "Show news"),
            ("fetch_icons", "Find missing icons"), ("auto_terminal", "Open the window's terminal automatically"),
            ("remember_auth", "Keep my authorisation for a few minutes"), ("check_updates", "Look for updates at start"),
@@ -141,6 +148,14 @@ class Confirm(ModalScreen):
         self.dismiss(event.button.id == "yes")
 
 
+COLUMNS = {"t-explore": ("App", "Sources", "Description"), "t-search": ("App", "Sources", "Description"),
+           "t-installed": ("App", "Source", "Version"), "t-updates": ("Source", "Update"),
+           "t-queue": ("Action", "App", "Source", "Package"), "t-addons": ("Add-on", "Author", "Downloads", "Installed"),
+           "t-widgets": ("Widget", "System", "State", "About"),
+           "t-news": ("Date", "From", "Headline"), "t-favourites": ("App", "Sources", "Description"),
+           "t-profiles": ("Profile", "Apps", "From")}
+
+
 class StoreTUI(App):
     TITLE = "Sunshine Store"
     CSS = """
@@ -155,6 +170,19 @@ class StoreTUI(App):
     .row Label { padding: 1 1; }
     .row Input { width: 1fr; }
     .row Select { width: 34; }
+    #browse { height: 1fr; }
+    #peek { display: none; height: auto; max-height: 6; color: $text-muted; padding: 0 1; }
+    .-narrow #peek { display: block; }
+    .-narrow #browse { layout: vertical; }
+    .-narrow #cats { width: 1fr; height: 35%; }
+    .-narrow .row { layout: vertical; }
+    .-narrow .row Input, .-narrow .row Select { width: 1fr; }
+    .-narrow .row Label { padding: 0 1; }
+    .-narrow .hint, .-narrow .row Label { width: 1fr; }
+    .-narrow .switch { layout: horizontal; }
+    .-narrow #dialog { width: 100%; max-width: 100%; max-height: 100%; padding: 0 1; }
+    .-narrow .buttons { layout: grid; grid-size: 2; grid-rows: auto; grid-gutter: 0 1; }
+    .-narrow .buttons Button { width: 1fr; margin-right: 0; min-width: 8; }
     """
     BINDINGS = [
         Binding("slash", "focus_search", "Search", key_display="/"),
@@ -167,12 +195,14 @@ class StoreTUI(App):
         Binding("q", "quit", "Quit"),
     ]
 
-    def __init__(self):
+    def __init__(self, argv=()):
         super().__init__()
         self.cfg = bk.load_config()
+        self.narrow = mobile.narrow_terminal(self.cfg, argv)
         self.order = bk.source_order(self.cfg)
         self.queue = [actions.Change(**c) for c in self.cfg.get("queue", []) if isinstance(c, dict)]
         self.rows: dict = {}          # table id -> the objects behind its rows
+        self.lines: dict = {}         # table id -> how its objects become cells
         self.category = categories.CATEGORIES[0].id
         self._searches = 0
 
@@ -181,7 +211,7 @@ class StoreTUI(App):
         yield Header()
         with TabbedContent(id="tabs"):
             with TabPane("Explore", id="explore"):
-                with Horizontal():
+                with Horizontal(id="browse"):
                     options = []
                     for c in categories.CATEGORIES:
                         options.append(Option(Text(f"{c.emoji} {c.label}", style="bold"), id=c.id))
@@ -235,19 +265,23 @@ class StoreTUI(App):
                         yield Select([(t["label"], t["id"]) for t in every],
                                      value=current if current in {t["id"] for t in every} else themes.DEFAULT_THEME,
                                      allow_blank=False, id="theme")
+                    with Horizontal(classes="row switch"):
+                        yield Switch(self.narrow, id="narrow")
+                        yield Label("Mobile layout (narrow; also used by the window)")
                     for key, label in TOGGLES:
-                        with Horizontal(classes="row"):
+                        with Horizontal(classes="row switch"):
                             yield Switch(prefs.get(self.cfg, key), id="s-" + key)
                             yield Label(label)
                     languages = [s for s in bk.SOURCES if s in LANGUAGES]
                     if languages:
                         yield Label("Language packages: your own folders only; pip finds exact names only.", classes="hint")
                         for source in languages:
-                            with Horizontal(classes="row"):
+                            with Horizontal(classes="row switch"):
                                 yield Switch(source in prefs.get(self.cfg, "sources"), id="lang-" + source)
                                 yield Label(f"{NAMES[source]} packages")
                     yield Label("Source order: select a source and press Enter to move it up.", classes="hint")
                     yield OptionList(id="order")
+        yield Static("", id="peek")              # narrow: everything about the selected line, columns left out too
         yield Footer()
 
     def on_mount(self):
@@ -255,14 +289,10 @@ class StoreTUI(App):
         for t in every:
             self.register_theme(textual_theme(t))
         self.apply_theme(self.cfg.get("theme", themes.DEFAULT_THEME))
-        columns = {"t-explore": ("App", "Sources", "Description"), "t-search": ("App", "Sources", "Description"),
-                   "t-installed": ("App", "Source", "Version"), "t-updates": ("Source", "Update"),
-                   "t-queue": ("Action", "App", "Source", "Package"), "t-addons": ("Add-on", "Author", "Downloads", "Installed"),
-                   "t-widgets": ("Widget", "System", "State", "About"),
-                   "t-news": ("Date", "From", "Headline"), "t-favourites": ("App", "Sources", "Description"),
-                   "t-profiles": ("Profile", "Apps", "From")}
-        for table, names in columns.items():
-            self.query_one("#" + table, DataTable).add_columns(*names)
+        self.set_class(self.narrow, "-narrow")
+        self.query_one(Footer).compact = self.narrow
+        for table in COLUMNS:
+            self.add_columns(table)
         self.show_order()
         self.show_queue()
         if engine.UNREADABLE:
@@ -272,6 +302,39 @@ class StoreTUI(App):
             self.build_catalogue()
         else:
             self.load_category(self.category)
+
+    def add_columns(self, table):
+        names = COLUMNS[table]
+        keep = NARROW[table] if self.narrow else range(len(names))
+        self.query_one("#" + table, DataTable).add_columns(*[names[i] for i in keep])
+
+    def cells(self, table, values) -> list:
+        """One row as the table shows it. Cells are plain text, never markup."""
+        if not self.narrow:
+            return [Text(str(v)) for v in values]
+        keep = NARROW[table]
+        spare = self.size.width - 3 - (len(keep) - 1) * (OTHER_CELLS + 2)      # cell padding and the scroll bar
+        row = [Text(str(values[i])) for i in keep]
+        for n, cell in enumerate(row):
+            cell.truncate(max(8, spare) if n == 0 else OTHER_CELLS, overflow="ellipsis")
+        return row
+
+    @on(DataTable.RowHighlighted)
+    def row_highlighted(self, event):
+        self.peek(event.data_table.id[2:])
+
+    def peek(self, name):
+        item = self.selected(name) if name in self.lines else None
+        words = ""
+        if self.narrow and item is not None and name == self.query_one("#tabs", TabbedContent).active:
+            words = " · ".join(f"{title}: {value}" for title, value in zip(COLUMNS["t-" + name], self.lines[name](item)) if str(value))
+        self.query_one("#peek", Static).update(Text(words))
+
+    def on_resize(self):
+        if self.narrow and self.is_mounted:
+            for name, objects in list(self.rows.items()):
+                if name in self.lines:
+                    self.fill(name, objects, self.lines[name])
 
     def apply_theme(self, theme_id):
         name = "sun-" + theme_id
@@ -284,10 +347,16 @@ class StoreTUI(App):
     def fill(self, name, objects, line):
         """Replace a table's rows. `line` turns an object into cells; cells are plain text, never markup."""
         table = self.table(name)
+        at = table.cursor_row
         table.clear()
-        self.rows[name] = list(objects)
+        self.rows[name], self.lines[name] = list(objects), line
         for obj in self.rows[name]:
-            table.add_row(*[Text(str(cell)) for cell in line(obj)])
+            table.add_row(*self.cells("t-" + name, line(obj)))
+        if self.narrow:
+            if at:
+                table.move_cursor(row=at)
+            if name == self.query_one("#tabs", TabbedContent).active:
+                self.peek(name)
 
     def selected(self, name):
         table, items = self.table(name), self.rows.get(name, [])
@@ -358,6 +427,7 @@ class StoreTUI(App):
     @on(TabbedContent.TabActivated)
     def tab_opened(self, event):
         tab = event.pane.id
+        self.peek(tab)
         if tab == "installed":
             self.in_background(lambda: bk.list_installed(True),
                                lambda pkgs: self.fill("installed", pkgs, lambda p: (p.label, NAMES[p.source], p.version)), tab)
@@ -666,7 +736,25 @@ class StoreTUI(App):
     @on(Switch.Changed)
     def switched(self, event):
         kind, _, name = event.switch.id.partition("-")
-        if kind == "lang":
+        if kind == "narrow":
+            if event.value == self.narrow:
+                return
+            self.narrow = event.value
+            if event.value:                             # keep the window's choice to give it back
+                if self.cfg.get("layout") not in (None, mobile.ID):
+                    self.cfg["layout_before_mobile"] = self.cfg["layout"]
+                self.cfg["layout"] = mobile.ID
+            else:
+                self.cfg["layout"] = self.cfg.pop("layout_before_mobile", "modern")
+            self.set_class(self.narrow, "-narrow")
+            self.query_one(Footer).compact = self.narrow
+            for table in COLUMNS:
+                self.query_one("#" + table, DataTable).clear(columns=True)
+                self.add_columns(table)
+            for filled, objects in list(self.rows.items()):
+                if filled in self.lines:
+                    self.fill(filled, objects, self.lines[filled])
+        elif kind == "lang":
             on = {s for s in prefs.get(self.cfg, "sources") if s != name} | ({name} if event.value else set())
             self.cfg["sources"] = [s for s in bk.SOURCES if s in on]
         else:
@@ -679,7 +767,7 @@ def main(argv=None) -> int:
     if "-h" in argv or "--help" in argv:
         print(__doc__)
         return 0
-    StoreTUI().run()
+    StoreTUI(argv).run()
     return 0
 
 

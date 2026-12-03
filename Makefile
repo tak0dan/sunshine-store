@@ -12,6 +12,9 @@ install:
 	install -Dm644 src/layouts.py    $(LIB)/layouts.py
 	install -Dm644 src/layouts_ui.py $(LIB)/layouts_ui.py
 	install -Dm644 src/skins.py      $(LIB)/skins.py
+	install -Dm644 src/mobile.py      $(LIB)/mobile.py
+	install -Dm644 src/mobile_ui.py   $(LIB)/mobile_ui.py
+	install -Dm644 src/gestures.py    $(LIB)/gestures.py
 	install -Dm644 src/nav.py        $(LIB)/nav.py
 	install -Dm644 src/system_lang.py $(LIB)/system_lang.py
 	install -Dm644 src/term_theme.py $(LIB)/term_theme.py

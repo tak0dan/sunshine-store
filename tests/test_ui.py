@@ -62,9 +62,13 @@ class UiLive(unittest.TestCase):
         self.addCleanup(setattr, A.bk, "CONFIG_PATH", real)
         # the made-up catalogue is Arch's, whatever system runs the tests
         A.bk.save_config({"sources": ["aur", "pacman", "flatpak"], "hierarchy": ["aur", "pacman", "flatpak"]})
-        self.store = A.Store()
-        self.store.show()
-        self.addCleanup(self.store.close)
+        self.store = self.make_store()
+
+    def make_store(self):
+        store = self.A.Store()
+        store.show()
+        self.addCleanup(store.close)
+        return store
 
     def labels(self, page=None):
         page = page or self.store.results
