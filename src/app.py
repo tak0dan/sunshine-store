@@ -49,9 +49,9 @@ import skins  # noqa: E402
 
 SERIF = '"Cormorant Garamond","Noto Serif","DejaVu Serif",Georgia,serif'
 SANS = '"Inter","Noto Sans","DejaVu Sans",sans-serif'
-SRC_NAME = {"msstore": "MS Store", "winget": "winget", "addon": "KDE Store", "aur": "AUR", "pacman": "Pacman", "apt": "APT", "dnf": "DNF", "zypper": "Zypper", "xbps": "XBPS", "pkg": "Termux", "flatpak": "Flatpak", "appimage": "AppImage", "snap": "Snap", "wine": "Wine / Proton"}
-SRC_KIND = {"msstore": "Microsoft Store app", "winget": "Windows app", "aur": "AUR package", "pacman": "Arch package", "apt": "Debian package", "dnf": "RPM package", "zypper": "openSUSE package", "xbps": "Void package", "pkg": "Termux package", "flatpak": "Flatpak app", "appimage": "AppImage", "snap": "Snap", "wine": "Windows app"}
-VERSION = "0.11.2"
+SRC_NAME = {"msstore": "MS Store", "winget": "winget", "addon": "KDE Store", "aur": "AUR", "pacman": "Pacman", "apt": "APT", "dnf": "DNF", "zypper": "Zypper", "xbps": "XBPS", "pkg": "Termux", "flatpak": "Flatpak", "appimage": "AppImage", "snap": "Snap", "wine": "Wine / Proton", "brew": "Homebrew", "npm": "npm", "pnpm": "pnpm", "pip": "PyPI / pip"}
+SRC_KIND = {"msstore": "Microsoft Store app", "winget": "Windows app", "aur": "AUR package", "pacman": "Arch package", "apt": "Debian package", "dnf": "RPM package", "zypper": "openSUSE package", "xbps": "Void package", "pkg": "Termux package", "flatpak": "Flatpak app", "appimage": "AppImage", "snap": "Snap", "wine": "Windows app", "brew": "Homebrew package", "npm": "npm package", "pnpm": "pnpm package", "pip": "Python package (isolated environment)"}
+VERSION = "0.12.0"
 # the distribution's own manager on this computer ("" on Windows), and every kind there is
 NATIVE = system.native()
 NATIVE_SOURCES = system.NATIVE_SOURCES
@@ -185,6 +185,8 @@ def apply_theme(t: dict) -> None:
     FRAME = {"aur": "#6b9de0" if dark else "#2f6fcf", "pacman": mix(text, bg, 0.22), "flatpak": mix(text, bg, 0.55),
              "appimage": "#a78bd9" if dark else "#7a52c4", "snap": "#d9a05b" if dark else "#b56a12",
              "wine": "#d9858f" if dark else "#b3404f",
+             "brew": "#d988aa" if dark else "#b73568", "npm": "#d7ad55" if dark else "#a87800",
+             "pnpm": "#e29a5c" if dark else "#b95d10", "pip": "#70a6dc" if dark else "#2468a5",
              **{k: mix(text, bg, 0.22) for k in system.NATIVE_SOURCES if k != "pacman"}, "winget": "#4cc2ff" if dark else "#0067c0", "msstore": "#9ad05a" if dark else "#3b7d00",
              "addon": brand}
 
@@ -663,6 +665,7 @@ class Card(QFrame):
         title = lbl(elide(app.label, chars), "h3")
         words = {"line": 90, "story": 150, "soft": 80}.get(style, 70)
         desc = lbl(elide(pkg.desc or "No description", words), "dim", wrap=style != "line")
+        desc.setTextFormat(Qt.TextFormat.PlainText)  # registry summaries are upstream text, never Qt rich text
         desc.setStyleSheet("font-size: 12px;")
         desc.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
         for label in (title, desc, foot):
@@ -4312,8 +4315,11 @@ class Store(QWidget):
             if q != self._query:
                 return
             ms = (datetime.datetime.now() - t0).total_seconds() * 1000
+            if isinstance(res, Exception):
+                self._results = []
             self.show_results(q, res, ms)
             self.start_snap(q)
+            self.start_language_sources(q)
         spawn(bk.search_all, q, on_done=fin)
 
     def start_snap(self, q):
@@ -4338,6 +4344,26 @@ class Store(QWidget):
                 a.items.setdefault(source, p)
             self._keep_scroll(lambda: self.render_results(q))
         spawn(search, *args, on_done=fin)
+
+    def start_language_sources(self, q):
+        """Query available language registries after the instant local catalogue results appear."""
+        for source in ("brew", "npm", "pnpm", "pip"):
+            if source not in bk.SOURCES or source not in prefs.get(self.cfg, "sources"):
+                continue
+            def fin(extra, source=source):
+                if q != self._query or isinstance(extra, Exception) or not extra or not isinstance(self._results, list):
+                    return
+                by_key = {a.key: a for a in self._results}
+                for k, p in extra:
+                    a = by_key.get(k)
+                    if a is None:
+                        a = by_key[k] = bk.App(k)
+                        self._results.append(a)
+                    a.items.setdefault(source, p)
+                self._keep_scroll(lambda: self.render_results(q))
+            search = bk.brew_search if source == "brew" else bk.language_search
+            args = (q,) if source == "brew" else (q, source)
+            spawn(search, *args, on_done=fin)
 
     def show_results(self, q, res, ms=0):
         if isinstance(res, bk.NoCatalog):

@@ -85,6 +85,15 @@ On Arch the package brings `python-textual` with it.
 |---|---|
 | ![Terminal: app details](screenshots/tui-detail.png) | ![Terminal: add-ons](screenshots/tui-addons.png) |
 
+## New in 0.12.0
+- **npm, pnpm and pip packages** are searchable and installable on Windows, Linux and macOS when their native command-line tools are available. npm and pnpm use dedicated per-user prefixes; each pip package gets its own virtual environment, so Store installs never write into the system Python and work with PEP 668. npm and pnpm search the npm Registry. PyPI has no supported general search API, so pip search checks the exact project name you enter.
+- **Package commands stay user-level.** Remove language packages from Installed, and use *Update all* for the managed npm/pnpm prefixes and pip environments. Add the npm/pnpm bin folders to your shell `PATH` if you want to run installed command-line tools outside Sunshine Store.
+
+## New in 0.11.3
+- **Linux downloads are easier to find.** The website has install commands for Debian/Ubuntu, Fedora, and openSUSE as well as Arch and Windows.
+- **Clearer catalogue refresh details.** Scheduled catalogue refresh uses a Linux systemd user service; Windows refreshes from the app without that service.
+- **Linux CI coverage.** CI checks the store against its minimum UNI release and exercises the Linux installer in a temporary home with fake package tools.
+
 ## New in 0.9
 - **Gaming layout, rebuilt** like a gaming browser's start page: a thin icon bar, a **speed dial**, and a corner with
   news, trending apps and a **control** column (updates waiting, queue, favourites, *Update all*), in sharp boxes with
@@ -153,21 +162,21 @@ On Arch the package brings `python-textual` with it.
   *one* app. Search "discord" and you also get what is built around it, grouped: **clients & front-ends**, **plugins &
   integrations**, **forks & derivatives**, each with the evidence behind it. A client is never mistaken for a distribution of the
   app it connects to. New discoveries are marked **★ NEW** and appear in an open search by themselves.
-- **Optional background service** keeps the catalog fresh: every **5 hours of active use** or every **36 hours** in
-  total, whichever comes first. Turn it on or off in *Settings*; it also refreshes on demand. Settings shows each source's
+- **Optional Linux background service** keeps the catalog fresh: the systemd user service runs every **5 hours of active use** or every **36 hours** in
+  total, whichever comes first. Turn it on or off in *Settings*. On-demand refresh remains available on Linux and Windows; Settings shows each source's
   freshness (available / stale / unavailable). If Flathub or the AUR is down, its last indexed data stays searchable.
-- **Five sources, colour-coded frames:** blue = AUR, white = Pacman, gray = Flatpak, violet = AppImage, orange = Snap,
-  **green = installed**. You choose the source order (default AUR, Pacman, Flatpak, AppImage, Snap).
+- **Package sources, colour-coded frames:** each source has its own frame; **green = installed**. You choose the source order.
 - **Interests on first launch** (games, music, design, study, coding...) decide which shelves the Home page shows.
 - **The install command is always visible** and copyable, and it changes with the source you pick.
 - **Linked terminal.** A terminal at the bottom (toggle with Ctrl+`) runs every install and removal, with full colour
   output and live progress, and answers prompts typed into it. Drag its top edge to resize it; the height is remembered.
-- **Theme changer.** 20 themes in *Settings → Appearance*, applied instantly: three calm Sunshine themes from the Sunshine OS
+- **Theme changer.** 20 base colour themes in *Settings → Appearance*, applied instantly: three calm Sunshine themes from the Sunshine OS
   wallpapers (the default, *Sunshine Dusk*, is navy and soft gold) and 17 palettes from the Ingama Textil theme set.
+  The separate Worlds collection is described above.
   *Build a theme from a wallpaper…* makes a palette from any image. Text contrast is checked so every theme stays readable.
 - **Flathub-style install dropdown.** The arrow next to *Get* opens *Manual Install* and *Run* boxes with copy icons, plus the other places to get the app.
-- **Update all** button in the header bar: system packages, the AUR and Flatpak in one go, in the terminal below. The *Updates* page lists what is pending and shows a count.
-- **Choose your sources.** In search, toggle any mix of AUR, Pacman, Flatpak, AppImage, Snap and Wine / Proton; the choice is remembered.
+- **Update all** button in the header bar: native packages, desktop sources, and managed language packages in one go, in the terminal below. The *Updates* page lists what is pending and shows a count.
+- **Choose your sources.** In search, toggle any mix of available system, desktop, JavaScript and Python sources; the choice is remembered.
 - **Windows apps and games.** A *Windows* page with a drag-and-drop area runs an installer with Wine (or Proton through umu-launcher) in the terminal, one prefix per program, then creates the menu entry. Anything installed with Wine, Proton or Steam (via the `steam-shortcuts` tool) shows up in the catalog and can be run or removed.
 - Related versions (`-bin`, `-git`, ...) from the AUR on every product page.
 
@@ -177,6 +186,16 @@ On Arch the package brings `python-textual` with it.
 ![Themes](screenshots/store-themes.png)
 
 ## Install
+
+### npm, pnpm and pip packages
+
+Install the native tools first, then enable their sources in *Settings → Sources*. Sunshine Store installs npm and pnpm packages into a dedicated user prefix (`%LOCALAPPDATA%\uni\language-packages` on Windows or `$XDG_DATA_HOME/uni/language-packages` on Linux/macOS, falling back to `~/.local/share`). It does not need administrator or root access. These prefixes are not added to your shell profile; on Windows add the `npm` prefix and `pnpm\bin` to `PATH`, and on Linux/macOS add `npm/bin` and `pnpm/bin`, if you want to launch installed commands outside the Store.
+
+Pip lookup uses the exact project name through PyPI's supported JSON metadata endpoint. Pip installs create one virtual environment per package beneath `.../uni/language-packages/pip/`, avoiding system Python writes and PEP 668 restrictions. The Store can list, update, and remove those environments.
+
+On Windows, install Node.js LTS (which includes npm) with PowerShell: `winget install --id OpenJS.NodeJS.LTS --exact`; then install pnpm with `npm install --global pnpm`. Python's pip is available through the installed Python launcher (`py -m pip`).
+
+On Linux, use the distribution's package manager to install Node.js/npm and Python/pip, then enable pnpm with `corepack enable` or install it through npm. On macOS, install Node.js with Homebrew (`brew install node`), enable pnpm with `corepack enable`, and use the Python installation's `python3 -m pip`. Sunshine Store itself currently has Linux and Windows installers; on macOS, run it from a supported Python/UNI checkout.
 
 **Windows 10 / 11** (PowerShell, no administrator rights):
 

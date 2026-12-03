@@ -32,6 +32,15 @@ class FrontEnd(unittest.TestCase):
             self.assertIn(source, app.SRC_KIND)
             self.assertIn(source, app.FRAME)
 
+    def test_language_and_brew_sources_have_gui_and_terminal_names(self):
+        import app
+        import tui
+        for source in ("brew", "npm", "pnpm", "pip"):
+            self.assertIn(source, app.SRC_NAME)
+            self.assertIn(source, app.SRC_KIND)
+            self.assertIn(source, app.FRAME)
+            self.assertIn(source, tui.NAMES)
+
     def test_the_makefile_installs_every_module(self):
         with open(os.path.join(ROOT, "Makefile"), encoding="utf-8") as f:
             makefile = f.read()

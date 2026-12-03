@@ -36,7 +36,8 @@ except ImportError as exc:      # pragma: no cover
     sys.exit(f"The terminal store needs the Python package 'textual' (python-textual or python3-textual): {exc}")
 
 NAMES = {"winget": "winget", "msstore": "MS Store", "aur": "AUR", "pacman": "Pacman", "apt": "APT", "dnf": "DNF", "zypper": "Zypper", "xbps": "XBPS", "pkg": "Termux", "flatpak": "Flatpak",
-         "appimage": "AppImage", "snap": "Snap", "wine": "Wine", "addon": "KDE Store"}
+         "appimage": "AppImage", "snap": "Snap", "wine": "Wine", "addon": "KDE Store", "brew": "Homebrew",
+         "npm": "npm", "pnpm": "pnpm", "pip": "PyPI / pip"}
 TOGGLES = (("show_news", "Show news"),
            ("fetch_icons", "Find missing icons"), ("auto_terminal", "Open the window's terminal automatically"),
            ("remember_auth", "Keep my authorisation for a few minutes"), ("check_updates", "Look for updates at start"),
@@ -320,12 +321,29 @@ class StoreTUI(App):
     def search(self, event):
         query = event.value.strip()
         if query:
+            def search_sources():
+                try:
+                    apps = list(bk.search_all(query))
+                except bk.NoCatalog:
+                    apps = []
+                by_key = {app.key: app for app in apps}
+                for source in ("brew", "npm", "pnpm", "pip"):
+                    if source not in prefs.get(self.cfg, "sources"):
+                        continue
+                    lookup = bk.brew_search(query) if source == "brew" else bk.language_search(query, source)
+                    for key, pkg in lookup:
+                        app = by_key.get(key)
+                        if app is None:
+                            app = by_key[key] = bk.App(key)
+                            apps.append(app)
+                        app.items.setdefault(source, pkg)
+                return apps[:120]
             def show(results):
                 self.fill("search", results, self.app_line)
                 self.table("search").focus()
                 if not results:
                     self.notify("Nothing found.")
-            self.in_background(lambda: list(bk.search_all(query))[:120], show, "search")
+            self.in_background(search_sources, show, "search")
 
     @on(TabbedContent.TabActivated)
     def tab_opened(self, event):
