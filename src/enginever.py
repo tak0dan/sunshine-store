@@ -4,13 +4,17 @@
 MINIMUM is the only place the requirement is written. The runtime check, both installers, CI and the
 packaging recipe all read it from here (standard library only: installers run this before anything
 is installed).
+
+It is the UNI release that was the newest when this store was released: the engine it was built and
+tested with. tools/release.py writes it, and CI refuses a release tag whose MINIMUM is older than the
+newest UNI. UNI stays backwards compatible, so the installers always pull the newest UNI release.
 """
 from __future__ import annotations
 
 import re
 import sys
 
-MINIMUM = "0.7.0"                     # oldest UNI engine with everything the store uses; newer ones are fine
+MINIMUM = "0.7.0"                     # written by tools/release.py: the newest UNI at release time
 
 # A version may arrive as a tag (v0.5.0), a package (uni-pkg-0.5.0-1-any, uni-engine=0.5.0, 1:0.5.0-2),
 # a development build (0.5.0.r20.g61761e8, 0.5.0+3.gabc), program output ("uni 0.5.0") or a pre-release (0.6.0rc1).
