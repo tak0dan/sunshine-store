@@ -174,6 +174,12 @@ function Assert-Installed([switch]$Store, [switch]$Older) {
         Copy-Item -LiteralPath $shortcut -Destination $copy -Force
         $link = (New-Object -ComObject WScript.Shell).CreateShortcut($copy)
         $targetPath = [Environment]::ExpandEnvironmentVariables($link.TargetPath)
+        # Outside the system code page the scripting interface answers with "?". Explorer follows the Unicode
+        # %LOCALAPPDATA% form the installer stored, so that is what has to be in the file.
+        $stored = '%LOCALAPPDATA%\uni\venv\Scripts\pythonw.exe'
+        if ($targetPath -match '\?' -and [Text.Encoding]::Unicode.GetString([IO.File]::ReadAllBytes($copy)).Contains($stored)) {
+            $targetPath = [Environment]::ExpandEnvironmentVariables($stored)
+        }
         Assert ($targetPath -like '*\pythonw.exe' -and (Test-Path -LiteralPath $targetPath)) "shortcut target exists: $targetPath"
         Assert ((Read-Log $storeLog) -match 'finished successfully') 'the store log ends in success'
     }
