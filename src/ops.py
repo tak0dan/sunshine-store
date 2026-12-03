@@ -168,21 +168,12 @@ def summary(changes) -> list[str]:
     return lines
 
 
-def check_plan(changes, remember: bool = True) -> None:
-    """ValueError when the store cannot run these. Foreign managers are asked about separately."""
-    base = native()
-    actions.plan([c for c in changes if not detect.is_foreign(c.source, base)], remember)
-
-
 def commands(changes, remember: bool = True) -> list[str]:
-    base = native()
-    own = [c for c in changes if not detect.is_foreign(c.source, base)]
-    lines = [" ".join(s.argv) for s in actions.plan(own, remember)]
-    available = backends() if len(own) != len(changes) else {}
-    for c in changes:
-        if c not in own and c.source in available:
-            lines += [" ".join(s.argv) for s in uniq.compose([_action(c)], available)]
-    return lines
+    """The commands these changes would run. ValueError when they cannot run. Foreign managers' commands
+    are shown too; whether they may run is asked separately."""
+    changes = list(changes)
+    available = _available({c.source for c in changes}, remember)
+    return [" ".join(s.argv) for s in uniq.compose([_action(c) for c in changes], available)]
 
 
 # ---------------------------------------------------------------- running
@@ -207,7 +198,13 @@ class _StoreSource:
     def _steps(self, cands, removing: bool) -> list:
         labels = _labels()
         changes = [_change(uniq.Entry(0, "remove" if removing else "install", self.source, c.ref), labels) for c in cands]
-        return [unib.Step(s.argv, label=s.title, ok_codes=s.ok_codes) for s in actions.plan(changes, self.remember)]
+        made = [unib.Step(s.argv, label=s.title, ok_codes=s.ok_codes) for s in actions.plan(changes, self.remember)]
+        if made:
+            return made
+        # sources the store has no commands of its own for (brew, nix...): UNI's, as `uni queue run` would
+        if self.real is None:
+            raise ValueError(f"'{self.source}' cannot {'remove' if removing else 'install'} here")
+        return self.real.remove(cands, True, frozenset()) if removing else self.real.install(cands, True)
 
     def install(self, cands, yes=True):
         return self._steps(cands, False)
@@ -251,7 +248,10 @@ class Snapshot:
 
     def after(self) -> None:
         if self.number is not None:
-            self.runner(self._argv("post"), "Snapshot after the changes")
+            try:
+                self.runner(self._argv("post"), "Snapshot after the changes")
+            except KeyboardInterrupt:
+                pass                    # the history entry must still be written
 
 
 def _run_steps(steps, label: str, runner, sudo: str, emit) -> int:
@@ -360,11 +360,12 @@ def run_changes(changes, runner, sudo: str, remember: bool = True, allow_foreign
 
 def run_unqueued(changes, runner, sudo: str, remember: bool = True) -> Result:
     result = Result()
+    _remember(changes)
     for c in changes:
         try:
-            steps = [unib.Step(s.argv, label=s.title, ok_codes=s.ok_codes) for s in actions.plan([c], remember)]
+            steps = uniq.compose([_action(c)], _available({c.source}, remember))
             rc = recorded("remove" if c.remove else "install", [{"source": c.source, "name": c.ref}], steps, runner, sudo)
-        except ValueError as exc:
+        except (ValueError, unib.BackendError) as exc:
             rc = 1
             result.notes.append(str(exc))
         if rc == 0:
@@ -439,6 +440,8 @@ def check_updates(cfg: dict, with_plan: bool = False) -> Updates:
 def update_all(cfg: dict) -> tuple[list, list[str]]:
     """(UNI steps, summary lines). ValueError says which part cannot be updated without breaking a rule."""
     steps = [unib.Step(s.argv, label=s.title, ok_codes=s.ok_codes) for s in actions.update_plan(cfg.get("remember_auth", True))]
+    if not steps:
+        raise ValueError("There is nothing to run.")
     available = update_backends(cfg)
     return steps, updates.pending(available, updates.selected(available, native())).render()[1:]
 

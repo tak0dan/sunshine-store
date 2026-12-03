@@ -152,7 +152,7 @@ def change_run(app, changes, work) -> None:
 
     def go(allow):
         def prepare():
-            ops.check_plan(changes, remember)
+            ops.commands(changes, remember)          # says now why something cannot run
             return None, ops.summary(changes)
 
         def done(result):

@@ -213,7 +213,7 @@ def change_run(store, changes, work, on_done) -> None:
     remember = store.cfg.get("remember_auth", True)
 
     def prepare():
-        ops.check_plan(changes, remember)
+        ops.commands(changes, remember)          # says now why something cannot run
         return None, ops.summary(changes)
     count = len(changes)
     propose(store, f"{count} change" + ("s" if count > 1 else ""), prepare, lambda runner, _: work(runner, allow, remember), on_done)
