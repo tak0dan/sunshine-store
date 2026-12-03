@@ -223,3 +223,10 @@
 - Store release: commit `dad6f63` was pushed to `main`, tag `v0.12.0` was published, and the GitHub release is live at https://github.com/tak0dan/sunshine-store/releases/tag/v0.12.0. `tools/release.py --check` confirms the minimum UNI version exactly matches the newest UNI release.
 - AUR outcome: generated PKGBUILD/.SRCINFO for Sunshine Store 0.12.0 with UNI 0.8.0, verified both source archives with `makepkg`, and pushed AUR commit `289864c312462031ca2a3c8c2ce9ab5ec2318868` to `sunshine-store` master. A stale local split push was rejected; the release was then applied as a fast-forward from the authoritative AUR remote, preserving the unrelated `windfall/` worktree.
 - Platform verification boundary: Linux/UNI and Store local suites passed; macOS and Windows hosted CI jobs were added but have not yet run. No live npm, pnpm, or pip package installation was performed; package-manager behavior was tested with mocks.
+
+#### 2026-12-03 — Hosted CI regression follow-up
+
+- **Request:** Inspect failed GitHub Actions run 47197845740, fix Linux and Windows failures, rerun tests, and confirm the hosted pipeline.
+- **Linux finding:** Ubuntu 26.04 runner image omitted `libEGL.so.1`; PyQt6 imports failed in the GUI source tests and caused one permissions test to terminate at startup. CI now installs `libegl1` and `libgl1` before the suite.
+- **Windows finding:** The real-winget smoke test expected the update-source keys to equal only `winget` and `msstore`, but the newly integrated latest UNI engine correctly added `npm` and `pip`. The check now requires both native sources and allows supported language sources.
+- **Verification:** Pending local rerun and new hosted Actions run.

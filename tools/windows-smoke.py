@@ -34,7 +34,8 @@ print("installed apps seen:", len(installed), sorted({p.source for p in installe
 assert installed, "no installed apps listed"
 updates = bk.list_updates()
 print("updates:", {k: len(v) for k, v in updates.items()})
-assert set(updates) == {"winget", "msstore"}
+assert {"winget", "msstore"} <= set(updates), "native Windows update sources missing"
+assert set(updates) <= {"winget", "msstore", "npm", "pnpm", "pip"}, "unexpected update source"
 for step in actions.plan([actions.Change("winget", "sharkdp.hyperfine", "hyperfine")]):
     print("plan:", step.argv)
 
