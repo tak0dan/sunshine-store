@@ -310,7 +310,7 @@ class Skin:
 class Cyberpunk(Skin):
     """Night-city neon: cut corners, hazard yellow, cyan ticks, scanlines and a perspective grid."""
     heading = ("Rajdhani", "Orbitron", "Oxanium", "Share Tech Mono", "Fira Sans Compressed", "DejaVu Sans Condensed")
-    icon, icon_highlight, icon_edge = "#00f0ff", "#fcee0a", "#fcee0a"
+    icon, icon_highlight, icon_edge = "#08090b", "#fcee0a", "#fcee0a"
     glitch = True
     veil = (112, 176)
     upper, letter = True, 3
@@ -1073,16 +1073,11 @@ def icon_colors(theme: dict) -> tuple:
 
 
 def duotone(image: QImage, shadow: str, highlight: str) -> QImage:
-    """Map dark icon pixels to the theme shadow colour and light pixels to its highlight colour."""
+    """Use two flat theme colours; keep the original alpha for crisp antialiased edges."""
     src = image.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
     out = src.convertToFormat(QImage.Format.Format_Grayscale8).convertToFormat(QImage.Format.Format_Indexed8)
     low, high = QColor(shadow), QColor(highlight)
-    table = []
-    for level in range(256):
-        f = level / 255
-        table.append(QColor(round(low.red() * (1 - f) + high.red() * f),
-                            round(low.green() * (1 - f) + high.green() * f),
-                            round(low.blue() * (1 - f) + high.blue() * f)).rgba())
+    table = [low.rgba()] * 128 + [high.rgba()] * 128
     out.setColorTable(table)
     out = out.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
     p = QPainter(out)

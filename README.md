@@ -85,6 +85,10 @@ On Arch the package brings `python-textual` with it.
 |---|---|
 | ![Terminal: app details](screenshots/tui-detail.png) | ![Terminal: add-ons](screenshots/tui-addons.png) |
 
+## New in 0.12.2
+- **Sharper theme icons.** App icons and navigation symbols use two flat theme colours; Cyberpunk uses near-black and hazard yellow.
+- **Reliable terminal password prompts.** Terminal commands clear stale askpass settings, including ones reintroduced by shell startup files.
+
 ## New in 0.12.1
 - **Readable theme icons.** App icons and navigation symbols use two theme colours, including cyan and yellow together in Cyberpunk.
 - **Install from a queue.** Package detail pages send installs and removals to the queue so new users can review the plan before applying it. AUR installs no longer stop at the PKGBUILD review pager.
