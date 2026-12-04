@@ -280,6 +280,7 @@ class Skin:
     icon = ""                        # dark end of the duotone; defaults to the theme primary
     icon_highlight = ""              # light end of the duotone; defaults to the theme text colour
     glitch = False                   # hovered frames are repainted several times a second (see Cyberpunk.frame)
+    animation = ""                   # optional motion drawn only while a card is hovered
     icon_edge = ""                   # "" = the icon colour
     slots: dict = {}                 # category -> number of an item painting, for worlds that have them
 
@@ -431,9 +432,10 @@ QPushButton#view:checked, QPushButton#side:checked {{ background: #fcee0a; color
 class Witcher(Skin):
     """A monster hunter's journal: old leather, drifting embers, double gilt rules with diamond corners."""
     heading = ("Cinzel", "IM Fell English", "Cormorant Garamond", "Noto Serif Display", "Noto Serif", "DejaVu Serif")
-    icon, icon_edge = "#a19c93", "#6e6961"     # dull steel: silver that has seen weather
+    icon, icon_highlight, icon_edge = "#100d0a", "#ffe07a", "#e4ae3b"
     letter = 1
     veil = (40, 120)
+    animation = "sparks"
     keep = (0.10, 0.52, 0.27, 0.90)       # the rider on the left
 
     def backdrop(self, p, w, h, t, rng):
@@ -461,6 +463,18 @@ class Witcher(Skin):
             mid = outer.center().x()
             _fill(p, _polygon([(mid, outer.top() - 1), (mid + 9, outer.top() + 5), (mid, outer.top() + 11), (mid - 9, outer.top() + 5)]),
                   C("#8e1f1f"), QPen(C(k.primary), 1))
+        if k.hover:
+            rng = random.Random(k.index * 41 + 9)
+            phase = time.monotonic() * 32
+            for n in range(5):
+                side = n % 2
+                x = outer.left() + 7 if side == 0 else outer.right() - 7
+                y = outer.bottom() - ((phase + n * 31) % max(1, outer.height() - 14)) - 7
+                size = rng.uniform(1.5, 3.2)
+                alpha = int(210 * (0.45 + 0.55 * math.sin((phase / 15 + n) % math.tau) ** 2))
+                color = ("#ffb347", "#e6d8b8", "#c0392b")[n % 3]
+                _line(p, C(color, alpha), 1.4, x - size, y, x + size, y)
+                _line(p, C(color, alpha), 1.4, x, y - size, x, y + size)
 
     def qss(self, t):
         return f"""
@@ -479,6 +493,7 @@ class Hob(Skin):
     icon, icon_edge = "#8ee8e4", "#5fbfbb"     # the sky blue of the Old World
     keep = (0.42, 0.86, 0.58, 0.97)       # the hero on the ledge; the sky above gives way to wide windows
     trim = (0.04, 0.0, 0.95, 1.0)         # the lower corners are open sky: they would edge the window in teal
+    animation = "runes"
 
     def backdrop(self, p, w, h, t, rng):
         _glow(p, w * 0.72, h * 0.18, w * 0.42, "#ffd27a", 70)
@@ -511,6 +526,22 @@ class Hob(Skin):
         g.setColorAt(1, C("#0f2c2c", 232) if not k.tint else k.body())
         _fill(p, path, g, QPen(C("#ffd27a" if k.hover else "#7fe0cf", 220 if k.hover else 85), 2))
         _line(p, C(k.primary, 235), 3, r.left() + 4, r.bottom() - 18 - k.radius, r.left() + 4, r.bottom() - 10)
+        if k.hover:
+            phase = time.monotonic() * 24
+            runes = (
+                ((0, -7, 0, 7), (0, -4, 5, -7), (0, 0, 5, -3)),
+                ((0, -7, 0, 7), (0, -2, -5, -6), (0, 2, 5, 6)),
+                ((-4, -7, 4, -7), (0, -7, 0, 7), (-4, 7, 4, 7)),
+                ((-4, -7, 4, -7), (-4, -7, 0, 0), (0, 0, 4, 7), (-4, 7, 4, 7)),
+            )
+            for n in range(4):
+                y = r.top() + 22 + ((phase + n * 30) % max(1, r.height() - 34))
+                left, right = r.left() + 9, r.right() - 9
+                p.setPen(QPen(C("#42bfd0" if n % 2 else "#8ee8e4", 215), 1.7, Qt.PenStyle.SolidLine,
+                              Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+                for x, strokes, center_y in ((left, runes[n], y), (right, runes[(n + 1) % len(runes)], r.bottom() - (y - r.top()))):
+                    for x1, y1, x2, y2 in strokes:
+                        p.drawLine(QPointF(x + x1, center_y + y1), QPointF(x + x2, center_y + y2))
 
     def qss(self, t):
         wall = art_file("hob-header").replace("\\", "/")
@@ -538,6 +569,7 @@ class ItTakesTwo(Skin):
     heading = ("Comfortaa", "Quicksand", "Baloo 2", "Fredoka", "Ubuntu", "Noto Sans")
     veil = (91, 155)
     cozy = True
+    animation = "stitches"
     PAIR = ("#e8503a", "#1f7fd6")
 
     def backdrop(self, p, w, h, t, rng):
@@ -569,6 +601,8 @@ class ItTakesTwo(Skin):
         _fill(p, rounded_path(body, 4 + k.radius), k.body(250), QPen(C(color, 230), 2))
         pen = QPen(C(color, 190), 1.4, Qt.PenStyle.CustomDashLine)
         pen.setDashPattern([4, 4])
+        if k.hover:
+            pen.setDashOffset((time.monotonic() * 7) % 8)
         _fill(p, rounded_path(body.adjusted(5, 5, -5, -5), max(0, k.radius)), Qt.BrushStyle.NoBrush, pen)
         inset = 9 + k.radius * 0.3                                        # tiny sewing buttons hold the corners down
         for n, (x, y) in enumerate(((body.left() + inset, body.top() + inset), (body.right() - inset, body.top() + inset),
@@ -636,6 +670,7 @@ class LinkinPark(Skin):
     """Raw alternative-rock poster: spray paint, drips, stencil stripes, film grain and torn black cards."""
     heading = ("Oswald", "Bebas Neue", "Anton", "Fira Sans Compressed", "DejaVu Sans Condensed")
     upper, letter = True, 2
+    animation = "distortion"
 
     def backdrop(self, p, w, h, t, rng):
         for cx, cy, color, spread in ((w * 0.86, h * 0.14, "#c8102e", 120), (w * 0.08, h * 0.82, "#e8e4dc", 95), (w * 0.55, h * 0.62, "#c8102e", 55)):
@@ -661,6 +696,14 @@ class LinkinPark(Skin):
         _fill(p, rough(r.adjusted(6, 6, -1, -1), rng, 4), C("#c8102e", 210 if k.hover else 85))
         _fill(p, rough(r.adjusted(1, 1, -5, -5), rng, 3), k.body(244), QPen(C("#e8e4dc", 210 if k.hover else 70), 1.4))
         p.fillRect(QRectF(r.left() + 10, r.top() + 5, 34, 3), C("#c8102e", 240))
+        if k.hover:
+            phase = time.monotonic() * 18
+            for n in range(4):
+                y = r.top() + 12 + ((phase + n * 23) % max(1, r.height() - 24))
+                shift = math.sin(phase / 5 + n) * 5
+                width = r.width() * (0.18 + 0.06 * (n % 3))
+                p.fillRect(QRectF(r.left() + shift, y, width, 2), C("#c8102e", 160))
+                p.fillRect(QRectF(r.right() - width - shift, y + 3, width * 0.55, 1), C("#e8e4dc", 130))
 
     def qss(self, t):
         return """
@@ -675,6 +718,7 @@ QLineEdit#search { border: none; border-bottom: 3px solid #c8102e; border-radius
 class Arch(Skin):
     """Arch proper: a pacman transaction log, tiled window geometry and restrained Arch blue."""
     heading = ("JetBrains Mono", "Fira Code", "Source Code Pro", "DejaVu Sans Mono")
+    animation = "matrix"
     veil = (0, 130)   # balance: app text over its white commands == its blue commands over the ground (1.9:1)
     keep = (0.17, 0.15, 0.86, 0.83)       # the commands and the logo, with room above for the header
     HISTORY = ("$ sudo pacman -Syu", ":: Synchronizing package databases...", " core is up to date", " extra is up to date",
@@ -708,6 +752,20 @@ class Arch(Skin):
         for n in range(3):
             p.setBrush(C("#1793d1" if n == 0 and k.hover else "#5b6b7a", 190))
             p.drawEllipse(QPointF(body.right() - 10 - n * 9, body.top() + 11), 2.4, 2.4)
+        if k.hover:
+            p.save()
+            p.setClipRect(body.adjusted(3, 5, -3, -5))
+            font = QFont("JetBrains Mono")
+            font.setPixelSize(9)
+            p.setFont(font)
+            phase = time.monotonic() * 22
+            for col in range(3):
+                x = body.left() + 5 + col * 5
+                y = body.top() + ((phase + col * 19) % max(1, body.height()))
+                p.setPen(C("#1793d1", 165 - col * 25))
+                p.drawText(QPointF(x, y), "01")
+                p.drawText(QPointF(body.right() - 18 + col * 4, body.bottom() - y + body.top()), "10")
+            p.restore()
 
     def qss(self, t):
         return """
@@ -723,6 +781,7 @@ class SunshineOS(Skin):
     """Sunshine OS: the gold sun sigil, starfield and flowing orbit lines from its wallpaper."""
     heading = ("Geist", "Inter", "Fira Sans", "Noto Sans")
     veil = (20, 135)
+    animation = "rays"
 
     def backdrop(self, p, w, h, t, rng):
         _dots(p, rng, w, h, "#fff2b8", 110, (0.5, 1.5), (40, 170), 0.0, 0.5)
@@ -747,12 +806,21 @@ class SunshineOS(Skin):
         for stop, alpha in ((0, 0), (0.5, 255 if k.hover else 170), (1, 0)):
             top.setColorAt(stop, C("#fff2b8", alpha))
         p.fillRect(QRectF(body.left() + 12, body.top(), body.width() - 24, 2), top)
+        if k.hover:
+            phase = time.monotonic() * 3
+            cx = body.center().x()
+            for n in range(7):
+                offset = (n - 3) * 12 + math.sin(phase + n * 0.7) * 5
+                reach = 6 + 5 * (0.5 + 0.5 * math.sin(phase * 1.7 + n))
+                _line(p, C("#fff2b8", 150 + n * 12), 1.4,
+                      cx + offset, body.top() + 3, cx + offset + offset * 0.12, body.top() + 3 + reach)
 
 
 class EndeavourOS(Skin):
     """EndeavourOS: a deep space voyage in the project's violet, blue and red, with the EOS compass mark."""
     heading = ("Exo 2", "Montserrat", "Ubuntu", "Fira Sans", "Noto Sans")
     letter = 1
+    animation = "stars"
 
     def backdrop(self, p, w, h, t, rng):
         _glow(p, w * 0.18, h * 0.22, w * 0.42, "#7f3fbf", 95)
@@ -786,6 +854,17 @@ class EndeavourOS(Skin):
         for x, y, dx, dy in ((body.center().x(), body.top() + 4, 0, 1), (body.center().x(), body.bottom() - 4, 0, -1),
                              (body.left() + 4, body.center().y(), 1, 0), (body.right() - 4, body.center().y(), -1, 0)):
             _line(p, C("#ff7f7f" if k.hover else "#9d6fe0", 205), 1.5, x, y, x + arm * dx, y + arm * dy)
+        if k.hover:
+            rng = random.Random(k.index * 29 + 7)
+            phase = time.monotonic() * 4
+            for n in range(6):
+                x = body.left() + 8 + rng.random() * max(1, body.width() - 16)
+                y = body.top() + 7 if n % 2 == 0 else body.bottom() - 7
+                size = 2.5 + (n % 3)
+                alpha = int(90 + 165 * (0.5 + 0.5 * math.sin(phase + n * 1.8)))
+                color = ("#ffffff", "#9d6fe0", "#5aa0ff")[n % 3]
+                _line(p, C(color, alpha), 1.2, x - size, y, x + size, y)
+                _line(p, C(color, alpha), 1.2, x, y - size, x, y + size)
 
 
 class Minecraft(Skin):
@@ -1063,21 +1142,26 @@ def get(theme: dict) -> Skin | None:
 
 # ------------------------------------------------------------------------------------------------ icons
 def icon_colors(theme: dict) -> tuple:
-    """Two duotone colours and a frame colour; empty colours outside world themes."""
+    """A theme's dark ground, bright accent and frame colour; empty colours outside world themes."""
     skin = get(theme)
     if skin is None:
         return "", "", ""
-    glyph = skin.icon or theme["primary"]
-    highlight = skin.icon_highlight or theme["secondary"]
+    glyph = skin.icon or theme.get("surface", theme.get("background", theme["primary"]))
+    highlight = skin.icon_highlight or theme["primary"]
     return glyph, highlight, skin.icon_edge or highlight
 
 
 def duotone(image: QImage, shadow: str, highlight: str) -> QImage:
-    """Use two flat theme colours; keep the original alpha for crisp antialiased edges."""
+    """Recolour continuously from a dark theme ground to its bright accent, retaining icon detail."""
     src = image.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
     out = src.convertToFormat(QImage.Format.Format_Grayscale8).convertToFormat(QImage.Format.Format_Indexed8)
     low, high = QColor(shadow), QColor(highlight)
-    table = [low.rgba()] * 128 + [high.rgba()] * 128
+    table = []
+    for level in range(256):
+        f = level / 255
+        table.append(QColor(round(low.red() * (1 - f) + high.red() * f),
+                            round(low.green() * (1 - f) + high.green() * f),
+                            round(low.blue() * (1 - f) + high.blue() * f)).rgba())
     out.setColorTable(table)
     out = out.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
     p = QPainter(out)
@@ -1127,6 +1211,25 @@ def emoji_pixmap(emoji: str, size: int, theme: dict) -> QPixmap:
     image = pm.toImage()
     if glyph and highlight:
         image = duotone(image, glyph, highlight)
+    return QPixmap.fromImage(image)
+
+
+def symbol_pixmap(symbol: str, size: int, theme: dict) -> QPixmap:
+    """Draw simple monochrome navigation symbols, then apply the theme's high-contrast palette."""
+    pm = QPixmap(size * 2, size * 2)
+    pm.fill(Qt.GlobalColor.transparent)
+    p = QPainter(pm)
+    font = QFont("DejaVu Sans")
+    font.setFamilies(["DejaVu Sans", "Noto Sans Symbols 2", "Segoe UI Symbol"])
+    font.setPixelSize(round(size * 1.5))
+    p.setFont(font)
+    p.setPen(Qt.GlobalColor.white)
+    p.drawText(pm.rect(), Qt.AlignmentFlag.AlignCenter, symbol)
+    p.end()
+    shadow, highlight, _ = icon_colors(theme)
+    image = pm.toImage()
+    if shadow and highlight:
+        image = duotone(image, shadow, highlight)
     return QPixmap.fromImage(image)
 
 

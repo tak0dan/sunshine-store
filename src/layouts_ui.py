@@ -6,7 +6,7 @@ with the theme, so they are always read through it.
 """
 from __future__ import annotations
 
-from PyQt6.QtCore import QPointF, Qt, QTimer, QUrl, pyqtSignal
+from PyQt6.QtCore import QPointF, QRectF, Qt, QTimer, QUrl, pyqtSignal
 from PyQt6.QtGui import QDesktopServices, QLinearGradient, QPainter, QPen, QPolygonF
 from PyQt6.QtWidgets import QFrame, QHBoxLayout, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
@@ -46,18 +46,24 @@ class GxBox(QFrame):
     """The layout's one shape. `clickable` boxes light up under the pointer."""
     clicked = pyqtSignal()
 
-    def __init__(self, clickable: bool = False):
+    def __init__(self, clickable: bool = False, index: int = 0):
         super().__init__()
-        self.clickable, self.hover = clickable, False
+        self.clickable, self.hover, self.index = clickable, False, index
         if clickable:
             self.setCursor(Qt.CursorShape.PointingHandCursor)
 
     def enterEvent(self, e):
         self.hover = self.clickable
+        icon = getattr(self, "icon", None)
+        if icon is not None:
+            icon.set_hovered(True)
         self.update()
 
     def leaveEvent(self, e):
         self.hover = False
+        icon = getattr(self, "icon", None)
+        if icon is not None:
+            icon.set_hovered(False)
         self.update()
 
     def mousePressEvent(self, e):
@@ -67,6 +73,9 @@ class GxBox(QFrame):
     def paintEvent(self, e):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if ui.SKIN_THEME:
+            ui.skins.paint_frame(p, QRectF(self.rect()), ui.skin_look(hover=self.hover, index=self.index))
+            return
         base = ui.mix(ui.VOID, "#000000", 0.30) if ui.IS_DARK else ui.mix(ui.VOID2, "#ffffff", 0.30)
         p.setBrush(ui.qcolor(ui.mix(base, ui.GOLD, 0.16) if self.hover else base, 238))
         p.setPen(QPen(ui.qcolor(ui.GOLD, 255 if self.hover else 105), 2 if self.hover else 1))
@@ -77,8 +86,10 @@ class GxBox(QFrame):
         p.drawLine(QPointF(self.width() - CUT, 2), QPointF(self.width() - 2, CUT))
 
 
-def dial_tile(label: str, art: QWidget, height: int = 126) -> GxBox:
-    tile = GxBox(clickable=True)
+def dial_tile(label: str, art: QWidget, height: int = 126, index: int = 0) -> GxBox:
+    tile = GxBox(clickable=True, index=index)
+    if isinstance(art, ui.IconLabel):
+        tile.icon = art
     tile.setFixedHeight(height)
     column = QVBoxLayout(tile)
     column.setContentsMargins(8, 12, 8, 8)
@@ -95,11 +106,11 @@ def dial_tile(label: str, art: QWidget, height: int = 126) -> GxBox:
 def speed_dial(apps, order, on_open):
     grid = ui.CardFlow()
     grid.MIN_W, grid.GAP = 150, 10
-    for app in apps[:8]:
+    for index, app in enumerate(apps[:8]):
         pkg = app.pick(order)
         icon = ui.IconLabel(56)
         icon.set_app(app, pkg)
-        tile = dial_tile(app.label, icon)
+        tile = dial_tile(app.label, icon, index=index)
         tile.clicked.connect(lambda a=app: on_open(a))
         grid.add(tile)
     return grid
@@ -108,16 +119,16 @@ def speed_dial(apps, order, on_open):
 def category_dial(entries, opener):
     grid = ui.CardFlow()
     grid.MIN_W, grid.GAP = 122, 8
-    for iid, emoji, label in entries:
+    for index, (iid, emoji, label) in enumerate(entries):
         art = ui.lbl(emoji, "gxemoji")
-        tile = dial_tile(label, art, 92)
+        tile = dial_tile(label, art, 92, index)
         tile.clicked.connect(opener(iid))
         grid.add(tile)
     return grid
 
 
 def _column(title: str):
-    box = GxBox()
+    box = GxBox(index=1)
     column = QVBoxLayout(box)
     column.setContentsMargins(16, 12, 16, 14)
     column.setSpacing(6)
@@ -202,6 +213,7 @@ class StoryTile(QFrame):
         column = QVBoxLayout(self)
         column.setContentsMargins(22, 16, 22, 16)
         icon = ui.IconLabel(112 if big else 44)
+        self.icon = icon
         icon.set_app(app, pkg)
         top = QHBoxLayout()
         top.addWidget(icon)
@@ -216,6 +228,14 @@ class StoryTile(QFrame):
 
     def mousePressEvent(self, e):
         self.clicked.emit(self.app)
+
+    def enterEvent(self, e):
+        self.icon.set_hovered(True)
+        self.update()
+
+    def leaveEvent(self, e):
+        self.icon.set_hovered(False)
+        self.update()
 
 
 def mosaic(apps, order, on_open) -> QWidget:

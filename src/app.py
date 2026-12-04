@@ -7,6 +7,7 @@ import dataclasses
 import json
 import datetime
 import hashlib
+import math
 import os
 import queue
 import random
@@ -51,7 +52,7 @@ SERIF = '"Cormorant Garamond","Noto Serif","DejaVu Serif",Georgia,serif'
 SANS = '"Inter","Noto Sans","DejaVu Sans",sans-serif'
 SRC_NAME = {"msstore": "MS Store", "winget": "winget", "addon": "KDE Store", "aur": "AUR", "pacman": "Pacman", "apt": "APT", "dnf": "DNF", "zypper": "Zypper", "xbps": "XBPS", "pkg": "Termux", "flatpak": "Flatpak", "appimage": "AppImage", "snap": "Snap", "wine": "Wine / Proton", "brew": "Homebrew", "npm": "npm", "pnpm": "pnpm", "pip": "PyPI / pip"}
 SRC_KIND = {"msstore": "Microsoft Store app", "winget": "Windows app", "aur": "AUR package", "pacman": "Arch package", "apt": "Debian package", "dnf": "RPM package", "zypper": "openSUSE package", "xbps": "Void package", "pkg": "Termux package", "flatpak": "Flatpak app", "appimage": "AppImage", "snap": "Snap", "wine": "Windows app", "brew": "Homebrew package", "npm": "npm package", "pnpm": "pnpm package", "pip": "Python package (isolated environment)"}
-VERSION = "0.12.2"
+VERSION = "0.12.3"
 # the distribution's own manager on this computer ("" on Windows), and every kind there is
 NATIVE = system.native()
 NATIVE_SOURCES = system.NATIVE_SOURCES
@@ -533,8 +534,45 @@ class IconLabel(QLabel):
     def __init__(self, size: int):
         super().__init__()
         self.px = size
+        self._hovered = False
+        self._rendered_icon = QPixmap()
         self.setFixedSize(size, size)
         self.setScaledContents(False)
+
+    def enterEvent(self, e):
+        self.set_hovered(True)
+        super().enterEvent(e)
+
+    def leaveEvent(self, e):
+        self.set_hovered(False)
+        super().leaveEvent(e)
+
+    def set_hovered(self, hovered: bool):
+        if self._hovered != hovered:
+            self._hovered = hovered
+            self.update()
+
+    def paintEvent(self, e):
+        super().paintEvent(e)
+        if not self._hovered or self._rendered_icon.isNull():
+            return
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        pulse = 0.5 + 0.5 * math.sin(time.monotonic() * 7)
+        accent = skins.icon_colors(SKIN_THEME)[1] if SKIN_THEME else GOLD_B
+        edge = skins.icon_colors(SKIN_THEME)[2] if SKIN_THEME else GOLD_B
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        # Keep the source pixels untouched: only the crisp frame animates on hover.
+        inset = 1.5
+        p.setPen(QPen(QColor(edge), 1.8 + pulse * 0.8, Qt.PenStyle.SolidLine))
+        p.drawRoundedRect(QRectF(inset, inset, self.width() - inset * 2, self.height() - inset * 2), 5, 5)
+        p.setPen(QPen(QColor(accent), 2.2, Qt.PenStyle.SolidLine))
+        length = max(6, min(12, self.px // 5))
+        p.drawLine(2, 2, 2 + length, 2)
+        p.drawLine(2, 2, 2, 2 + length)
+        p.drawLine(self.width() - 3, self.height() - 3, self.width() - 3 - length, self.height() - 3)
+        p.drawLine(self.width() - 3, self.height() - 3, self.width() - 3, self.height() - 3 - length)
+        p.end()
 
     def set_app(self, app: bk.App, pkg: bk.Pkg):
         """The catalogue's icon, or one found for any of the app's packages."""
@@ -582,9 +620,12 @@ class IconLabel(QLabel):
         if pm.isNull():
             return
         if SKIN_THEME:                               # a world draws its icons its own way (see skins.framed_icon)
-            self.setPixmap(skins.framed_icon(pm, self.px, SKIN_THEME, R(8)))
+            self._rendered_icon = skins.framed_icon(pm, self.px, SKIN_THEME, R(8))
+            self.setPixmap(self._rendered_icon)
             return
-        self.setPixmap(pm.scaled(self.px, self.px, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+        self._rendered_icon = pm.scaled(self.px, self.px, Qt.AspectRatioMode.KeepAspectRatio,
+                                        Qt.TransformationMode.SmoothTransformation)
+        self.setPixmap(self._rendered_icon)
 
 
 class Panel(QFrame):
@@ -651,6 +692,7 @@ class Card(QFrame):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setToolTip(pkg.desc if style in ("compact", "poster") else "")
         icon = IconLabel({"tile": 64, "framed": 60, "soft": 64, "line": 40, "compact": 36, "poster": 104, "story": 56}[style])
+        self.icon = icon
         icon.set_app(app, pkg)
         tags = [f"<span style='color:{FRAME[x] if x not in NATIVE_SOURCES else PARCH_DIM}'>●</span> {SRC_NAME[x]}"
                 for x in app.sources[:2 if style in ("poster", "compact") else 3]]
@@ -711,10 +753,12 @@ class Card(QFrame):
 
     def enterEvent(self, e):
         self._hover = True
+        self.icon.set_hovered(True)
         self.update()
 
     def leaveEvent(self, e):
         self._hover = False
+        self.icon.set_hovered(False)
         self.update()
 
     def paintEvent(self, e):
@@ -804,6 +848,7 @@ class Row(QFrame):
         lay.setContentsMargins(16, 10, 16, 10)
         lay.setSpacing(16)
         ic = IconLabel(56)
+        self.icon = ic
         ic.set_app(app, pkg)
         lay.addWidget(ic)
         c = QVBoxLayout()
@@ -835,10 +880,12 @@ class Row(QFrame):
 
     def enterEvent(self, e):
         self._hover = True
+        self.icon.set_hovered(True)
         self.update()
 
     def leaveEvent(self, e):
         self._hover = False
+        self.icon.set_hovered(False)
         self.update()
 
     def paintEvent(self, e):
@@ -992,7 +1039,12 @@ class PtyReader(QThread):
         env = dict(os.environ, TERM="xterm-256color", LANG=os.environ.get("LANG", "C.UTF-8"))
         # This is a real PTY, so sudo should prompt here instead of using a stale GUI askpass helper.
         env.pop("SUDO_ASKPASS", None)
-        self.proc = subprocess.Popen(argv, stdin=slave, stdout=slave, stderr=slave, close_fds=True, start_new_session=True, env=env)
+        # A PTY wired to stdio is not enough: without a controlling terminal sudo/paru can decide
+        # there is no interactive prompt and fall back to the machine's configured askpass helper.
+        # Popen creates the session first; claim the already-connected PTY as its controlling tty.
+        self.proc = subprocess.Popen(argv, stdin=slave, stdout=slave, stderr=slave, close_fds=True,
+                                     start_new_session=True,
+                                     preexec_fn=lambda: fcntl.ioctl(0, termios.TIOCSCTTY, 0), env=env)
         os.close(slave)
 
     def run(self):
@@ -1289,10 +1341,14 @@ class Swatch(QPushButton):
         p.fillRect(card, qcolor(t["surface"]))
         txt = t["secondary"] if contrast(t["secondary"], t["bg"]) >= 4.5 else ("#f2ece0" if lum(t["bg"]) < 0.3 else "#241f1b")
         brand = next((c for c in (t["primary"], t["accent"], txt) if contrast(c, t["bg"]) >= 3.0), txt)
+        hover = self.underMouse()
+        phase = time.monotonic() * 6 if hover else 0
         for i, col in enumerate((brand, t["accent"], txt)):
             p.setBrush(qcolor(col))
             p.setPen(QPen(qcolor(txt, 60), 1))
-            p.drawEllipse(card.x() + 8 + i * 22, card.y() + 9, 18, 18)
+            size = 18 * (1 + 0.16 * (0.5 + 0.5 * math.sin(phase + i * 1.8))) if hover else 18
+            center_x, center_y = card.x() + 17 + i * 22, card.y() + 18
+            p.drawEllipse(QRectF(center_x - size / 2, center_y - size / 2, size, size))
         f = p.font()
         f.setPointSize(9)
         p.setFont(f)
@@ -1545,6 +1601,7 @@ class CategoryTile(QPushButton):
                 self.setText("  " + label.replace("&", "&&"))
                 self.setIcon(QIcon(skins.emoji_pixmap(emoji, 22, SKIN_THEME)))
                 self.setIconSize(QSize(22, 22))
+                self._sunstore_base_icon_size = QSize(22, 22)
             self.setStyleSheet(f"QPushButton {{ border: none; background: transparent; color: {ink}; font-size: 14px; font-weight: 700; {room} }}")
             return
         self.setStyleSheet(rounded(
@@ -3265,7 +3322,7 @@ class Store(QWidget):
         self.back_btn = round_button("‹", "Back (Alt+Left)")
         self.back_btn.clicked.connect(self.go_back)
         self.back_btn.setEnabled(False)
-        self.search_btn = round_button("🔍", "Search (Ctrl+F)", True)
+        self.search_btn = round_button("⌕", "Search (Ctrl+F)", True)
         self.search_btn.setChecked(True)
 
         self.switcher = QFrame()
@@ -3273,10 +3330,10 @@ class Store(QWidget):
         self.switch_box = QHBoxLayout(self.switcher)
         self.switch_box.setContentsMargins(4, 4, 4, 4)
         self.switch_box.setSpacing(2)
-        views = [("home", "🧭", "Explore"), ("installed", "✔", "Installed"), ("updates", "⬆", "Updates"), ("addons", "✨", "Add-ons"),
-                 ("widgets", "🧩", "Widgets")]
+        views = [("home", "⌂", "Explore"), ("installed", "✓", "Installed"), ("updates", "↑", "Updates"), ("addons", "+", "Add-ons"),
+                 ("widgets", "⊞", "Widgets")]
         if not bk.WINDOWS:
-            views.append(("windows", "🪟", "Windows"))     # running Windows programs with Wine
+            views.append(("windows", "▣", "Windows"))     # running Windows programs with Wine
         self.views, self.update_count, self.nav = views, 0, {}
         self._updates_known, self.gx_corner = False, None
         for key, _emoji, _label in views:
@@ -3295,7 +3352,7 @@ class Store(QWidget):
         self.update_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.update_btn.setToolTip("Update everything in one go (runs in the terminal below)")
         self.update_btn.clicked.connect(self.full_update)
-        self.nav["settings"] = round_button("⚙", "Settings", True)
+        self.nav["settings"] = round_button("⚙︎", "Settings", True)
         self.nav["settings"].clicked.connect(lambda: self.go("settings"))
         # A newer Sunshine Store: appears beside the settings button when one is found (see check_app_update).
         self.store_update = None
@@ -3419,9 +3476,10 @@ class Store(QWidget):
         self._watch.setInterval(3000)
         self._watch.timeout.connect(self.check_catalogue)
         self._watch.start()
-        self._glitch = QTimer(self)                 # worlds whose hovered frames move (skins.Skin.glitch)
+        self._glitch = QTimer(self)                 # animate the hovered frame for the selected world
         self._glitch.setInterval(80)
         self._glitch.timeout.connect(self.glitch_tick)
+        self._hover_icon_button = None
         self._glitch.start()
         if prefs.get(self.cfg, "check_updates"):
             QTimer.singleShot(7000, self.refresh_update_count)
@@ -3542,26 +3600,32 @@ class Store(QWidget):
         for key, emoji, label in self.views:
             count = f"  {self.update_count}" if key == "updates" and self.update_count else ""
             if themed and mode in ("side", "rail", "bottom"):
-                self.nav[key].setIcon(QIcon(skins.emoji_pixmap(emoji, 22, SKIN_THEME)))
+                self.nav[key].setIcon(QIcon(skins.symbol_pixmap(emoji, 22, SKIN_THEME)))
                 self.nav[key].setIconSize(QSize(22, 22))
+                self.nav[key]._sunstore_base_icon_size = QSize(22, 22)
                 text = {"top": label + count, "side": f"{label}{count}", "rail": "",
                         "bottom": f"{label}{count}"}[mode]
             else:
                 self.nav[key].setIcon(QIcon())
+                self.nav[key]._sunstore_base_icon_size = None
                 text = {"top": label + count, "side": f"{emoji}   {label}{count}", "rail": emoji,
                         "bottom": f"{emoji}\n{label}{count}"}[mode]
             self.nav[key].setText(text.replace("&", "&&"))
             self.nav[key].setToolTip(label + count if mode == "rail" else "")
         if themed:
-            self.search_btn.setIcon(QIcon(skins.emoji_pixmap("🔍", 20, SKIN_THEME)))
+            self.search_btn.setIcon(QIcon(skins.symbol_pixmap("⌕", 20, SKIN_THEME)))
             self.search_btn.setText("")
-            self.nav["settings"].setIcon(QIcon(skins.emoji_pixmap("⚙", 20, SKIN_THEME)))
+            self.search_btn._sunstore_base_icon_size = QSize(20, 20)
+            self.nav["settings"].setIcon(QIcon(skins.symbol_pixmap("⚙︎", 20, SKIN_THEME)))
             self.nav["settings"].setText("Settings" if mode == "side" else "")
+            self.nav["settings"]._sunstore_base_icon_size = QSize(20, 20)
         else:
             self.search_btn.setIcon(QIcon())
-            self.search_btn.setText("🔍")
+            self.search_btn.setText("⌕")
+            self.search_btn._sunstore_base_icon_size = None
             self.nav["settings"].setIcon(QIcon())
-            self.nav["settings"].setText("⚙  Settings" if mode == "side" else "⚙")
+            self.nav["settings"].setText("⚙︎  Settings" if mode == "side" else "⚙︎")
+            self.nav["settings"]._sunstore_base_icon_size = None
 
     def set_layout_id(self, layout_id):
         self.cfg["layout"] = layout_id
@@ -3798,15 +3862,47 @@ class Store(QWidget):
         spawn(work, on_done=done, on_progress=prog, with_progress=True)
 
     def glitch_tick(self):
-        """Repaint the frame under the mouse in a world that animates hovered frames. Cheap: a few widgets."""
-        if not SKIN_THEME or not skins.get(SKIN_THEME).glitch or not self.isActiveWindow():
+        """Animate hovered app/theme icons and repaint only the affected frames."""
+        skin = skins.get(SKIN_THEME) if SKIN_THEME else None
+        if not self.isActiveWindow():
+            old, self._hover_icon_button = self._hover_icon_button, None
+            if old is not None:
+                try:
+                    old.setIconSize(old._sunstore_base_icon_size)
+                except RuntimeError:
+                    pass
             return
         w = QApplication.widgetAt(QCursor.pos())
-        for _ in range(4):                            # the label under the mouse, up to the card it sits on
+        icon_button = None
+        for _ in range(6):
             if w is None or w is self:
                 break
-            w.update()
+            if isinstance(w, (IconLabel, Swatch)):
+                w.update()
+            if isinstance(w, WorldSwatch):
+                preview_skin = skins.get(w.t)
+                if preview_skin and (preview_skin.glitch or preview_skin.animation):
+                    w.update()
+            if isinstance(w, QPushButton) and getattr(w, "_sunstore_base_icon_size", None):
+                icon_button = w
+            if skin and (skin.glitch or skin.animation):
+                w.update()
             w = w.parentWidget()
+        if icon_button is not self._hover_icon_button:
+            old = self._hover_icon_button
+            if old is not None:
+                try:
+                    old.setIconSize(old._sunstore_base_icon_size)
+                    old.update()
+                except RuntimeError:
+                    pass
+            self._hover_icon_button = icon_button
+        if icon_button is not None:
+            base = icon_button._sunstore_base_icon_size
+            pulse = 1.045 + 0.025 * math.sin(time.monotonic() * 7)
+            size = QSize(round(base.width() * pulse), round(base.height() * pulse))
+            if icon_button.iconSize() != size:
+                icon_button.setIconSize(size)
 
     # ---- live catalogue updates
     def check_catalogue(self):
