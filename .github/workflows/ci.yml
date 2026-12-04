@@ -34,7 +34,7 @@ jobs:
           python -m unittest discover tests
       - name: Test Linux distro detection and command plans
         working-directory: uni-src
-        run: python -m unittest tests.test_systems
+        run: python -m unittest tests.test_systems.Detection
   macos-language-packages:
     runs-on: macos-latest
     steps:
