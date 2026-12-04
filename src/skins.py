@@ -275,9 +275,10 @@ class Skin:
     keep: tuple | None = None        # the part of the painting no window shape may crop (see art_place)
     trim: tuple | None = None        # the part of the painting to use at all (left, top, right, bottom fractions)
     # Icons. A cozy world keeps them in full colour; every other world draws them in one colour, the way
-    # Opera GX does, from its most prominent colour (icon) with an edge of their own (icon_edge).
+    # Opera GX does, from two theme colours; icon_edge controls the frame around the icon.
     cozy = False
-    icon = ""                        # "" = the theme's primary colour
+    icon = ""                        # dark end of the duotone; defaults to the theme primary
+    icon_highlight = ""              # light end of the duotone; defaults to the theme text colour
     glitch = False                   # hovered frames are repainted several times a second (see Cyberpunk.frame)
     icon_edge = ""                   # "" = the icon colour
     slots: dict = {}                 # category -> number of an item painting, for worlds that have them
@@ -308,9 +309,8 @@ class Skin:
 
 class Cyberpunk(Skin):
     """Night-city neon: cut corners, hazard yellow, cyan ticks, scanlines and a perspective grid."""
-
     heading = ("Rajdhani", "Orbitron", "Oxanium", "Share Tech Mono", "Fira Sans Compressed", "DejaVu Sans Condensed")
-    icon, icon_edge = "#00f0ff", "#fcee0a"     # cyan glyphs in hazard-yellow frames
+    icon, icon_highlight, icon_edge = "#00f0ff", "#fcee0a", "#fcee0a"
     glitch = True
     veil = (112, 176)
     upper, letter = True, 3
@@ -1063,33 +1063,38 @@ def get(theme: dict) -> Skin | None:
 
 # ------------------------------------------------------------------------------------------------ icons
 def icon_colors(theme: dict) -> tuple:
-    """(glyph colour or "" for full colour, edge colour) of a world's icons; ("", "") outside worlds."""
+    """Two duotone colours and a frame colour; empty colours outside world themes."""
     skin = get(theme)
     if skin is None:
-        return "", ""
-    glyph = "" if skin.cozy else (skin.icon or theme["primary"])
-    return glyph, skin.icon_edge or glyph or theme["primary"]
+        return "", "", ""
+    glyph = skin.icon or theme["primary"]
+    highlight = skin.icon_highlight or theme["secondary"]
+    return glyph, highlight, skin.icon_edge or highlight
 
 
-def monochrome(image: QImage, color: str) -> QImage:
-    """The picture in one colour: its light and shade kept as brightness, its shape as transparency."""
+def duotone(image: QImage, shadow: str, highlight: str) -> QImage:
+    """Map dark icon pixels to the theme shadow colour and light pixels to its highlight colour."""
     src = image.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
-    out = src.convertToFormat(QImage.Format.Format_Grayscale8).convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
+    out = src.convertToFormat(QImage.Format.Format_Grayscale8).convertToFormat(QImage.Format.Format_Indexed8)
+    low, high = QColor(shadow), QColor(highlight)
+    table = []
+    for level in range(256):
+        f = level / 255
+        table.append(QColor(round(low.red() * (1 - f) + high.red() * f),
+                            round(low.green() * (1 - f) + high.green() * f),
+                            round(low.blue() * (1 - f) + high.blue() * f)).rgba())
+    out.setColorTable(table)
+    out = out.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
     p = QPainter(out)
-    p.setOpacity(0.35)                                   # lift the shadows: dark parts must stay visible on dark cards
-    p.fillRect(out.rect(), QColor("#ffffff"))
-    p.setOpacity(1)
-    p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Multiply)
-    p.fillRect(out.rect(), QColor(color))
     p.setCompositionMode(QPainter.CompositionMode.CompositionMode_DestinationIn)
-    p.drawImage(0, 0, src)                               # the shape of the original
+    p.drawImage(0, 0, src)
     p.end()
     return out
 
 
 def framed_icon(picture: QPixmap, size: int, theme: dict, radius: float = 8) -> QPixmap:
-    """A world's icon: in one colour unless the world is cozy, always inside a border of the world's colour."""
-    glyph, edge = icon_colors(theme)
+    """A world's icon: duotone unless the world is cozy, always inside a theme-coloured border."""
+    glyph, highlight, edge = icon_colors(theme)
     pm = QPixmap(size, size)
     pm.fill(Qt.GlobalColor.transparent)
     if picture is None or picture.isNull():
@@ -1102,8 +1107,8 @@ def framed_icon(picture: QPixmap, size: int, theme: dict, radius: float = 8) -> 
     p.drawRoundedRect(box, radius, radius)
     inner = round(size * 0.74)
     image = picture.toImage().scaled(inner, inner, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
-    if glyph:
-        image = monochrome(image, glyph)
+    if not get(theme).cozy and glyph and highlight:
+        image = duotone(image, glyph, highlight)
     p.drawImage(QPointF((size - image.width()) / 2, (size - image.height()) / 2), image)
     p.setBrush(Qt.BrushStyle.NoBrush)
     p.setPen(QPen(C(edge, 235), max(1.5, size / 40)))
@@ -1123,10 +1128,10 @@ def emoji_pixmap(emoji: str, size: int, theme: dict) -> QPixmap:
     p.setFont(font)
     p.drawText(pm.rect(), Qt.AlignmentFlag.AlignCenter, emoji)
     p.end()
-    glyph, _ = icon_colors(theme)
+    glyph, highlight, _ = icon_colors(theme)
     image = pm.toImage()
-    if glyph:
-        image = monochrome(image, glyph)
+    if glyph and highlight:
+        image = duotone(image, glyph, highlight)
     return QPixmap.fromImage(image)
 
 

@@ -85,6 +85,11 @@ On Arch the package brings `python-textual` with it.
 |---|---|
 | ![Terminal: app details](screenshots/tui-detail.png) | ![Terminal: add-ons](screenshots/tui-addons.png) |
 
+## New in 0.12.1
+- **Readable theme icons.** App icons and navigation symbols use two theme colours, including cyan and yellow together in Cyberpunk.
+- **Install from a queue.** Package detail pages send installs and removals to the queue so new users can review the plan before applying it. AUR installs no longer stop at the PKGBUILD review pager.
+- **More reliable terminal commands.** Stale askpass paths are cleared, and typed commands are displayed as entered.
+
 ## New in 0.12.0
 - **npm, pnpm and pip packages** are searchable and installable on Windows, Linux and macOS when their native command-line tools are available. npm and pnpm use dedicated per-user prefixes; each pip package gets its own virtual environment, so Store installs never write into the system Python and work with PEP 668. npm and pnpm search the npm Registry. PyPI has no supported general search API, so pip search checks the exact project name you enter.
 - **Package commands stay user-level.** Remove language packages from Installed, and use *Update all* for the managed npm/pnpm prefixes and pip environments. Add the npm/pnpm bin folders to your shell `PATH` if you want to run installed command-line tools outside Sunshine Store.

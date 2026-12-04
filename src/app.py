@@ -51,7 +51,7 @@ SERIF = '"Cormorant Garamond","Noto Serif","DejaVu Serif",Georgia,serif'
 SANS = '"Inter","Noto Sans","DejaVu Sans",sans-serif'
 SRC_NAME = {"msstore": "MS Store", "winget": "winget", "addon": "KDE Store", "aur": "AUR", "pacman": "Pacman", "apt": "APT", "dnf": "DNF", "zypper": "Zypper", "xbps": "XBPS", "pkg": "Termux", "flatpak": "Flatpak", "appimage": "AppImage", "snap": "Snap", "wine": "Wine / Proton", "brew": "Homebrew", "npm": "npm", "pnpm": "pnpm", "pip": "PyPI / pip"}
 SRC_KIND = {"msstore": "Microsoft Store app", "winget": "Windows app", "aur": "AUR package", "pacman": "Arch package", "apt": "Debian package", "dnf": "RPM package", "zypper": "openSUSE package", "xbps": "Void package", "pkg": "Termux package", "flatpak": "Flatpak app", "appimage": "AppImage", "snap": "Snap", "wine": "Windows app", "brew": "Homebrew package", "npm": "npm package", "pnpm": "pnpm package", "pip": "Python package (isolated environment)"}
-VERSION = "0.12.0"
+VERSION = "0.12.1"
 # the distribution's own manager on this computer ("" on Windows), and every kind there is
 NATIVE = system.native()
 NATIVE_SOURCES = system.NATIVE_SOURCES
@@ -990,6 +990,10 @@ class PtyReader(QThread):
         self.master, slave = pty.openpty()
         fcntl.ioctl(self.master, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 110, 0, 0))
         env = dict(os.environ, TERM="xterm-256color", LANG=os.environ.get("LANG", "C.UTF-8"))
+        askpass = env.get("SUDO_ASKPASS", "")
+        askpass_path = askpass if os.path.isabs(askpass) else shutil.which(askpass) if askpass else ""
+        if askpass and (not askpass_path or not os.access(askpass_path, os.X_OK)):
+            env.pop("SUDO_ASKPASS", None)
         self.proc = subprocess.Popen(argv, stdin=slave, stdout=slave, stderr=slave, close_fds=True, start_new_session=True, env=env)
         os.close(slave)
 
@@ -1213,14 +1217,14 @@ class TerminalPanel(Panel):
     def busy(self) -> bool:
         return self.reader is not None
 
-    def run(self, argv: list, title: str = "", on_finished=None) -> bool:
+    def run(self, argv: list, title: str = "", on_finished=None, display_command: str | None = None) -> bool:
         if self.busy:
             self.say("\nAnother task is still running. Wait for it or press Stop.\n", "warn")
             return False
         self._cb = on_finished
         self.stopped = False
         self.title.setText(title)
-        self.say("\n$ " + " ".join(argv) + "\n", "cmd")
+        self.say("\n$ " + (display_command if display_command is not None else shlex.join(argv)) + "\n", "cmd")
         try:
             self.reader = (PipeReader if bk.WINDOWS else PtyReader)(argv)
         except OSError as e:
@@ -1254,9 +1258,9 @@ class TerminalPanel(Panel):
             self.reader.send(text + "\n")             # the pty echoes it back itself
         elif text.strip():
             if bk.WINDOWS:
-                self.run(["powershell", "-NoProfile", "-Command", text], "your command")
+                self.run(["powershell", "-NoProfile", "-Command", text], "your command", display_command=text)
             else:
-                self.run([os.environ.get("SHELL", "/bin/bash"), "-c", text], "your command")
+                self.run([os.environ.get("SHELL", "/bin/bash"), "-c", text], "your command", display_command=text)
 
     def stop(self):
         if self.reader:
@@ -1620,7 +1624,7 @@ class CommandPopup(QFrame):
             v.addWidget(CopyBox(bk.command_for(pkg, True), self.store))
         else:
             v.addWidget(lbl("Manual Install", "h3"))
-            v.addWidget(lbl("Prefer the terminal? Run this instead of pressing Install.", "dim", wrap=True))
+            v.addWidget(lbl("This runs immediately. Use Queue install to review the plan before applying it.", "dim", wrap=True))
             v.addWidget(CopyBox(bk.command_for(pkg), self.store))
             v.addWidget(lbl("Run", "h3"))
             v.addWidget(CopyBox(bk.run_command_for(pkg), self.store))
@@ -1699,7 +1703,7 @@ class Detail(QWidget):
         act.addSpacing(12)
         self.rm = QPushButton("Uninstall")
         self.rm.setObjectName("danger")
-        self.rm.clicked.connect(lambda: self.store.run(self.pkg, remove=True))
+        self.rm.clicked.connect(lambda: self.queue_current(remove=True, open_queue=True))
         act.addWidget(self.rm)
         act.addStretch(1)
         c.addLayout(act)
@@ -1751,7 +1755,7 @@ class Detail(QWidget):
             pb.clicked.connect(lambda _, s=s: self.show_app(app, app.items[s]))
             self.pills.addWidget(pb)
         self.pills.addStretch(1)
-        self.btn.setText("Open" if p.source == "wine" else ("Reinstall" if p.installed else "Get"))
+        self.btn.setText("Open" if p.source == "wine" else ("Queue reinstall" if p.installed else "Queue install"))
         self.rm.setText("Remove from menu" if p.source == "wine" else "Uninstall")
         self.rm.setVisible(p.installed)
         self.sync_queue()
@@ -1795,9 +1799,13 @@ class Detail(QWidget):
         self.heart.setText("♥" if on else "♡")
         self.heart.setToolTip("Remove from favourites" if on else "Add to favourites")
 
-    def queue_current(self):
-        self.store.toggle_queue(self.pkg, remove=self.pkg.installed)
+    def queue_current(self, remove=None, open_queue=False):
+        if remove is None:
+            remove = self.pkg.installed
+        self.store.toggle_queue(self.pkg, remove=remove)
         self.sync_queue()
+        if open_queue:
+            self.store.go("queue")
 
     def sync_queue(self):
         if not self.pkg:
@@ -1820,7 +1828,7 @@ class Detail(QWidget):
             QProcess.startDetached("bash", ["-c", windows.run_command({"exec": next((e["exec"] for e in windows.entries() if e["path"] == self.pkg.app_id), "")})])
             self.store.toast("Starting " + self.pkg.label + "…")
         else:
-            self.store.run(self.pkg)
+            self.queue_current(remove=False, open_queue=True)
 
     def tab(self, i):
         self._idx = i
@@ -3529,12 +3537,31 @@ class Store(QWidget):
             widget.style().polish(widget)
 
     def label_nav(self):
+        themed = bool(SKIN_THEME)
+        mode = LAYOUT.nav
         for key, emoji, label in self.views:
             count = f"  {self.update_count}" if key == "updates" and self.update_count else ""
-            text = {"top": label + count, "side": f"{emoji}   {label}{count}", "rail": emoji,
-                    "bottom": f"{emoji}\n{label}{count}"}[LAYOUT.nav]
+            if themed and mode in ("side", "rail", "bottom"):
+                self.nav[key].setIcon(QIcon(skins.emoji_pixmap(emoji, 22, SKIN_THEME)))
+                self.nav[key].setIconSize(QSize(22, 22))
+                text = {"top": label + count, "side": f"{label}{count}", "rail": "",
+                        "bottom": f"{label}{count}"}[mode]
+            else:
+                self.nav[key].setIcon(QIcon())
+                text = {"top": label + count, "side": f"{emoji}   {label}{count}", "rail": emoji,
+                        "bottom": f"{emoji}\n{label}{count}"}[mode]
             self.nav[key].setText(text.replace("&", "&&"))
-            self.nav[key].setToolTip(label + count if LAYOUT.nav == "rail" else "")
+            self.nav[key].setToolTip(label + count if mode == "rail" else "")
+        if themed:
+            self.search_btn.setIcon(QIcon(skins.emoji_pixmap("🔍", 20, SKIN_THEME)))
+            self.search_btn.setText("")
+            self.nav["settings"].setIcon(QIcon(skins.emoji_pixmap("⚙", 20, SKIN_THEME)))
+            self.nav["settings"].setText("Settings" if mode == "side" else "")
+        else:
+            self.search_btn.setIcon(QIcon())
+            self.search_btn.setText("🔍")
+            self.nav["settings"].setIcon(QIcon())
+            self.nav["settings"].setText("⚙  Settings" if mode == "side" else "⚙")
 
     def set_layout_id(self, layout_id):
         self.cfg["layout"] = layout_id
@@ -3595,6 +3622,8 @@ class Store(QWidget):
         if bk.WINDOWS:
             self.setWindowOpacity(WINDOW_ALPHA)
         QApplication.instance().setStyleSheet(build_qss())
+        if hasattr(self, "nav"):
+            self.label_nav()
         self.term.retheme()
         self.fill_legend()
         self.update()
@@ -4103,9 +4132,14 @@ class Store(QWidget):
 
     def toggle_queue(self, pkg, remove=False):
         change = actions.change_for(pkg, remove)
-        if any(c.key == change.key for c in self.queue):
+        current = next((c for c in self.queue if c.key == change.key), None)
+        if current and current.remove == remove:
             self.queue = [c for c in self.queue if c.key != change.key]
             self.toast("Taken out of the queue: " + change.label)
+        elif current:
+            self.queue = [c for c in self.queue if c.key != change.key]
+            self.queue.append(change)
+            self.toast(f"Changed queued action to {change.verb.lower()}: " + change.label)
         else:
             self.queue.append(change)
             self.toast(f"Queued: {change.verb.lower()} {change.label}. Open the queue to apply everything at once.")
