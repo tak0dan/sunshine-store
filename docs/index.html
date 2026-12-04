@@ -32,6 +32,9 @@ button.big{font-size:17px;padding:13px 34px;border-radius:999px}
 .hero h1 em{color:var(--primary);font-style:normal}
 .hero p{max-width:700px;margin:0 auto 24px;color:var(--dim);font-size:18px}
 .chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.release{display:grid;grid-template-columns:1.15fr 1fr;gap:24px;align-items:center;margin:10px 0 32px;padding:24px;border:1px solid var(--line);border-radius:calc(var(--r) + 8px);background:linear-gradient(115deg,color-mix(in srgb,var(--accent) 22%,var(--surface)),var(--surface) 72%)}
+.release h2{margin:0 0 8px;font-size:25px}.release p{margin:0;color:var(--dim)}.release ul{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;margin:0;padding:0;list-style:none}.release li{font-size:13px;color:var(--dim)}.release li::before{content:"✦";color:var(--primary);margin-right:8px}
+.metrics{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 10px}.metric{border:1px solid var(--line);background:var(--soft);border-radius:999px;padding:6px 12px;color:var(--dim);font-size:12px}.metric b{color:var(--text)}
 .chip{border:1px solid var(--line);border-radius:999px;padding:4px 13px;font-size:13px;color:var(--dim)}
 h2{font-size:28px;margin:64px 0 6px}
 .sub{color:var(--dim);margin:0 0 18px}
@@ -160,7 +163,7 @@ dialog.zoom{width:min(1400px,96vw);padding:6px}dialog.zoom img{width:100%;displa
 .cmd button{padding:5px 12px;font-size:13px;color:#e8e8e8;background:#ffffff14;border-color:#ffffff30}
 .note{color:var(--dim);font-size:13px}
 footer{margin:70px 0 0;padding:26px 0 40px;border-top:1px solid var(--line);color:var(--dim);font-size:14px}
-@media (max-width:760px){header.top a.l{display:none}.win{height:560px;grid-template-columns:1fr}.main{grid-column:1}.side{display:none!important}.bar .tab{display:none!important}.dock{display:flex}
+@media (max-width:760px){header.top a.l{display:none}.win{height:560px;grid-template-columns:1fr}.main{grid-column:1}.side{display:none!important}.bar .tab{display:none!important}.dock{display:flex}.release{grid-template-columns:1fr}.release ul{grid-template-columns:1fr}
   .slant{grid-template-columns:repeat(2,1fr)}.slant.tiles-s{grid-template-columns:repeat(2,1fr)}.mosaic{grid-template-columns:1fr}.gallery{grid-template-columns:1fr}.control>span{width:100%}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
@@ -168,7 +171,7 @@ footer{margin:70px 0 0;padding:26px 0 40px;border-top:1px solid var(--line);colo
 <body>
 <header class="top"><div class="wrap">
   <div class="logo"><img src="img/icon.png" alt="">Sunshine Store</div>
-  <a class="l" href="#try">Try it</a><a class="l" href="#worlds">Worlds</a><a class="l" href="#layouts">Layouts</a><a class="l" href="#features">Features</a>
+  <a class="l" href="#try">Try it</a><a class="l" href="#worlds">Worlds</a><a class="l" href="#whats-new">New in 0.12</a><a class="l" href="#features">Features</a>
   <a class="l" href="https://github.com/tak0dan/sunshine-store">GitHub</a>
   <button class="get" data-get>Get</button>
 </div></header>
@@ -176,10 +179,17 @@ footer{margin:70px 0 0;padding:26px 0 40px;border-top:1px solid var(--line);colo
 <main class="wrap">
 <section class="hero">
   <h1>Every package source.<br><em>One store.</em></h1>
-  <p>An app store for Arch, Debian, Ubuntu, Fedora, openSUSE and Windows, built on the UNI package manager. Use it in a window or in the terminal, and make it look the way you like.</p>
+  <p>Find and manage software across Linux and Windows package sources from one place. Browse in a fast desktop app or a keyboard-first terminal, then shape the store with a world theme and layout that feels like yours.</p>
   <p><button class="get big" data-get>Get Sunshine Store</button></p>
-  <div class="chips"><span class="chip">pacman</span><span class="chip">apt</span><span class="chip">dnf</span><span class="chip">zypper</span><span class="chip">AUR</span><span class="chip">Flatpak</span><span class="chip">AppImage</span><span class="chip">Snap</span><span class="chip">winget</span><span class="chip">Microsoft Store</span></div>
+  <div class="chips"><span class="chip">pacman + AUR</span><span class="chip">apt</span><span class="chip">dnf</span><span class="chip">zypper</span><span class="chip">Flatpak</span><span class="chip">AppImage</span><span class="chip">Snap</span><span class="chip">winget</span><span class="chip">Microsoft Store</span><span class="chip">npm</span><span class="chip">pnpm</span><span class="chip">PyPI</span></div>
   <p class="note" id="version"></p>
+</section>
+
+<section class="release" id="whats-new" aria-labelledby="release-title">
+  <div><div class="metrics"><span class="metric"><b>0.12.0</b> · latest release</span><span class="metric">46 palettes</span><span class="metric">17 illustrated worlds</span><span class="metric">8 layouts</span></div>
+    <h2 id="release-title">More of your tools, in one store</h2>
+    <p>Search and manage npm, pnpm and Python packages alongside native applications. Each language package stays in a dedicated user location, with per-package Python environments.</p></div>
+  <ul><li>Update language packages together</li><li>Keep system Python untouched</li><li>Browse 17 illustrated world themes</li><li>Choose from eight app layouts</li></ul>
 </section>
 
 <h2 id="try">Try the looks</h2>
@@ -195,12 +205,12 @@ footer{margin:70px 0 0;padding:26px 0 40px;border-top:1px solid var(--line);colo
   <div class="main"><div class="bar" id="topbar"></div><div class="page" id="page"></div><div class="dock" id="dock"></div></div>
 </div></div>
 
-<h2 id="worlds">Seventeen worlds</h2>
-<p class="sub">Themes with their own background art, shapes and fonts. Click one to enlarge it. Eleven show supplied wallpapers, the other six are drawn in code. Game styling is unofficial; some wallpapers depict game characters or scenes.</p>
+<h2 id="worlds">Choose a world</h2>
+<p class="sub">Seventeen illustrated themes, each with its own artwork, colors, card shapes and typography. Try any one in the live preview, then pair it with the layout you prefer.</p>
 <div class="gallery" id="world-gallery"></div>
 
-<h2 id="layouts">Eight layouts</h2>
-<p class="sub">Screenshots of the app itself. Click one to enlarge it.</p>
+<h2 id="layouts">Make the layout yours</h2>
+<p class="sub">Eight ways to browse, from a focused minimal list to a magazine home page and gaming dashboard. Click a screenshot to enlarge it.</p>
 <div class="gallery" id="gallery"></div>
 
 <h2>In the terminal</h2>
@@ -215,12 +225,14 @@ footer{margin:70px 0 0;padding:26px 0 40px;border-top:1px solid var(--line);colo
 <div class="features">
   <div class="feat"><h3>A queue that batches</h3><p>Collect installs and removals and apply them together. On Arch, everything that needs root goes into one privileged call. Your password is never stored.</p></div>
   <div class="feat"><h3>Built on UNI</h3><p>The engine is UNI, a package manager of its own with a command line and a terminal store. Sunshine Store is its graphical front end, and installing it installs UNI first.</p></div>
+  <div class="feat"><h3>More than desktop apps</h3><p>Search and manage npm, pnpm and Python packages when their native tools are available. npm and pnpm use dedicated user prefixes; Python packages each get an isolated virtual environment.</p></div>
+  <div class="feat"><h3>One queue, clear commands</h3><p>Collect installs and removals, review the commands the store will run, then apply the batch. Privileged work is grouped where the package source allows it.</p></div>
   <div class="feat"><h3>Widgets</h3><p>Switch KDE Plasma widgets, Xfce panel plugins and GNOME extensions, set up widget programs on Windows, and run Windfall or Conky on any Linux desktop.</p></div>
   <div class="feat"><h3>Windows too</h3><p>winget first, then the Microsoft Store, then Flatpak through WSL. Update all of them with one button.</p></div>
   <div class="feat"><h3>Categories</h3><p id="cat-count"></p></div>
   <div class="feat"><h3>Add-ons</h3><p id="addon-list"></p></div>
   <div class="feat"><h3>Profiles</h3><p>Save your settings, themes and app list, export them, and set up the next computer. Loading a profile only queues apps; you decide what installs.</p></div>
-  <div class="feat"><h3>Yours to change</h3><p>Layouts, themes you can import and export, corner roundness, transparency, source order, favourites and news.</p></div>
+  <div class="feat"><h3>Make it yours</h3><p>Pick from 46 palettes and 17 illustrated worlds, then pair your theme with one of eight layouts. Import or export themes, tune corner roundness and transparency, and set your source order.</p></div>
 </div>
 <div class="gallery" style="margin-top:18px">
   <figure><img loading="lazy" src="img/store-addons.webp" alt="The add-ons page"><figcaption>Add-ons</figcaption></figure>
