@@ -149,6 +149,7 @@ input[type=range]{accent-color:var(--primary);width:220px}
 .gallery{display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(330px,1fr))}
 figure{margin:0;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--surface)}
 figure img{display:block;width:100%;height:auto;cursor:zoom-in}
+.actual-world{display:block;width:100%;height:auto}.actual-world[hidden]{display:none}
 figcaption{padding:10px 14px;font-size:14px}figcaption span{display:block;color:var(--dim);font-size:13px}
 .features{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
 .feat{border:1px solid var(--line);border-radius:var(--r);padding:18px;background:color-mix(in srgb,var(--surface) 70%,transparent)}
@@ -193,14 +194,14 @@ footer{margin:70px 0 0;padding:26px 0 40px;border-top:1px solid var(--line);colo
 </section>
 
 <h2 id="try">Try the looks</h2>
-<p class="sub">A live preview: pick a layout, a theme and how round the corners are. It is a sketch of the app; the real screenshots are below.</p>
+<p class="sub">Pick a layout, a palette and how round the corners are. World themes show screenshots from the actual store; other palettes use an interactive layout preview.</p>
 <div class="controls">
   <div class="control"><span>Layout</span><div class="control" id="layout-buttons"></div></div>
   <div class="control"><span>Theme</span><div class="control" id="theme-buttons"></div></div>
   <div class="control"><span>Corners</span><input type="range" id="radius" min="0" max="24" value="12" aria-label="Corner roundness"><output id="radius-out">12 px</output></div>
   <p class="sub" id="about" aria-live="polite"></p>
 </div>
-<div class="stage" aria-label="Preview of the store"><div class="win" id="win">
+<div class="stage" aria-label="Preview of the store"><img class="actual-world" id="actual-world" alt="" hidden><div class="win" id="win">
   <nav class="side" id="side"></nav>
   <div class="main"><div class="bar" id="topbar"></div><div class="page" id="page"></div><div class="dock" id="dock"></div></div>
 </div></div>
@@ -307,11 +308,16 @@ function renderChrome(L){
   bar.appendChild(el("span","tab q","Queue"));
 }
 function setLayout(id){layout=id;var L=S.layouts.filter(function(l){return l.id===id})[0];$("win").dataset.layout=id;renderChrome(L);renderPage(L);
-  $("about").textContent=L.label+": "+L.about;save("layout",id);
+  var currentTheme=S.themes.filter(function(t){return t.id===theme})[0];
+  $("about").textContent=L.label+": "+L.about+(currentTheme.skin?" The world preview shows the actual store screenshot in its Modern layout.":"");save("layout",id);
   Array.prototype.forEach.call($("layout-buttons").children,function(b){var on=b.dataset.id===id;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)})}
 function setTheme(id){theme=id;var t=S.themes.filter(function(x){return x.id===id})[0],r=document.documentElement.style;
   r.setProperty("--bg",t.bg);r.setProperty("--surface",t.surface);r.setProperty("--primary",t.primary);r.setProperty("--text",t.secondary);r.setProperty("--accent",t.accent);
-  var win=$("win");win.style.setProperty("--opacity",t.opacity+"%");save("theme",id);
+  var win=$("win"),actual=$("actual-world");win.style.setProperty("--opacity",t.opacity+"%");save("theme",id);
+  if(t.skin){actual.src="img/world-"+t.skin+".webp";actual.alt="Sunshine Store using the "+t.label+" world theme";actual.hidden=false;win.style.display="none"}
+  else{actual.hidden=true;win.style.display=""}
+  var currentLayout=S.layouts.filter(function(l){return l.id===layout})[0];
+  $("about").textContent=currentLayout.label+": "+currentLayout.about+(t.skin?" The world preview shows the actual store screenshot in its Modern layout.":"");
   if(t.skin){win.dataset.skin=t.skin;win.style.setProperty("--art","url('img/bg-"+t.skin+".webp')")}else{delete win.dataset.skin;win.style.removeProperty("--art")}
   if(t.skin&&window.setRadius)window.setRadius(t.radius);
   Array.prototype.forEach.call($("theme-buttons").children,function(b){var on=b.dataset.id===id;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)})}
