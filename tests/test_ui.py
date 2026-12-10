@@ -157,5 +157,63 @@ for _name in [n for n in vars(UiLive) if n.startswith("test_")]:
     setattr(UiQueue, _name, None)
 
 
+@unittest.skipUnless(HAVE_QT, 'PyQt6 not installed')
+class AurReviewUi(UiLive):
+    def test_review_is_plain_text_and_requires_checkbox_and_approval(self):
+        A = self.A
+        self.assertTrue(hasattr(A, 'AurReviewDialog'), 'Store must have its own explicit AUR review')
+        dialog = A.AurReviewDialog('PKGBUILD\n<script>untrusted</script>\nMAINTAINER CHANGED: alice -> bob\n')
+        self.addCleanup(dialog.close)
+        dialog.show()
+        self.assertIn('<script>untrusted</script>', dialog.review.toPlainText())
+        self.assertFalse(dialog.approve.isEnabled())
+        self.assertEqual(dialog.result(), 0)
+        dialog.ack.setChecked(True)
+        self.assertTrue(dialog.approve.isEnabled())
+        dialog.approve.click()
+        self.assertEqual(dialog.result(), A.QDialog.DialogCode.Accepted)
+
+    def test_canceling_aur_review_keeps_queue_and_never_runs_build(self):
+        from uni.engine import actions
+        st = self.store
+        c = actions.Change('aur', 'safe-local', 'Safe')
+        st.queue = [c]
+        st.save_queue()
+        session = mock.Mock()
+        session.text = 'PKGBUILD\nMAINTAINER CHANGED: alice -> bob'
+        session.data = {'packages': [{}]}
+        with mock.patch.object(A := self.A, 'spawn', side_effect=lambda fn, *args, on_done=None, **kw: on_done(session)), \
+             mock.patch.object(A.AurReviewDialog, 'exec', return_value=0), \
+             mock.patch.object(st.term, 'run') as run:
+            st.apply_queue()
+        run.assert_not_called()
+        self.assertEqual(st.queue, [c])
+        self.assertIsNone(st.chain)
+        session.close.assert_called_once()
+
+    def test_approval_runs_manifest_command_and_cleans_up_after_success(self):
+        from uni.engine import actions
+        st = self.store
+        step = actions.Step('AUR', ['must-not-run'], aur_targets=('safe-local',))
+        session = mock.Mock()
+        session.text = 'PKGBUILD'
+        session.data = {'packages': [{}]}
+        session.argv = ['python', '-m', 'uni.aur_review', 'build', '/tmp/review', '--approval', 'digest']
+        done = []
+        with mock.patch.object(A := self.A, 'spawn', side_effect=lambda fn, *args, on_done=None, **kw: on_done(session)), \
+             mock.patch.object(A.AurReviewDialog, 'exec', return_value=1), \
+             mock.patch.object(st.term, 'run', return_value=True) as run:
+            st.run_steps([step], done.append)
+            self.assertEqual(run.call_args.args[0], session.argv)
+            session.close.assert_not_called()
+            run.call_args.kwargs['on_finished'](0)
+        session.close.assert_called_once()
+        self.assertEqual(done, [[]])
+
+
+for _name in [n for n in vars(UiLive) if n.startswith("test_")]:
+    setattr(AurReviewUi, _name, None)
+
+
 if __name__ == "__main__":
     unittest.main()

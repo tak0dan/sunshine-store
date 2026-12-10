@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 import sys
 
-MINIMUM = "0.8.1"                     # written by tools/release.py: the newest UNI at release time
+MINIMUM = "0.8.3"                     # written by tools/release.py: the newest UNI at release time
 
 # A version may arrive as a tag (v0.5.0), a package (uni-pkg-0.5.0-1-any, uni-engine=0.5.0, 1:0.5.0-2),
 # a development build (0.5.0.r20.g61761e8, 0.5.0+3.gabc), program output ("uni 0.5.0") or a pre-release (0.6.0rc1).

@@ -32,10 +32,11 @@ from PyQt6.QtGui import (QCursor, QDesktopServices, QColor, QFont, QGuiApplicati
                          QPixmap, QRadialGradient, QPen, QShortcut, QTextCharFormat, QTextCursor)
 from PyQt6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMenu, QMessageBox, QFileIconProvider, QSlider, QSpinBox, QInputDialog,
                              QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy, QSplitter, QStackedWidget, QToolButton, QVBoxLayout, QWidget,
-                             QFileDialog)
+                             QFileDialog, QDialog)
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import engine  # noqa: E402,F401  (finds UNI; everything below the window comes from it)
+from uni import aur_review
 from uni.engine import appupdate, system, actions, addons, categories, icons, index, news, prefs, themes, themes_extra, windows  # noqa: E402
 from uni.engine import backend as bk, widgets as widgets_engine  # noqa: E402
 import layouts  # noqa: E402
@@ -994,6 +995,35 @@ def skip_overwritten(text: str) -> str:
 def _signed(code: int) -> int:
     """Windows exit codes are unsigned 32-bit; a Qt int signal is signed."""
     return code - (1 << 32) if code >= (1 << 31) else code
+
+
+class AurReviewDialog(QDialog):
+    """Plain text review; closing or pressing Escape always declines."""
+    def __init__(self, text, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Review AUR build files")
+        self.resize(960, 720)
+        layout = QVBoxLayout(self)
+        self.review = QPlainTextEdit()
+        self.review.setReadOnly(True)
+        self.review.setPlainText(text)
+        self.review.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
+        layout.addWidget(self.review, 1)
+        self.ack = QCheckBox("I reviewed all build files, diffs and maintainer information and trust this code.")
+        layout.addWidget(self.ack)
+        buttons = QHBoxLayout()
+        cancel = QPushButton("Cancel")
+        cancel.setDefault(True)
+        cancel.clicked.connect(self.reject)
+        self.approve = QPushButton("Approve, build and install")
+        self.approve.setEnabled(False)
+        self.approve.setAutoDefault(False)
+        self.approve.clicked.connect(self.accept)
+        self.ack.toggled.connect(self.approve.setEnabled)
+        buttons.addStretch(1)
+        buttons.addWidget(cancel)
+        buttons.addWidget(self.approve)
+        layout.addLayout(buttons)
 
 
 class PipeReader(QThread):
@@ -4335,11 +4365,46 @@ class Store(QWidget):
                 finish()
                 return
             step = self.chain.pop(0)
-            if not self.term.run(step.argv, step.title, on_finished=lambda code: ended(step, code)):
+            if getattr(step, "aur_targets", ()) or getattr(step, "aur_upgrade", False):
+                self.toast("Fetching AUR build files for review…")
+                spawn(lambda: aur_review.prepare(step.aur_targets, upgrade=step.aur_upgrade),
+                      on_done=lambda result: reviewed(step, result))
+                return
+            start(step, step.argv)
+
+        def start(step, argv, session=None):
+            def completed(code):
+                if session is not None:
+                    session.close()
+                ended(step, code)
+            if not self.term.run(argv, step.title, on_finished=completed):
+                if session is not None:
+                    session.close()
                 failed.append(step)
                 finish()
                 return
             self.toast(step.title + "…")
+
+        def reviewed(step, session):
+            if isinstance(session, Exception):
+                self.term.say(f"AUR review failed: {session}\n", "err")
+                failed.append(step)
+                finish()
+                return
+            if not session.data["packages"]:
+                session.close()
+                ended(step, 0)
+                return
+            dialog = AurReviewDialog(session.text, self)
+            approved = dialog.exec() == QDialog.DialogCode.Accepted
+            dialog.deleteLater()
+            if not approved:
+                session.close()
+                self.term.say("AUR review canceled; nothing was built.\n", "warn")
+                failed.append(step)
+                finish()
+                return
+            start(step, session.argv, session)
 
         def ended(step, code):
             if code == 0 or code in step.ok_codes:
@@ -4655,7 +4720,11 @@ class Store(QWidget):
             if code == 0:
                 self.toast("Updated. Close and reopen the store to use the new version.")
                 self.store_update_btn.hide()
-        self.term.run(argv, f"Updating Sunshine Store to {found.version}", on_finished=done)
+        if found.channel == "aur":
+            self.run_steps(actions.plan([actions.Change("aur", appupdate.PACKAGE, "Sunshine Store")]),
+                           lambda failed: done(1 if failed else 0))
+        else:
+            self.term.run(argv, f"Updating Sunshine Store to {found.version}", on_finished=done)
 
     # ---- Windows apps (Wine / Proton)
     def install_windows(self, exe, runner="wine", add_only=False, prefix=""):
