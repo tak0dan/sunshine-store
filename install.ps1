@@ -493,12 +493,19 @@
             # can contain. Build it under an ASCII path with %LOCALAPPDATA%, then move it.
             Write-Log "shortcut, first way failed: $_"
             $temporary = Join-Path $env:PUBLIC "sunshine-store-$id.lnk"
+            $local = "$env:LOCALAPPDATA".TrimEnd('\')
+            $portable = {
+                param([string]$path)
+                if ($local -and $path.StartsWith("$local\", [StringComparison]::OrdinalIgnoreCase)) { return '%LOCALAPPDATA%' + $path.Substring($local.Length) }
+                $path
+            }
             try {
-                # Keep the fallback link free of non-ASCII icon and working-directory
-                # fields; the absolute target and argument are sufficient to launch it.
-                Save-Shortcut $temporary $pythonw "`"$(Join-Path $app 'app.py')`"" '' ''
+                # WScript.Shell rejects the characters themselves, so every field stays ASCII.
+                $fallbackIcon = ''
+                if ($icon) { $fallbackIcon = & $portable $icon }
+                Save-Shortcut $temporary (& $portable $pythonw) 'app.py' (& $portable $app) $fallbackIcon
                 $written = (New-Object -ComObject WScript.Shell).CreateShortcut($temporary)
-                if ($written.TargetPath -ne $pythonw) { throw 'the fallback shortcut was not saved correctly' }
+                if ([Environment]::ExpandEnvironmentVariables($written.TargetPath) -ne $pythonw) { throw 'the fallback shortcut was not saved correctly' }
                 if (Test-Path -LiteralPath $final) { [IO.File]::Delete($final) }
                 [IO.File]::Move($temporary, $final)
             } finally {

@@ -182,7 +182,9 @@ class AurReviewUi(UiLive):
         session = mock.Mock()
         session.text = 'PKGBUILD\nMAINTAINER CHANGED: alice -> bob'
         session.data = {'packages': [{}]}
-        with mock.patch.object(A := self.A, 'spawn', side_effect=lambda fn, *args, on_done=None, **kw: on_done(session)), \
+        # plan() refuses AUR installs on a machine without paru/yay (CI, macOS): pretend one is there.
+        with mock.patch.object(actions, 'aur_helper', return_value='paru'), \
+             mock.patch.object(A := self.A, 'spawn', side_effect=lambda fn, *args, on_done=None, **kw: on_done(session)), \
              mock.patch.object(A.AurReviewDialog, 'exec', return_value=0), \
              mock.patch.object(st.term, 'run') as run:
             st.apply_queue()
