@@ -2863,20 +2863,34 @@ class Settings(QWidget):
     def _sources(self):
         v = self.panel("Sources and their order", "When a program is offered by several sources, the one higher in this list is picked. "
                        "Untick a source to leave it out of search results.")
+        from uni import sources_setup
         order = list(self.store.order)
+        installable = [s for s in sources_setup.toggles() if s not in order]
+        order.extend(installable)
         on = self.store._src_on
         for position, source in enumerate(order):
             box = QCheckBox(f"{position + 1}.  {source_name(source)}")
             box.setChecked(source in on)
-            box.toggled.connect(lambda ticked, s=source: self.include(s, ticked))
+            missing = source in installable
+            box.setEnabled(not missing)
+            if not missing:
+                box.toggled.connect(lambda ticked, s=source: self.include(s, ticked))
             box.setMinimumWidth(220)
             up, down = self.button("▲", lambda s=source: self.move(s, -1), "round"), self.button("▼", lambda s=source: self.move(s, 1), "round")
-            up.setEnabled(position > 0)
-            down.setEnabled(position < len(order) - 1)
-            self.line(v, box, up, down)
+            up.setEnabled(not missing and position > 0)
+            down.setEnabled(not missing and position < len(self.store.order) - 1)
+            row = [box, up, down]
+            if missing:
+                setup = sources_setup.recipe(source)
+                install = self.button("Install", lambda s=source: self.setup_manager(s), "primary")
+                install.setEnabled(not setup.manual and bool(setup.steps))
+                if setup.manual:
+                    install.setToolTip("No supported installer is available on this system.")
+                row.append(install)
+            self.line(v, *row)
         if bk.WINDOWS:
             self.check(v, "msstore_search", "Search the Microsoft Store as you type (live; needs a connection)")
-        self.line(v, self.button("Default order", self.default_order), self.button("Use this order in uni / sunstore too", self.sync_uni))
+        self.line(v, self.button("Default order", self.default_order))
         if bk.WINDOWS:
             self._managers()
 
@@ -2945,20 +2959,31 @@ class Settings(QWidget):
         def done(code):
             bk._cache.pop("wslfp", None)                      # Flatpak in WSL is looked for again
             if code == 0:
-                store._src_on = store._src_on | {source}
+                from uni import config as uniconfig, configfile
+                # Installation makes the manager available; adding a newly discovered
+                # source must not silently enable it.
+                try:
+                    configfile.set_source(source, enabled=False)
+                except (uniconfig.ConfigError, OSError, ValueError):
+                    pass
+                bk.refresh_sources(store.cfg)
+                store.order = bk.source_order(store.cfg)
+                store._src_on.discard(source)
                 self.set_flag("sources", [s for s in bk.SOURCES if s in store._src_on])
+                self.save_order(store.order)
                 store.toast(f"{source_name(source)} is set up.")
             else:
                 store.toast(f"Setting up {source_name(source)} did not finish. The terminal says why.")
             try:
                 self.check_managers()
-            except RuntimeError:
+            except (RuntimeError, AttributeError):
                 pass
         store.term.run([actions.python(), "-m", "uni", "enable", source, "--yes"], f"Setting up {source_name(source)}", on_finished=done)
 
     def include(self, source, ticked):
         self.store._src_on = (self.store._src_on | {source}) if ticked else (self.store._src_on - {source})
         self.set_flag("sources", [s for s in bk.SOURCES if s in self.store._src_on])
+        self.write_uni_sources()
 
     def move(self, source, step):
         order = list(self.store.order)
@@ -2970,24 +2995,26 @@ class Settings(QWidget):
     def save_order(self, order):
         self.set_flag("hierarchy", order)
         self.store.order = tuple(order)
+        self.write_uni_sources()
         self.store.rebuild_settings()
 
     def default_order(self):
         self.save_order(list(prefs.ALL_SOURCES))
 
-    def sync_uni(self):
-        """Give the command line tool the same preference. Only the order changes there, nothing is switched on."""
+    def write_uni_sources(self):
+        """Keep UNI's source priorities and enabled flags in step with the GUI."""
         from uni import config as uniconfig, configfile
-        native = "winget" if bk.WINDOWS else NATIVE or "flatpak"
-        names = ["native" if (s == native and not bk.WINDOWS) else s for s in self.store.order if s != "wine"]
+        native = "winget" if bk.WINDOWS else NATIVE
         try:
             uniconfig.ensure_user_config()
-            for position, name in enumerate(names, 1):
-                configfile.set_source(name, priority=position)
+            for position, source in enumerate(self.store.order, 1):
+                if source == "wine":
+                    continue
+                name = "native" if source == native and not bk.WINDOWS else source
+                configfile.set_source(name, enabled=source in self.store._src_on, priority=position)
         except (uniconfig.ConfigError, OSError, ValueError) as exc:
             QMessageBox.warning(self, "Sunshine Store", f"Could not update the uni settings: {exc}")
             return
-        self.say("uni and sunstore now prefer sources in this order.")
 
     # ---- profiles
     def folder(self):
@@ -3324,10 +3351,12 @@ class Store(QWidget):
             self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.resize(1240, 800)
         self.cfg = bk.load_config()
+        bk.refresh_sources(self.cfg)
         self.order = bk.source_order(self.cfg)
         self.procs, self._results, self._query = [], [], ""
         self.history, self._replaying, self._shown = nav.History(), False, {}
         self._src_on = set(prefs.get(self.cfg, "sources")) or set(bk.SOURCES)
+        self._read_uni_sources()
         self._building = False
         self._gen, self._gen_seen_at, self._first_build, self._ticks = index.generation(), time.time(), False, 0
         self._rel_open: set = set()
@@ -3521,6 +3550,13 @@ class Store(QWidget):
         self._watch.setInterval(3000)
         self._watch.timeout.connect(self.check_catalogue)
         self._watch.start()
+        from uni import config as uniconfig
+        self._uni_config_path = uniconfig.default_config_path()
+        self._uni_config_mtime = self._uni_config_path.stat().st_mtime_ns if self._uni_config_path.exists() else None
+        self._uni_watch = QTimer(self)
+        self._uni_watch.setInterval(1500)
+        self._uni_watch.timeout.connect(self.check_uni_preferences)
+        self._uni_watch.start()
         self._glitch = QTimer(self)                 # animate the hovered frame for the selected world
         self._glitch.setInterval(80)
         self._glitch.timeout.connect(self.glitch_tick)
@@ -3558,6 +3594,56 @@ class Store(QWidget):
         p.fillRect(self.rect(), g2)
 
     # ---- helpers
+    def check_uni_preferences(self):
+        try:
+            mtime = self._uni_config_path.stat().st_mtime_ns
+        except OSError:
+            mtime = None
+        if mtime == self._uni_config_mtime:
+            return
+        self._uni_config_mtime = mtime
+        previous = (tuple(self.order), frozenset(self._src_on))
+        self._read_uni_sources()
+        if previous != (tuple(self.order), frozenset(self._src_on)) and self.stack.currentWidget() is self.settings:
+            self.rebuild_settings()
+
+    def _read_uni_sources(self):
+        """Use UNI's config as the shared source preference when the GUI starts."""
+        from uni import config as uniconfig, configfile
+        path = uniconfig.default_config_path()
+        native = "winget" if bk.WINDOWS else NATIVE
+        if not path.exists():
+            # First launch: seed UNI from the existing Store preference so upgrading
+            # does not reset a user's order or enabled sources.
+            try:
+                uniconfig.ensure_user_config()
+                for position, source in enumerate(self.order, 1):
+                    if source != "wine":
+                        name = "native" if source == native and not bk.WINDOWS else source
+                        configfile.set_source(name, enabled=source in self._src_on, priority=position)
+            except (uniconfig.ConfigError, OSError, ValueError):
+                return
+        try:
+            shared = uniconfig.load()["sources"]
+        except uniconfig.ConfigError:
+            return
+        def uni_name(source):
+            return "native" if source == native and not bk.WINDOWS else source
+        current = list(bk.source_order(self.cfg))
+        priorities = {source: shared.get(uni_name(source), {}).get("priority", 999) for source in current}
+        current.sort(key=lambda source: priorities[source])
+        hierarchy = current
+        enabled = {source for source in bk.SOURCES
+                   if shared.get(uni_name(source), {}).get("enabled", False)}
+        enabled.update(source for source in prefs.get(self.cfg, "sources") if source == "wine")
+        sources = [source for source in bk.SOURCES if source in enabled]
+        if self.cfg.get("hierarchy") != hierarchy or self.cfg.get("sources") != sources:
+            self.cfg["hierarchy"] = hierarchy
+            self.cfg["sources"] = sources
+            bk.save_config(self.cfg)
+        self.order = bk.source_order(self.cfg)
+        self._src_on = enabled
+
     def set_terminal(self, on):
         if on:
             self.term.show()
@@ -4045,6 +4131,10 @@ class Store(QWidget):
             self.stack.setCurrentWidget(self.queue_page)
             self.build_queue()
         else:
+            previous = (tuple(self.order), frozenset(self._src_on))
+            self._read_uni_sources()
+            if previous != (tuple(self.order), frozenset(self._src_on)):
+                self.rebuild_settings()
             self.settings.refresh_summary()
             self.stack.setCurrentWidget(self.settings)
 

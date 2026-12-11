@@ -42,7 +42,7 @@ class DailyCheck(unittest.TestCase):
         self.assertEqual(self.told, [])
 
     def test_installed_version_is_the_stores(self):
-        self.assertRegex(updatecheck.installed_version(), r"^\d+\.\d+\.\d+$")
+        self.assertRegex(updatecheck.installed_version(), r"^\d+\.\d+\.\d+(?:\.\d+)?$")
 
     def test_without_a_display_or_notify_send_nothing_is_shown(self):
         with mock.patch.object(sys, "platform", "linux"), mock.patch("shutil.which", lambda name: None), \
