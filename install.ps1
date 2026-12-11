@@ -496,7 +496,9 @@
             $fallbackIcon = ''
             if ($icon) { $fallbackIcon = '%LOCALAPPDATA%\sunshine-store\app\sunshine-store.ico' }
             try {
-                Save-Shortcut $temporary '%LOCALAPPDATA%\uni\venv\Scripts\pythonw.exe' 'app.py' '%LOCALAPPDATA%\sunshine-store\app' $fallbackIcon
+                Save-Shortcut $temporary $pythonw "`"$(Join-Path $app 'app.py')`"" $app $icon
+                $written = (New-Object -ComObject WScript.Shell).CreateShortcut($temporary)
+                if ($written.TargetPath -ne $pythonw) { throw 'the fallback shortcut was not saved correctly' }
                 if (Test-Path -LiteralPath $final) { [IO.File]::Delete($final) }
                 [IO.File]::Move($temporary, $final)
             } finally {

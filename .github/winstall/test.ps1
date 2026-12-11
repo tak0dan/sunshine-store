@@ -781,7 +781,7 @@ switch ($Scenario) {
 
         Write-Host '### local engine older than the store needs'
         $env:SUNSTORE_SOURCE = $demanding
-        Assert-ClearFailure (Invoke-Script "$demanding\install.ps1") $storeLog 'Checking the UNI version'
+        Assert-ClearFailure (Invoke-Script "$demanding\install.ps1") $storeLog 'Installing UNI'
         Assert ((Read-Log $uniLog) -match 'too old for Sunshine Store, which needs 999\.0\.0 or newer') 'the message says which version is needed'
         Assert-Unchanged $target $hash
 
