@@ -1162,6 +1162,7 @@ class TerminalPanel(Panel):
         super().__init__(strong=True)
         self.setMinimumHeight(150)
         self._scan = ""
+        self.recent = ""            # the output of the running (or last) command, to read why it failed
         self.reader = None
         self.stopped = False
         self._cb = None
@@ -1257,6 +1258,7 @@ class TerminalPanel(Panel):
         """Command output. A command can send thousands of small pieces a second, so they are drawn together."""
         self._pending.append(text)
         self._scan = (self._scan + text)[-65536:]
+        self.recent = (self.recent + text)[-200000:]
         while "\n" in self._scan:
             line, self._scan = self._scan.split("\n", 1)
             line = line.strip()
@@ -1360,6 +1362,7 @@ class TerminalPanel(Panel):
             return False
         self._cb = on_finished
         self.stopped = False
+        self.recent = ""
         self.title.setText(title)
         self.say("\n$ " + (display_command if display_command is not None else shlex.join(argv)) + "\n", "cmd")
         try:
@@ -4534,6 +4537,25 @@ class Store(QWidget):
                        step_done=lambda step: self.unqueue({c.key for c in step.changes}))
 
     # ---- running steps one after another, each started directly by the store
+    def retry_after_conflict(self, step) -> bool:
+        """A step failed because files belong to another package (pacman says so): offer the ways out, and redo it if one is chosen."""
+        from uni import conflicts as uniconflicts
+        found = uniconflicts.parse_pacman_output(self.term.recent)
+        if not found or self.chain is None:
+            return False
+        dialog = ConflictDialog({"conflicts": found, "owners": uniconflicts.owners(found), "options": uniconflicts.options(found)}, self)
+        dialog.exec()
+        choice = dialog.choice
+        dialog.deleteLater()
+        commands = uniconflicts.retry_commands(step.argv, found, choice, actions.HELPER)
+        if not commands:
+            return False
+        last = len(commands) - 1
+        self.chain[0:0] = [type(step)(step.title if i == last else "Removing the other package", argv,
+                                      step.changes if i == last else [], step.ok_codes)
+                           for i, argv in enumerate(commands)]
+        return True
+
     def ask_conflict(self, data):
         """A build in the terminal is waiting for a choice about files of another package."""
         dialog = ConflictDialog(data, self)
@@ -4616,6 +4638,8 @@ class Store(QWidget):
             if code == 0 or code in step.ok_codes:
                 if step_done:
                     step_done(step)
+            elif self.retry_after_conflict(step):
+                pass                      # the person chose a way out: the commands run again from the front of the chain
             else:
                 failed.append(step)
                 if stop_on_error or self.term.stopped:

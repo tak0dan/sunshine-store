@@ -86,6 +86,28 @@ class UiLive(unittest.TestCase):
         self.assertIn("Show 2 more sections", buttons)
         self.assertIn("See all →", buttons)
 
+    def test_conflicting_files_open_the_window_and_redo_the_step_with_overwrite(self):
+        import json
+        from unittest import mock
+        st, A = self.store, self.A
+        step = A.actions.Step("Installing x", ["pkexec", A.actions.HELPER, json.dumps({"install": ["x"]})])
+        st.term.recent = ("error: failed to commit transaction (conflicting files)\n"
+                          "x: /usr/share/fish/vendor_completions.d/pnpm.fish exists in filesystem (owned by pnpm)\n")
+        st.chain = []
+
+        def choose(dialog):
+            dialog.choice = "overwrite"
+        with mock.patch.object(A.ConflictDialog, "exec", choose):
+            self.assertTrue(st.retry_after_conflict(step))
+        self.assertEqual(len(st.chain), 1)
+        self.assertEqual(json.loads(st.chain[0].argv[2])["overwrite"], ["/usr/share/fish/vendor_completions.d/pnpm.fish"])
+        st.chain = []
+        with mock.patch.object(A.ConflictDialog, "exec", lambda d: None):      # window closed: Cancel
+            self.assertFalse(st.retry_after_conflict(step))
+        st.term.recent = "error: target not found: x\n"
+        self.assertFalse(st.retry_after_conflict(step))
+        st.chain = None
+
     def test_opens_on_cached_catalogue_without_any_refresh(self):
         self.assertTrue(T.index.exists())
         self.assertFalse(self.store._building, "no refresh was needed to show the catalogue")
