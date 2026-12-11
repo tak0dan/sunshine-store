@@ -1013,7 +1013,7 @@ def _signed(code: int) -> int:
 
 
 class ConflictDialog(QDialog):
-    """A build would replace files of another installed package: say what, and let the person choose."""
+    """The window for the resolver in uni (uni.conflicts): it shows what UNI found and the ways out UNI offers."""
     def __init__(self, data, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Files belong to another package")
@@ -1026,16 +1026,15 @@ class ConflictDialog(QDialog):
         text.setReadOnly(True)
         text.setPlainText("\n".join(f"{c['path']}    (owned by {c['owner']})" for c in data.get("conflicts", [])))
         layout.addWidget(text, 1)
-        layout.addWidget(lbl("Overwrite replaces only these files; the other package stays installed but those files then belong to the new one. "
-                             "Remove uninstalls the other package first (it can break what depends on it). Cancel changes nothing.",
-                             "dim", wrap=True))
+        options = data.get("options") or [{"id": "", "label": "Cancel", "detail": ""}]
+        layout.addWidget(lbl("\n".join(f"{o['label']}: {o['detail']}" for o in options if o.get("detail")), "dim", wrap=True))
         row = QHBoxLayout()
         row.addStretch(1)
-        for label, value in (("Cancel", ""), ("Remove " + owners, "remove"), ("Overwrite those files", "overwrite")):
-            b = QPushButton(label)
-            b.setAutoDefault(value == "")
-            b.setDefault(value == "")
-            b.clicked.connect(lambda _=False, v=value: self.pick(v))
+        for o in reversed(options):          # what UNI offers, in its words; Cancel stays the default
+            b = QPushButton(o["label"])
+            b.setAutoDefault(o["id"] == "")
+            b.setDefault(o["id"] == "")
+            b.clicked.connect(lambda _=False, v=o["id"]: self.pick(v))
             row.addWidget(b)
         layout.addLayout(row)
 
