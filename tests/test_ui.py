@@ -70,6 +70,22 @@ class UiLive(unittest.TestCase):
         page = page or self.store.results
         return [w.text() for w in page.inner.findChildren(QLabel) if w.text()]
 
+    def test_main_page_has_many_sections_and_see_all_links(self):
+        st = self.store
+        bk = self.A.bk
+        mk = lambda n, src="aur": bk.App(n, {src: bk.Pkg(name=n, source=src)})
+        shelves = [(f"Shelf {i}", [mk(f"app{i}-{j}") for j in range(3)]) for i in range(10)]
+        sections = [("Popular on Flathub", [mk("fh1", "flatpak")]), ("Popular AppImages", [mk("ai1", "appimage")])]
+        st._home_ids = [c.id for c in self.A.categories.CATEGORIES][:10]
+        st.home_ready((shelves, [mk("t1")], [], sections))
+        texts = self.labels(st.home)
+        for expected in ("Shelf 0", "Shelf 7", "⭐  Popular on Flathub", "⭐  Popular AppImages"):
+            self.assertIn(expected, texts)
+        self.assertNotIn("Shelf 9", texts)              # beyond the first eight: behind "Show more sections"
+        buttons = [b.text() for b in st.home.inner.findChildren(self.A.QPushButton)]
+        self.assertIn("Show 2 more sections", buttons)
+        self.assertIn("See all →", buttons)
+
     def test_opens_on_cached_catalogue_without_any_refresh(self):
         self.assertTrue(T.index.exists())
         self.assertFalse(self.store._building, "no refresh was needed to show the catalogue")

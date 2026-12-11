@@ -4188,13 +4188,18 @@ class Store(QWidget):
             pg.message("Preparing the app catalog…\nThis only happens once and takes a few seconds.")
             return
         pg.message("Loading your shelves…")
-        ids = [bk.OLD_INTERESTS.get(i, i) for i in self.cfg.get("interests") or [i[0] for i in bk.INTERESTS[:3]]]
+        chosen = self.cfg.get("interests") or []
+        # Everyone sees every section; what they picked as interests comes first
+        ids = list(dict.fromkeys([bk.OLD_INTERESTS.get(i, i) for i in chosen] + [i[0] for i in bk.INTERESTS]))
         favourites = prefs.favourites(self.cfg)
-        size = LAYOUT.shelf_size
+        size = max(LAYOUT.shelf_size, 12)
+        self._home_ids = ids
+        extra = [(s_, label) for s_, label in (("flatpak", "Popular on Flathub"), ("appimage", "Popular AppImages")) if s_ in bk.SOURCES]
 
         def work():
-            shelves = [bk.interest_shelf(i, size) for i in ids[:5]]
-            return shelves, bk.trending_aur(size), bk.favourite_apps(favourites)
+            shelves = [bk.interest_shelf(i, size) for i in ids]
+            sections = [(label, bk.trending_source(s_, size)) for s_, label in extra]
+            return shelves, bk.trending_aur(size), bk.favourite_apps(favourites), sections
         spawn(work, on_done=self.home_ready)
         self.fetch_news()
 
@@ -4220,7 +4225,7 @@ class Store(QWidget):
             pg.message(f"Could not load the catalog: {res}")
             return
         self._home_data = res
-        shelves, trending, favourites = res
+        shelves, trending, favourites, sections = res
         items = news.cached() if prefs.get(self.cfg, "show_news") else []
         feats, seen = [], set()
         for _title, apps in shelves:                 # one per shelf first, then more, so there are always enough
@@ -4296,14 +4301,53 @@ class Store(QWidget):
         if items and LAYOUT.news == "panel":
             pg.v.addSpacing(12)
             pg.v.addWidget(layouts_ui.news_panel(items, 4))
-        for title, apps in shelves:
-            if apps:
-                heading(title.upper() if LAYOUT.id == "gaming" else title)
-                pg.cards(apps, self.order, self.open_app)
+        shown = 0
+        more = []
+        for index_, (title, apps) in enumerate(shelves):
+            if not apps:
+                continue
+            if shown >= 8:                                      # the rest sit behind one button
+                more.append((index_, title, apps))
+                continue
+            shown += 1
+            self._shelf_heading(pg, title.upper() if LAYOUT.id == "gaming" else title, index_)
+            pg.cards(apps, self.order, self.open_app)
+            if shown == 3:                                      # popular lists between the shelves, so the page has variety
+                for label, popular in sections:
+                    if popular:
+                        heading("⭐  " + label)
+                        pg.cards(popular, self.order, self.open_app)
         if trending and LAYOUT.news != "corner":               # the corner already lists them
             heading("🔥  Trending in the AUR")
             pg.cards(trending, self.order, self.open_app)
+        if more:
+            button = QPushButton(f"Show {len(more)} more sections")
+            button.setObjectName("pill")
+
+            def reveal(_=False, rest=more, anchor=button):
+                anchor.hide()
+                for i_, t_, a_ in rest:
+                    self._shelf_heading(pg, t_, i_)
+                    pg.cards(a_, self.order, self.open_app)
+                pg.end()
+            button.clicked.connect(reveal)
+            pg.v.addSpacing(12)
+            pg.v.addWidget(button, 0, Qt.AlignmentFlag.AlignHCenter)
         pg.end()
+
+    def _shelf_heading(self, pg, text, index_):
+        """A shelf title with a link to the whole category."""
+        pg.v.addSpacing(12)
+        bar = QHBoxLayout()
+        bar.addWidget(lbl(text, "h2"))
+        bar.addStretch(1)
+        ids = getattr(self, "_home_ids", [])
+        if 0 <= index_ < len(ids):
+            link = QPushButton("See all →")
+            link.setObjectName("pill")
+            link.clicked.connect(lambda _=False, i=ids[index_]: self.open_category(i))
+            bar.addWidget(link)
+        pg.v.addLayout(bar)
 
     def category_block(self) -> QWidget:
         entries = [(c.id, c.emoji, c.label) for c in categories.CATEGORIES]
