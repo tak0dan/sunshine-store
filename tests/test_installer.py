@@ -51,7 +51,7 @@ class InstallerContract(unittest.TestCase):
                 "#!/bin/sh\n# uni-installer-features:engine-check\nset -eu\n"
                 'mkdir -p "$XDG_DATA_HOME/uni/venv/bin" "$XDG_DATA_HOME/uni/venv/site/uni"\n'
                 'cp "$FAKE_PYTHON" "$XDG_DATA_HOME/uni/venv/bin/python"\n'
-                'printf \'__version__ = "0.8.4"\\n\' > "$XDG_DATA_HOME/uni/venv/site/uni/__init__.py"\n'
+                'printf \'__version__ = "0.8.5"\\n\' > "$XDG_DATA_HOME/uni/venv/site/uni/__init__.py"\n'
                 'chmod 755 "$XDG_DATA_HOME/uni/venv/bin/python"\n',
                 encoding="utf-8",
             )

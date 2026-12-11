@@ -108,6 +108,16 @@ class UiLive(unittest.TestCase):
         self.assertFalse(st.retry_after_conflict(step))
         st.chain = None
 
+    def test_news_window_filters_by_project_and_shows_the_text(self):
+        items = [{"source": "Sunshine OS", "title": "Release A", "url": "https://x/a", "date": "2026-12-11", "summary": "Full text A"},
+                 {"source": "Windfall", "title": "Release W", "url": "https://x/w", "date": "2026-12-10", "summary": "Full text W"}]
+        win = self.A.NewsWindow(items)
+        self.assertEqual(win.headlines.count(), 2)
+        win.projects.setCurrentRow(2)                           # "Windfall"
+        self.assertEqual(win.headlines.count(), 1)
+        self.assertEqual(win.title.text(), "Release W")
+        self.assertEqual(win.body.toPlainText(), "Full text W")
+
     def test_opens_on_cached_catalogue_without_any_refresh(self):
         self.assertTrue(T.index.exists())
         self.assertFalse(self.store._building, "no refresh was needed to show the catalogue")

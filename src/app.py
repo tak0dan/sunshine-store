@@ -32,7 +32,7 @@ from PyQt6.QtGui import (QCursor, QDesktopServices, QColor, QFont, QGuiApplicati
                          QPixmap, QRadialGradient, QPen, QShortcut, QTextCharFormat, QTextCursor)
 from PyQt6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMenu, QMessageBox, QFileIconProvider, QSlider, QSpinBox, QInputDialog,
                              QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy, QSplitter, QStackedWidget, QToolButton, QVBoxLayout, QWidget,
-                             QFileDialog, QDialog)
+                             QFileDialog, QDialog, QListWidget)
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import engine  # noqa: E402,F401  (finds UNI; everything below the window comes from it)
@@ -1010,6 +1010,64 @@ def skip_overwritten(text: str) -> str:
 def _signed(code: int) -> int:
     """Windows exit codes are unsigned 32-bit; a Qt int signal is signed."""
     return code - (1 << 32) if code >= (1 << 31) else code
+
+
+class NewsWindow(QDialog):
+    """The whole news log, in the manner of Steam's news: projects to choose from on the left, the headlines of the
+    chosen one in the middle, and the full text with a link on the right."""
+    def __init__(self, items, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Sunshine news")
+        self.resize(1080, 640)
+        self.items = items
+        outer = QHBoxLayout(self)
+        self.projects = QListWidget()
+        self.projects.setMaximumWidth(190)
+        self.projects.addItem("All news")
+        for name in dict.fromkeys(i["source"] for i in items):
+            self.projects.addItem(name)
+        self.headlines = QListWidget()
+        self.headlines.setMinimumWidth(330)
+        self.headlines.setMaximumWidth(430)
+        right = QVBoxLayout()
+        self.title = lbl("", "h2", wrap=True)
+        self.meta = lbl("", "dim", wrap=True)
+        self.body = QPlainTextEdit()
+        self.body.setReadOnly(True)
+        self.open_btn = QPushButton("Open on GitHub")
+        self.open_btn.setObjectName("pill")
+        self.open_btn.clicked.connect(self.open_current)
+        for w in (self.title, self.meta):
+            right.addWidget(w)
+        right.addWidget(self.body, 1)
+        right.addWidget(self.open_btn, 0, Qt.AlignmentFlag.AlignRight)
+        outer.addWidget(self.projects)
+        outer.addWidget(self.headlines)
+        outer.addLayout(right, 1)
+        self.shown = []
+        self.projects.currentRowChanged.connect(self.fill)
+        self.headlines.currentRowChanged.connect(self.show_item)
+        self.projects.setCurrentRow(0)
+
+    def fill(self, row):
+        name = self.projects.item(row).text() if row >= 0 else "All news"
+        self.shown = [i for i in self.items if name == "All news" or i["source"] == name]
+        self.headlines.clear()
+        for i in self.shown:
+            self.headlines.addItem(f"{i['date']}   {i['source']}\n{i['title']}")
+        self.headlines.setCurrentRow(0 if self.shown else -1)
+
+    def show_item(self, row):
+        item = self.shown[row] if 0 <= row < len(self.shown) else None
+        self.title.setText(item["title"] if item else "")
+        self.meta.setText(f"{item['source']}  ·  {item['date']}" if item else "")
+        self.body.setPlainText(item.get("summary", "") if item else "")
+        self.open_btn.setEnabled(bool(item))
+
+    def open_current(self):
+        row = self.headlines.currentRow()
+        if 0 <= row < len(self.shown):
+            QDesktopServices.openUrl(QUrl(self.shown[row]["url"]))
 
 
 class ConflictDialog(QDialog):
@@ -4295,6 +4353,11 @@ class Store(QWidget):
         lucky.setObjectName("pill")
         lucky.clicked.connect(lambda _: self.surprise())
         bar.addWidget(lucky)
+        if prefs.get(self.cfg, "show_news"):
+            all_news = QPushButton("📰  All news")
+            all_news.setObjectName("pill")
+            all_news.clicked.connect(lambda _=False: self.open_news())
+            bar.addWidget(all_news)
         pg.v.addLayout(bar)
         pg.v.addWidget(self.category_block())
 
@@ -4537,6 +4600,15 @@ class Store(QWidget):
                        step_done=lambda step: self.unqueue({c.key for c in step.changes}))
 
     # ---- running steps one after another, each started directly by the store
+    def open_news(self):
+        """The whole news log in its own window. The list opens at once from the cache; a newer answer is used next time."""
+        items = news.archive_cached() or news.cached()
+        if not items:
+            self.toast("No news yet. Connect to the internet and try again.")
+            return
+        NewsWindow(items, self).exec()
+        spawn(lambda: news.archive(force=True), on_done=lambda *_: None)
+
     def retry_after_conflict(self, step) -> bool:
         """A step failed because files belong to another package (pacman says so): offer the ways out, and redo it if one is chosen."""
         from uni import conflicts as uniconflicts
