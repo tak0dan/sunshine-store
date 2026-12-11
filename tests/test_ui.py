@@ -111,6 +111,10 @@ class UiLive(unittest.TestCase):
     def test_news_window_filters_by_project_and_shows_the_text(self):
         items = [{"source": "Sunshine OS", "title": "Release A", "url": "https://x/a", "date": "2026-12-11", "summary": "Full text A"},
                  {"source": "Windfall", "title": "Release W", "url": "https://x/w", "date": "2026-12-10", "summary": "Full text W"}]
+        from PyQt6.QtWidgets import QPushButton
+        self.assertTrue(self.A.layouts_ui.ALL_NEWS)
+        for box in (self.A.layouts_ui.news_panel(items), self.A.layouts_ui.gx_corner(items, [], (), None, ([], []))):
+            self.assertIn("📰  All news", [b.text() for b in box.findChildren(QPushButton)])
         win = self.A.NewsWindow(items)
         self.assertEqual(win.headlines.count(), 2)
         win.projects.setCurrentRow(2)                           # "Windfall"

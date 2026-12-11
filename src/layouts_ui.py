@@ -136,6 +136,20 @@ def _column(title: str):
     return box, column
 
 
+ALL_NEWS = None           # set by the store: opens the whole news log in its own window
+
+
+def all_news_button(gx: bool = False):
+    """The button under a news list that opens the whole log; None while the store has not set what it opens."""
+    if ALL_NEWS is None:
+        return None
+    button = QPushButton("📰  All news")
+    button.setObjectName("gxbutton" if gx else "pill")
+    button.setCursor(Qt.CursorShape.PointingHandCursor)
+    button.clicked.connect(lambda _=False: ALL_NEWS())
+    return button
+
+
 def gx_corner(news_items, trending, order, on_open, controls) -> QWidget:
     """`controls` is a list of (number or "", caption) and a list of (button text, action)."""
     corner = QWidget()
@@ -147,6 +161,9 @@ def gx_corner(news_items, trending, order, on_open, controls) -> QWidget:
         for item in news_items[:4]:
             column.addWidget(NewsLine(item, compact=True))
         column.addStretch(1)
+        more = all_news_button(gx=True)
+        if more:
+            column.addWidget(more)
         row.addWidget(box, 5)
     if trending:
         box, column = _column("TRENDING IN THE AUR" if any("aur" in a.items for a in trending) else "TRENDING")
@@ -287,6 +304,9 @@ def news_panel(items, count: int = 4, compact: bool = False) -> QFrame:
     for item in items[:count]:
         column.addWidget(NewsLine(item, compact))
     column.addStretch(1)
+    more = all_news_button()
+    if more:
+        column.addWidget(more, 0, Qt.AlignmentFlag.AlignRight)
     return box
 
 
@@ -306,6 +326,9 @@ class NewsTicker(QFrame):
         button.setObjectName("pill")
         button.clicked.connect(lambda: open_url(self.items[self.index]["url"]))
         row.addWidget(button)
+        more = all_news_button()
+        if more:
+            row.addWidget(more)
         self.show_item(0)
         timer = QTimer(self)
         timer.setInterval(8000)

@@ -3609,6 +3609,7 @@ class Store(QWidget):
         self.split.setHandleWidth(7)
         self.split.addWidget(self.stack)
         self.term = TerminalPanel()
+        layouts_ui.ALL_NEWS = self.open_news
         self.term.conflict.connect(self.ask_conflict)
         self.split.addWidget(self.term)
         self.term.hide()
