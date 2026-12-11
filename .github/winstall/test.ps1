@@ -601,7 +601,7 @@ switch ($Scenario) {
         Copy-Source $storeSource $damaged
         Add-Content -LiteralPath "$damaged\src\app.py" -Value 'def broken(:'
         $env:SUNSTORE_SOURCE = $damaged
-        Assert-ClearFailure (Install-Store) $storeLog 'Installing Sunshine Store'
+        Assert-ClearFailure (Install-Store) $storeLog 'Checking the downloaded Store'
         Assert ((Get-AppHash) -eq $hash) 'the old app is still in place'
         Assert ((Get-StoreShimHash) -eq $shimHash) 'the old Store command shims are still in place'
         Assert-UniWorks
