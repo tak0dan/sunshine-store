@@ -34,8 +34,11 @@ function Set-Paths {
     $script:app = Join-Path $storeRoot 'app'
     $script:uniLog = Join-Path $uniRoot 'install.log'
     $script:storeLog = Join-Path $storeRoot 'install.log'
-    $programs = [Environment]::GetFolderPath('Programs', 'DoNotVerify')
-    if (-not $programs) { $programs = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs' }
+    $programs = ''
+    if ($env:APPDATA -and [IO.Path]::IsPathRooted($env:APPDATA)) {
+        $programs = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
+    }
+    if (-not $programs) { $programs = [Environment]::GetFolderPath('Programs', 'DoNotVerify') }
     $script:shortcut = Join-Path $programs 'Sunshine Store.lnk'
 }
 Set-Paths
@@ -778,7 +781,7 @@ switch ($Scenario) {
 
         Write-Host '### local engine older than the store needs'
         $env:SUNSTORE_SOURCE = $demanding
-        Assert-ClearFailure (Invoke-Script "$demanding\install.ps1") $storeLog 'Installing UNI'
+        Assert-ClearFailure (Invoke-Script "$demanding\install.ps1") $storeLog 'Checking the UNI version'
         Assert ((Read-Log $uniLog) -match 'too old for Sunshine Store, which needs 999\.0\.0 or newer') 'the message says which version is needed'
         Assert-Unchanged $target $hash
 

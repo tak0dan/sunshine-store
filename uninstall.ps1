@@ -236,8 +236,11 @@
                 Write-Note "The scheduled task could not be removed: $_"
             }
             Write-Step 'Removing the Start menu entry'
-            $programs = [Environment]::GetFolderPath('Programs', 'DoNotVerify')
-            if (-not $programs -and $env:APPDATA) { $programs = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs' }
+            $programs = ''
+            if ($env:APPDATA -and [IO.Path]::IsPathRooted($env:APPDATA)) {
+                $programs = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
+            }
+            if (-not $programs) { $programs = [Environment]::GetFolderPath('Programs', 'DoNotVerify') }
             if ($programs) {
                 $link = Join-Path $programs 'Sunshine Store.lnk'
                 Assert-Deletable $link @($programs) '^Sunshine Store\.lnk$'

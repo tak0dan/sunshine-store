@@ -472,9 +472,13 @@
     }
 
     function New-StartMenuEntry([string]$pythonw) {
-        # DoNotVerify: without it the result is empty when the folder does not exist yet.
-        $programs = [Environment]::GetFolderPath('Programs', 'DoNotVerify')
-        if (-not $programs) { $programs = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs' }
+        # APPDATA is also the portable/test override; the API path can point at the
+        # host profile when the installer is running under a temporary user folder.
+        $programs = ''
+        if ($env:APPDATA -and [IO.Path]::IsPathRooted($env:APPDATA)) {
+            $programs = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
+        }
+        if (-not $programs) { $programs = [Environment]::GetFolderPath('Programs', 'DoNotVerify') }
         [void][IO.Directory]::CreateDirectory($programs)
         $final = Join-Path $programs 'Sunshine Store.lnk'
         $icon = Join-Path $app 'sunshine-store.ico'
@@ -557,15 +561,20 @@
             if ($systemPython) { $preflightPython = $systemPython.Source } else { $preflightPython = $null }
         }
         if ($preflightPython) {
-            $check = Invoke-Native $preflightPython @('-m', 'compileall', '-q', $staged)
-            if ($check.Code -ne 0) { throw "The downloaded store is damaged: $($check.Lines -join [Environment]::NewLine)" }
+            $probe = Invoke-Native $preflightPython @('-I', '-c', 'pass')
+            if ($probe.Code -eq 0) {
+                $check = Invoke-Native $preflightPython @('-m', 'compileall', '-q', $staged)
+                if ($check.Code -ne 0) { throw "The downloaded store is damaged: $($check.Lines -join [Environment]::NewLine)" }
+            } else {
+                Write-Note 'The existing Python is unusable; UNI will repair it before the Store is switched.'
+            }
         } else {
             Write-Note 'No Python is available for an early syntax check; UNI will provide one before the Store is switched.'
         }
 
         $python = Join-Path $uniRoot 'venv\Scripts\python.exe'
         $pythonw = Join-Path $uniRoot 'venv\Scripts\pythonw.exe'
-        $needsUni = -not (Test-Path -LiteralPath $python)
+        $needsUni = -not (Test-Path -LiteralPath $python) -or [bool]$env:UNI_SOURCE -or [bool]$env:UNI_REF
         if (-not $needsUni -and -not $env:UNI_SOURCE -and -not $env:UNI_REF) {
             try {
                 if ($minimum) { Test-EngineVersion $python $checker $minimum }
@@ -598,10 +607,10 @@
                 Install-WithOlderInstaller $uniInstaller
             }
             if (-not (Test-Path -LiteralPath $python)) { throw 'UNI was not installed, so the store cannot be installed either.' }
-            if ($minimum) {
-                Write-Step 'Checking the UNI version'
-                Test-EngineVersion $python $checker $minimum
-            }
+        }
+        if ($minimum) {
+            Write-Step 'Checking the UNI version'
+            Test-EngineVersion $python $checker $minimum
         }
 
         Write-Step 'Checking the interface toolkit (PyQt6)'
