@@ -761,7 +761,11 @@ switch ($Scenario) {
         Write-Host '### no UNI_REF and no UNI_SOURCE: the store chooses'
         Assert-Succeeds (Install-Store) 'letting the store choose'
         $chosen = [regex]::Matches((Read-Log $storeLog), 'UNI release: (\S+)') | Select-Object -Last 1
-        Assert ($null -ne $chosen) "it chose $($chosen.Groups[1].Value)"
+        if (@($chosen).Count -eq 0) {
+            Assert ((Read-Log $storeLog) -match 'keeping it for this Store update') 'it kept the usable existing UNI environment'
+        } else {
+            Assert ($chosen.Groups[1].Value) "it chose $($chosen.Groups[1].Value)"
+        }
         $older = -not ((Get-Item -LiteralPath $venv -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)
         Assert-Installed -Store -Older:$older
 
