@@ -1012,6 +1012,38 @@ def _signed(code: int) -> int:
     return code - (1 << 32) if code >= (1 << 31) else code
 
 
+class ConflictDialog(QDialog):
+    """A build would replace files of another installed package: say what, and let the person choose."""
+    def __init__(self, data, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Files belong to another package")
+        self.resize(720, 460)
+        self.choice = ""
+        owners = ", ".join(data.get("owners", []))
+        layout = QVBoxLayout(self)
+        layout.addWidget(lbl(f"The new package wants files that {owners} already installed.", "h3", wrap=True))
+        text = QPlainTextEdit()
+        text.setReadOnly(True)
+        text.setPlainText("\n".join(f"{c['path']}    (owned by {c['owner']})" for c in data.get("conflicts", [])))
+        layout.addWidget(text, 1)
+        layout.addWidget(lbl("Overwrite replaces only these files; the other package stays installed but those files then belong to the new one. "
+                             "Remove uninstalls the other package first (it can break what depends on it). Cancel changes nothing.",
+                             "dim", wrap=True))
+        row = QHBoxLayout()
+        row.addStretch(1)
+        for label, value in (("Cancel", ""), ("Remove " + owners, "remove"), ("Overwrite those files", "overwrite")):
+            b = QPushButton(label)
+            b.setAutoDefault(value == "")
+            b.setDefault(value == "")
+            b.clicked.connect(lambda _=False, v=value: self.pick(v))
+            row.addWidget(b)
+        layout.addLayout(row)
+
+    def pick(self, value):
+        self.choice = value
+        self.accept()
+
+
 class AurReviewDialog(QDialog):
     """Plain text review; closing or pressing Escape always declines."""
     def __init__(self, text, parent=None):
@@ -1125,10 +1157,12 @@ class PtyReader(QThread):
 class TerminalPanel(Panel):
     """Bottom terminal linked to the store's actions: installs and removals run (and print everything) here."""
     finished = pyqtSignal(int)
+    conflict = pyqtSignal(dict)      # a build found files that belong to another package: the window asks what to do
 
     def __init__(self):
         super().__init__(strong=True)
         self.setMinimumHeight(150)
+        self._scan = ""
         self.reader = None
         self.stopped = False
         self._cb = None
@@ -1223,6 +1257,15 @@ class TerminalPanel(Panel):
     def feed(self, text: str):
         """Command output. A command can send thousands of small pieces a second, so they are drawn together."""
         self._pending.append(text)
+        self._scan = (self._scan + text)[-65536:]
+        while "\n" in self._scan:
+            line, self._scan = self._scan.split("\n", 1)
+            line = line.strip()
+            if line.startswith("UNI-CONFLICT "):
+                try:
+                    self.conflict.emit(json.loads(line[len("UNI-CONFLICT "):]))
+                except ValueError:
+                    pass
         if not self._flush_timer.isActive():
             self._flush_timer.start()
 
@@ -3506,6 +3549,7 @@ class Store(QWidget):
         self.split.setHandleWidth(7)
         self.split.addWidget(self.stack)
         self.term = TerminalPanel()
+        self.term.conflict.connect(self.ask_conflict)
         self.split.addWidget(self.term)
         self.term.hide()
         self.split.setStretchFactor(0, 1)
@@ -4447,6 +4491,16 @@ class Store(QWidget):
                        step_done=lambda step: self.unqueue({c.key for c in step.changes}))
 
     # ---- running steps one after another, each started directly by the store
+    def ask_conflict(self, data):
+        """A build in the terminal is waiting for a choice about files of another package."""
+        dialog = ConflictDialog(data, self)
+        dialog.exec()
+        answer = dialog.choice
+        dialog.deleteLater()
+        reader = self.term.reader
+        if reader is not None:
+            reader.send(answer + "\n")
+
     def run_steps(self, steps, on_done, stop_on_error=True, step_done=None) -> bool:
         if self.term.busy or self.chain is not None:
             self.toast("Another task is running in the terminal. Wait for it or press Stop there.")
