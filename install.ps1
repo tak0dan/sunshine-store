@@ -493,19 +493,18 @@
             # can contain. Build it under an ASCII path with %LOCALAPPDATA%, then move it.
             Write-Log "shortcut, first way failed: $_"
             $temporary = Join-Path $env:PUBLIC "sunshine-store-$id.lnk"
-            $local = "$env:LOCALAPPDATA".TrimEnd('\')
-            $portable = {
-                param([string]$path)
-                if ($local -and $path.StartsWith("$local\", [StringComparison]::OrdinalIgnoreCase)) { return '%LOCALAPPDATA%' + $path.Substring($local.Length) }
-                $path
-            }
             try {
-                # WScript.Shell rejects the characters themselves, so every field stays ASCII.
-                $fallbackIcon = ''
-                if ($icon) { $fallbackIcon = & $portable $icon }
-                Save-Shortcut $temporary (& $portable $pythonw) 'app.py' (& $portable $app) $fallbackIcon
-                $written = (New-Object -ComObject WScript.Shell).CreateShortcut($temporary)
-                if ([Environment]::ExpandEnvironmentVariables($written.TargetPath) -ne $pythonw) { throw 'the fallback shortcut was not saved correctly' }
+                # Start from an ASCII link, then let the shell's link object (Unicode, unlike WScript.Shell) fill it in.
+                Save-Shortcut $temporary $env:ComSpec '' '' ''
+                $shell = New-Object -ComObject Shell.Application
+                $item = $shell.NameSpace([string]$env:PUBLIC).ParseName("sunshine-store-$id.lnk")
+                $link = $item.GetLink
+                $link.Path = $pythonw
+                $link.Arguments = "`"$(Join-Path $app 'app.py')`""
+                $link.WorkingDirectory = $app
+                if ($icon) { $link.SetIconLocation($icon, 0) }
+                $link.Save()
+                if ($item.GetLink.Path -ne $pythonw) { throw "the fallback shortcut was saved as '$($item.GetLink.Path)'" }
                 if (Test-Path -LiteralPath $final) { [IO.File]::Delete($final) }
                 [IO.File]::Move($temporary, $final)
             } finally {

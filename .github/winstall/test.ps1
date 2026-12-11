@@ -179,8 +179,9 @@ function Assert-Installed([switch]$Store, [switch]$Older) {
         Assert-EngineEnough
         Assert-StoreWorks
         Assert (Test-Path -LiteralPath $shortcut) 'Start menu shortcut exists'
-        $link = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
-        $targetPath = [Environment]::ExpandEnvironmentVariables($link.TargetPath)
+        # Not WScript.Shell: it cannot read paths outside the system code page.
+        $folder = (New-Object -ComObject Shell.Application).NameSpace([string](Split-Path $shortcut))
+        $targetPath = [Environment]::ExpandEnvironmentVariables($folder.ParseName((Split-Path $shortcut -Leaf)).GetLink.Path)
         Assert ($targetPath -like '*\pythonw.exe' -and (Test-Path -LiteralPath $targetPath)) "shortcut target exists: $targetPath"
         Assert ((Read-Log $storeLog) -match 'finished successfully') 'the store log ends in success'
     }
