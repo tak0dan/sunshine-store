@@ -15,7 +15,7 @@ Sunshine Store draws; [**UNI**](https://github.com/tak0dan/UNI-pkg-manager) does
 search, every package source, the queue's commands, the privileged helper, add-ons, widgets, profiles, news, icons and
 the terminal store. The store itself is the window: layouts, themes and the pages that show what the engine offers (and
 the place where future add-ons plug in). Installing the store installs UNI first: on Arch the build produces two
-packages, `uni-pkg` and `sunshine-store`; on Windows the installer sets up UNI and then adds the window.
+packages, `uni-pkg-git` and `sunshine-store-git`; on Windows the installer sets up UNI and then adds the window.
 
 ## Widgets
 The **Widgets** page lists what your desktop offers and switches it:
