@@ -445,6 +445,17 @@
         return (Invoke-Native $python @('-I', '-c', 'from PyQt6.QtWidgets import QApplication')).Code -eq 0
     }
 
+    function Test-StoreRuntime([string]$python, [string]$folder) {
+        $imports = 'import sys; sys.path.insert(0, sys.argv[1]); from PyQt6.QtWidgets import QApplication; import engine'
+        if (Test-Path -LiteralPath (Join-Path $folder 'tui.py')) { $imports += '; import tui' }
+        $check = Invoke-Native $python @('-I', '-c',
+            $imports,
+            $folder)
+        if ($check.Code -ne 0) {
+            throw "The downloaded store cannot start with this UNI environment: $($check.Lines -join ' ')"
+        }
+    }
+
     function Write-Shim([string]$file, [string]$text) {
         Invoke-WithRetry "Writing $file" { [IO.File]::WriteAllText($file, $text, [Text.Encoding]::ASCII) } 3
     }
@@ -537,31 +548,60 @@
         $minimum = Get-EngineMinimum $checker
         if ($minimum) { Write-Note "this store needs UNI $minimum or newer" }
         else { Write-Note 'this store release does not say which UNI it needs (no enginever.py)' }
-        if (-not $env:UNI_SOURCE -and -not $uniRef) {
-            Write-Step 'Choosing the UNI release'
-            $uniRef = Resolve-UniRef $minimum
-            Write-Note "UNI release: $uniRef"
+        # Reject a damaged Store before changing UNI. This keeps a bad download from
+        # replacing a working engine and also makes the later update transactional.
+        Write-Step 'Checking the downloaded Store'
+        $preflightPython = Join-Path $uniRoot 'venv\Scripts\python.exe'
+        if (-not (Test-Path -LiteralPath $preflightPython)) {
+            $systemPython = Get-Command python -ErrorAction SilentlyContinue
+            if ($systemPython) { $preflightPython = $systemPython.Source } else { $preflightPython = $null }
+        }
+        if ($preflightPython) {
+            $check = Invoke-Native $preflightPython @('-m', 'compileall', '-q', $staged)
+            if ($check.Code -ne 0) { throw "The downloaded store is damaged: $($check.Lines -join [Environment]::NewLine)" }
+        } else {
+            Write-Note 'No Python is available for an early syntax check; UNI will provide one before the Store is switched.'
         }
 
-        # UNI builds its new environment with PyQt6 in it and switches only when everything works.
-        Write-Step 'Installing UNI, the package manager the store is built on'
-        $uniInstaller = Get-UniInstaller
-        $env:UNI_EXTRA_PACKAGES = 'PyQt6 textual'    # the window and the terminal interface
-        $env:UNI_ENGINE_CHECK = $null
-        if ($minimum) { $env:UNI_ENGINE_CHECK = $checker }
-        if (-not $env:UNI_SOURCE) { $env:UNI_REF = $uniRef }
-        # What the script says it can do decides, not its version number.
-        if ($uniInstaller -match '(?m)^# uni-installer-features:[^\r\n]*\bengine-check\b') {
-            Invoke-Expression $uniInstaller
-        } else {
-            Install-WithOlderInstaller $uniInstaller
-        }
         $python = Join-Path $uniRoot 'venv\Scripts\python.exe'
         $pythonw = Join-Path $uniRoot 'venv\Scripts\pythonw.exe'
-        if (-not (Test-Path -LiteralPath $python)) { throw 'UNI was not installed, so the store cannot be installed either.' }
-        if ($minimum) {
-            Write-Step 'Checking the UNI version'
-            Test-EngineVersion $python $checker $minimum
+        $needsUni = -not (Test-Path -LiteralPath $python)
+        if (-not $needsUni -and -not $env:UNI_SOURCE -and -not $env:UNI_REF) {
+            try {
+                if ($minimum) { Test-EngineVersion $python $checker $minimum }
+                if (-not (Test-Qt $python)) { throw 'PyQt6 is not usable' }
+                $textual = Invoke-Native $python @('-I', '-c', 'import textual')
+                if ($textual.Code -ne 0) { throw 'Textual is not usable' }
+                Write-Note 'The existing UNI environment is usable; keeping it for this Store update.'
+            } catch {
+                Write-Note "The existing UNI environment needs repair: $_"
+                $needsUni = $true
+            }
+        }
+        if ($needsUni) {
+            # UNI builds its new environment with PyQt6 in it and switches only when everything works.
+            if (-not $env:UNI_SOURCE -and -not $uniRef) {
+                Write-Step 'Choosing the UNI release'
+                $uniRef = Resolve-UniRef $minimum
+                Write-Note "UNI release: $uniRef"
+            }
+            Write-Step 'Installing UNI, the package manager the store is built on'
+            $uniInstaller = Get-UniInstaller
+            $env:UNI_EXTRA_PACKAGES = 'PyQt6 textual'    # the window and the terminal interface
+            $env:UNI_ENGINE_CHECK = $null
+            if ($minimum) { $env:UNI_ENGINE_CHECK = $checker }
+            if (-not $env:UNI_SOURCE) { $env:UNI_REF = $uniRef }
+            # What the script says it can do decides, not its version number.
+            if ($uniInstaller -match '(?m)^# uni-installer-features:[^\r\n]*\bengine-check\b') {
+                Invoke-Expression $uniInstaller
+            } else {
+                Install-WithOlderInstaller $uniInstaller
+            }
+            if (-not (Test-Path -LiteralPath $python)) { throw 'UNI was not installed, so the store cannot be installed either.' }
+            if ($minimum) {
+                Write-Step 'Checking the UNI version'
+                Test-EngineVersion $python $checker $minimum
+            }
         }
 
         Write-Step 'Checking the interface toolkit (PyQt6)'
@@ -585,21 +625,48 @@
 
         Wait-NothingRunning
         $hadApp = Test-Path -LiteralPath $app
+        $shimPaths = @(
+            (Join-Path $uniRoot 'bin\sunshine-store.cmd'),
+            (Join-Path $uniRoot 'bin\sunshine-store-tui.cmd'))
+        $oldShims = @{}
+        foreach ($shimPath in $shimPaths) {
+            if (Test-Path -LiteralPath $shimPath) {
+                $oldShims[$shimPath] = [IO.File]::ReadAllBytes($shimPath)
+            } else {
+                $oldShims[$shimPath] = $null
+            }
+        }
+        function Restore-StoreShims {
+            foreach ($shimPath in $shimPaths) {
+                try {
+                    if ($null -eq $oldShims[$shimPath]) {
+                        if (Test-Path -LiteralPath $shimPath) { Remove-Item -LiteralPath $shimPath -Force }
+                    } else {
+                        [IO.File]::WriteAllBytes($shimPath, $oldShims[$shimPath])
+                    }
+                } catch { Write-Log "could not restore $shimPath`: $_" }
+            }
+        }
         if ($hadApp) { Move-Folder $app $previous }
         try {
             Move-Folder $staged $app
             $shim = "@echo off`r`nstart `"`" `"%~dp0..\venv\Scripts\pythonw.exe`" `"%LOCALAPPDATA%\sunshine-store\app\app.py`" %*`r`n"
-            Write-Shim (Join-Path $uniRoot 'bin\sunshine-store.cmd') $shim
+            Write-Shim $shimPaths[0] $shim
             if (Test-Path -LiteralPath (Join-Path $app 'tui.py')) {
                 $tui = "@echo off`r`n`"%~dp0..\venv\Scripts\python.exe`" `"%LOCALAPPDATA%\sunshine-store\app\tui.py`" %*`r`n"
             } else {    # releases up to 0.9: the terminal store was still part of UNI
                 $tui = "@echo off`r`n`"%~dp0..\venv\Scripts\uni.exe`" store %*`r`n"
             }
-            Write-Shim (Join-Path $uniRoot 'bin\sunshine-store-tui.cmd') $tui
+            Write-Shim $shimPaths[1] $tui
+            Test-StoreRuntime $python $app
         } catch {
+            Restore-StoreShims
             if ($hadApp) {
                 if (Test-Path -LiteralPath $app) { Remove-Quietly $app }
-                Move-Folder $previous $app
+                try { Move-Folder $previous $app } catch {
+                    Write-Log "could not restore the previous Store: $_"
+                    throw "The update failed and the previous Store could not be restored. It remains at $previous. ($_)."
+                }
             }
             throw
         }

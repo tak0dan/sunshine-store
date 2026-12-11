@@ -96,6 +96,13 @@ function Get-AppHash {
     return (@(Get-ChildItem -LiteralPath $app -File | Sort-Object Name | ForEach-Object { "$($_.Name)=$((Get-FileHash -LiteralPath $_.FullName).Hash)" }) -join ';')
 }
 
+function Get-StoreShimHash {
+    return (@('sunshine-store.cmd', 'sunshine-store-tui.cmd' | ForEach-Object {
+        $file = Join-Path $bin $_
+        if (Test-Path -LiteralPath $file) { "$_=$((Get-FileHash -LiteralPath $file).Hash)" } else { "$_=<missing>" }
+    }) -join ';')
+}
+
 function Get-EngineVersion {
     $r = Invoke-Quiet (Join-Path $venv 'Scripts\python.exe') @('-I', '-c', 'import uni; print(uni.__version__)')
     Assert ($r.Code -eq 0) "the installed uni reports its version: $($r.Text)"
@@ -177,9 +184,10 @@ function Assert-Installed([switch]$Store, [switch]$Older) {
 }
 
 # After a failed run: the same environment and app as before, and both still work.
-function Assert-Unchanged([string]$target, [string]$appHash) {
+function Assert-Unchanged([string]$target, [string]$appHash, [string]$shimHash = '') {
     Assert ((Get-VenvTarget) -eq $target) 'the environment was not replaced'
     Assert ((Get-AppHash) -eq $appHash) 'the app files are unchanged'
+    if ($shimHash) { Assert ((Get-StoreShimHash) -eq $shimHash) 'the Store command shims are unchanged' }
     Assert-UniWorks
     Assert-StoreWorks
     Assert-NoLeftovers
@@ -547,6 +555,7 @@ switch ($Scenario) {
         Assert-Succeeds (Install-Store) 'the first installation'
         $target = Get-VenvTarget
         $hash = Get-AppHash
+        $shimHash = Get-StoreShimHash
 
         Write-Host '### pip fails'
         $broken = Join-Path $env:RUNNER_TEMP 'broken uni'
@@ -555,12 +564,12 @@ switch ($Scenario) {
         $env:UNI_SOURCE = $broken
         Assert-ClearFailure (Install-Store) $storeLog 'Installing UNI'
         Assert ((Read-Log $uniLog) -match "FAILED at step 'Installing uni into") 'the uni log names its step'
-        Assert-Unchanged $target $hash
+        Assert-Unchanged $target $hash $shimHash
 
         Write-Host '### a failing installer must not close the window it runs in'
         $r = Invoke-Child "try { $(Get-RunLine "$broken\install.ps1") } catch { 'CAUGHT' }; 'WINDOW-STILL-OPEN'"
         Assert ($r.Text -match 'CAUGHT' -and $r.Text -match 'WINDOW-STILL-OPEN') 'irm | iex failure leaves the session running'
-        Assert-Unchanged $target $hash
+        Assert-Unchanged $target $hash $shimHash
         $env:UNI_SOURCE = $uniSource
 
         Write-Host '### the store source is wrong'
@@ -568,29 +577,30 @@ switch ($Scenario) {
         [void][IO.Directory]::CreateDirectory($empty)
         $env:SUNSTORE_SOURCE = $empty
         Assert-ClearFailure (Install-Store) $storeLog 'Downloading Sunshine Store'
-        Assert-Unchanged $target $hash
+        Assert-Unchanged $target $hash $shimHash
 
         Write-Host '### the download does not exist'
         $env:SUNSTORE_SOURCE = $null
         $env:SUNSTORE_REF = 'no-such-ref-for-this-test'
         Assert-ClearFailure (Install-Store) $storeLog 'Downloading Sunshine Store'
-        Assert-Unchanged $target $hash
+        Assert-Unchanged $target $hash $shimHash
         $env:SUNSTORE_REF = $null
         $env:SUNSTORE_SOURCE = $storeSource
         $env:UNI_SOURCE = $null
         $env:UNI_REF = 'no-such-ref-for-this-test'
         Assert-ClearFailure (Invoke-Script "$uniSource\install.ps1") $uniLog 'Downloading uni'
-        Assert-Unchanged $target $hash
+        Assert-Unchanged $target $hash $shimHash
         $env:UNI_REF = $null
         $env:UNI_SOURCE = $uniSource
 
-        Write-Host '### the store download is damaged (found after uni was updated)'
+        Write-Host '### the store download is damaged (rejected before uni is updated)'
         $damaged = Join-Path $env:RUNNER_TEMP 'damaged store'
         Copy-Source $storeSource $damaged
         Add-Content -LiteralPath "$damaged\src\app.py" -Value 'def broken(:'
         $env:SUNSTORE_SOURCE = $damaged
         Assert-ClearFailure (Install-Store) $storeLog 'Installing Sunshine Store'
         Assert ((Get-AppHash) -eq $hash) 'the old app is still in place'
+        Assert ((Get-StoreShimHash) -eq $shimHash) 'the old Store command shims are still in place'
         Assert-UniWorks
         Assert-StoreWorks
         Assert-NoLeftovers
