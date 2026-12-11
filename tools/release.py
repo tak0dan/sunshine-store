@@ -66,7 +66,7 @@ def main(argv: list[str]) -> int:
             return 1
         print(f"requires UNI {enginever.MINIMUM}; the newest release is {uni}")
         return 0
-    if len(argv) != 1 or not re.fullmatch(r"\d+\.\d+\.\d+", argv[0]):
+    if len(argv) != 1 or not re.fullmatch(r"\d+\.\d+\.\d+(?:\.\d+)?", argv[0]):
         print(__doc__, file=sys.stderr)
         return 2
     uni = newest_uni()

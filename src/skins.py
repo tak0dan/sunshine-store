@@ -92,6 +92,22 @@ def C(color: str, alpha: int = 255) -> QColor:
     return c
 
 
+def _lum(color: str) -> float:
+    c = QColor(color)
+    def channel(value: int) -> float:
+        value /= 255
+        return value / 12.92 if value <= 0.03928 else ((value + 0.055) / 1.055) ** 2.4
+    return 0.2126 * channel(c.red()) + 0.7152 * channel(c.green()) + 0.0722 * channel(c.blue())
+
+
+def _mix(a: str, b: str, amount: float) -> str:
+    low, high = QColor(a), QColor(b)
+    f = max(0.0, min(1.0, amount))
+    return QColor(round(low.red() * (1 - f) + high.red() * f),
+                  round(low.green() * (1 - f) + high.green() * f),
+                  round(low.blue() * (1 - f) + high.blue() * f)).name()
+
+
 def _polygon(points) -> QPainterPath:
     path = QPainterPath()
     path.addPolygon(QPolygonF([QPointF(x, y) for x, y in points]))
@@ -274,11 +290,11 @@ class Skin:
     veil = (20, 150)                 # how much the painting is dimmed at the sides and in the middle
     keep: tuple | None = None        # the part of the painting no window shape may crop (see art_place)
     trim: tuple | None = None        # the part of the painting to use at all (left, top, right, bottom fractions)
-    # Icons. A cozy world keeps them in full colour; every other world draws them in one colour, the way
-    # Opera GX does, from two theme colours; icon_edge controls the frame around the icon.
+    # Icons. A cozy world keeps them in full colour; every other world maps their shades onto three
+    # theme colours. icon_edge controls the frame around the icon.
     cozy = False
-    icon = ""                        # dark end of the duotone; defaults to the theme primary
-    icon_highlight = ""              # light end of the duotone; defaults to the theme text colour
+    icon = ""                        # dark end of the tonal range; defaults to the theme surface
+    icon_highlight = ""              # light end of the tonal range; defaults to the theme primary
     glitch = False                   # hovered frames are repainted several times a second (see Cyberpunk.frame)
     animation = ""                   # optional motion drawn only while a card is hovered
     icon_edge = ""                   # "" = the icon colour
@@ -1151,17 +1167,34 @@ def icon_colors(theme: dict) -> tuple:
     return glyph, highlight, skin.icon_edge or highlight
 
 
-def duotone(image: QImage, shadow: str, highlight: str) -> QImage:
-    """Recolour continuously from a dark theme ground to its bright accent, retaining icon detail."""
+def icon_transform_colors(theme: dict) -> tuple:
+    """Pick three well-spaced shades, falling back to the surface if a skin's dark end is too light."""
+    shadow, highlight, _ = icon_colors(theme)
+    surface = theme.get("surface", theme.get("background", "#17191f"))
+    if _lum(shadow) > 0.42 or _lum(highlight) - _lum(shadow) < 0.20:
+        shadow = surface
+
+    middle = theme.get("accent", "")
+    if (not middle or _lum(middle) - _lum(shadow) < 0.12
+            or _lum(highlight) - _lum(middle) < 0.12):
+        middle = _mix(shadow, highlight, 0.5)
+    return shadow, middle, highlight
+
+
+def tritone(image: QImage, shadow: str, middle: str, highlight: str) -> QImage:
+    """Map icon luminance across three theme shades while preserving transparency and detail."""
     src = image.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
     out = src.convertToFormat(QImage.Format.Format_Grayscale8).convertToFormat(QImage.Format.Format_Indexed8)
-    low, high = QColor(shadow), QColor(highlight)
+    low, mid, high = QColor(shadow), QColor(middle), QColor(highlight)
     table = []
     for level in range(256):
-        f = level / 255
-        table.append(QColor(round(low.red() * (1 - f) + high.red() * f),
-                            round(low.green() * (1 - f) + high.green() * f),
-                            round(low.blue() * (1 - f) + high.blue() * f)).rgba())
+        if level < 128:
+            a, b, f = low, mid, level / 127
+        else:
+            a, b, f = mid, high, (level - 128) / 127
+        table.append(QColor(round(a.red() * (1 - f) + b.red() * f),
+                            round(a.green() * (1 - f) + b.green() * f),
+                            round(a.blue() * (1 - f) + b.blue() * f)).rgba())
     out.setColorTable(table)
     out = out.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
     p = QPainter(out)
@@ -1172,7 +1205,7 @@ def duotone(image: QImage, shadow: str, highlight: str) -> QImage:
 
 
 def framed_icon(picture: QPixmap, size: int, theme: dict, radius: float = 8) -> QPixmap:
-    """A world's icon: duotone unless the world is cozy, always inside a theme-coloured border."""
+    """A world's icon: tritone unless the world is cozy, always inside a theme-coloured border."""
     glyph, highlight, edge = icon_colors(theme)
     pm = QPixmap(size, size)
     pm.fill(Qt.GlobalColor.transparent)
@@ -1187,7 +1220,7 @@ def framed_icon(picture: QPixmap, size: int, theme: dict, radius: float = 8) -> 
     inner = round(size * 0.74)
     image = picture.toImage().scaled(inner, inner, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
     if not get(theme).cozy and glyph and highlight:
-        image = duotone(image, glyph, highlight)
+        image = tritone(image, *icon_transform_colors(theme))
     p.drawImage(QPointF((size - image.width()) / 2, (size - image.height()) / 2), image)
     p.setBrush(Qt.BrushStyle.NoBrush)
     p.setPen(QPen(C(edge, 235), max(1.5, size / 40)))
@@ -1210,7 +1243,7 @@ def emoji_pixmap(emoji: str, size: int, theme: dict) -> QPixmap:
     glyph, highlight, _ = icon_colors(theme)
     image = pm.toImage()
     if glyph and highlight:
-        image = duotone(image, glyph, highlight)
+        image = tritone(image, *icon_transform_colors(theme))
     return QPixmap.fromImage(image)
 
 
@@ -1229,7 +1262,7 @@ def symbol_pixmap(symbol: str, size: int, theme: dict) -> QPixmap:
     shadow, highlight, _ = icon_colors(theme)
     image = pm.toImage()
     if shadow and highlight:
-        image = duotone(image, shadow, highlight)
+        image = tritone(image, *icon_transform_colors(theme))
     return QPixmap.fromImage(image)
 
 
