@@ -31,7 +31,9 @@ def fetch(url: str) -> bytes:
 
 
 def checksum(repo: str, tag: str) -> str:
-    return hashlib.sha256(fetch(f"https://codeload.github.com/tak0dan/{repo}/tar.gz/refs/tags/{tag}")).hexdigest()
+    # The short codeload form is accepted consistently; the refs/tags form
+    # intermittently returns 404 even when the tag is already advertised.
+    return hashlib.sha256(fetch(f"https://codeload.github.com/tak0dan/{repo}/tar.gz/{tag}")).hexdigest()
 
 
 def main() -> int:
