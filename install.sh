@@ -20,6 +20,13 @@ main() {
     bin=$HOME/.local/bin
     say() { printf '==> %s\n' "$*"; }
     die() { printf 'error: %s\n' "$*" >&2; exit 1; }
+    ids=$( . "${OS_RELEASE:-/etc/os-release}" 2>/dev/null && printf '%s %s' "${ID:-}" "${ID_LIKE:-}" ) || ids=
+    case " $ids " in
+        *" arch "*)
+            [ -n "${SUNSTORE_FORCE:-}" ] ||
+                die "this is an Arch-based system: install from the AUR instead (paru -S sunshine-store), or set SUNSTORE_FORCE=1"
+            ;;
+    esac
     fetch() {   # fetch ADDRESS FILE
         if command -v curl >/dev/null 2>&1; then curl -fsSL "$1" -o "$2"
         elif command -v wget >/dev/null 2>&1; then wget -qO "$2" "$1"
@@ -147,7 +154,10 @@ sys.exit(0 if enginever.satisfies(uni.__version__) else 1)' "$source/src" || die
 
     # PyQt6 brings Qt itself, but Qt uses a few system libraries that a small installation may not have.
     qt_works() { "$venv/bin/python" -c 'from PyQt6 import QtWidgets' >/dev/null 2>&1; }
-    missing_xcb() { ! ldconfig -p 2>/dev/null | grep -q 'libxcb-cursor\.so'; }
+    missing_xcb() {
+        command -v ldconfig >/dev/null 2>&1 || return 1
+        ! ldconfig -p 2>/dev/null | grep -q 'libxcb-cursor\.so'
+    }
     if ! qt_works || missing_xcb; then
         say "Installing the system libraries the window needs"
         if [ "$(id -u)" = 0 ]; then root=; else root=sudo; fi
@@ -155,15 +165,17 @@ sys.exit(0 if enginever.satisfies(uni.__version__) else 1)' "$source/src" || die
         yes=; quiet=
         if [ -n "${UNI_YES:-}" ]; then yes=-y; quiet=--non-interactive; tty=/dev/null; fi
         if command -v apt-get >/dev/null 2>&1; then
-            $root apt-get install $yes libgl1 libegl1 libglib2.0-0 libfontconfig1 libdbus-1-3 libxkbcommon0 libxkbcommon-x11-0 libxcb-cursor0 <"$tty" || true
+            $root apt-get install $yes libgl1 libegl1 libglib2.0-0 libfontconfig1 libdbus-1-3 libxkbcommon0 libxkbcommon-x11-0 libxcb-cursor0 <"$tty"
         elif command -v dnf >/dev/null 2>&1; then
-            $root dnf install $yes libglvnd-glx libglvnd-egl glib2 fontconfig dbus-libs libxkbcommon libxkbcommon-x11 xcb-util-cursor <"$tty" || true
+            $root dnf install $yes libglvnd-glx libglvnd-egl glib2 fontconfig dbus-libs libxkbcommon libxkbcommon-x11 xcb-util-cursor <"$tty"
         elif command -v zypper >/dev/null 2>&1; then
-            $root zypper $quiet install Mesa-libGL1 Mesa-libEGL1 libglib-2_0-0 libgthread-2_0-0 fontconfig libdbus-1-3 libxkbcommon0 libxkbcommon-x11-0 libxcb-cursor0 <"$tty" || true
+            $root zypper $quiet install Mesa-libGL1 Mesa-libEGL1 libglib-2_0-0 libgthread-2_0-0 fontconfig libdbus-1-3 libxkbcommon0 libxkbcommon-x11-0 libxcb-cursor0 <"$tty"
         elif command -v xbps-install >/dev/null 2>&1; then
-            $root xbps-install -S $yes libglvnd libEGL glib fontconfig dbus-libs libxkbcommon libxkbcommon-x11 xcb-util-cursor <"$tty" || true
+            $root xbps-install -S $yes libglvnd libEGL glib fontconfig dbus-libs libxkbcommon libxkbcommon-x11 xcb-util-cursor <"$tty"
+        else
+            die "Qt6 cannot load and no supported system package manager was found; install the Qt runtime libraries for this system, then run the installer again"
         fi
-        qt_works || echo "Qt still cannot load; run this to see which library is missing: $venv/bin/python -c 'from PyQt6 import QtWidgets'"
+        qt_works || die "Qt6 still cannot load; run $venv/bin/python -c 'from PyQt6 import QtWidgets' to see which system library is missing"
     fi
 
     say "Installing Sunshine Store"

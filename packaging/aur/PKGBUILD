@@ -2,7 +2,7 @@
 # Split package: UNI (the engine) is built first, Sunshine Store (its graphical front end) on top.
 pkgbase=sunshine-store
 pkgname=('uni-pkg' 'sunshine-store')
-pkgver=0.12.4
+pkgver=0.12.5
 pkgrel=1
 # The UNI release this version of the store is built on. A split package has one version, so
 # uni-pkg carries the store's version number and contains this UNI release.
@@ -35,7 +35,7 @@ package_uni-pkg() {
   install=uni-pkg.install
   pkgdesc="UNI: one engine for native package managers and extra sources, with a command line, a catalogue, add-ons and widgets"
   url="https://github.com/tak0dan/UNI-pkg-manager"
-  depends=('python' 'python-rapidfuzz' 'python-rich' 'polkit' 'libarchive' 'pacman')
+  depends=('python' 'python-rapidfuzz' 'python-rich' 'polkit' 'libarchive')
   conflicts=('uni-pkg-git')
   optdepends=('paru: install AUR packages'
               'yay: install AUR packages (alternative to paru)'

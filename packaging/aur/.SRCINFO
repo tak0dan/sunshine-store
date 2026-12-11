@@ -22,7 +22,6 @@ pkgname = uni-pkg
 	depends = python-rich
 	depends = polkit
 	depends = libarchive
-	depends = pacman
 	optdepends = paru: install AUR packages
 	optdepends = yay: install AUR packages (alternative to paru)
 	optdepends = flatpak: install Flatpak apps

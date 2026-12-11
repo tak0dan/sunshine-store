@@ -84,6 +84,7 @@ jobs:
             if (-not $env:BRANCH_NAME) { return '' }
             $null = & git ls-remote --exit-code --heads "https://github.com/$repository.git" $env:BRANCH_NAME 2>&1
             if ($LASTEXITCODE -eq 0) { return $env:BRANCH_NAME }
+            $global:LASTEXITCODE = 0
             return ''
           }
           $uni = Select-Ref 'tak0dan/UNI-pkg-manager' $env:UNI_REF_INPUT
@@ -92,6 +93,7 @@ jobs:
           "store_ref=$store" | Add-Content $env:GITHUB_OUTPUT
           "UNI ref: $(if ($uni) { $uni } else { 'default branch' })"
           "Store ref: $(if ($store) { $store } else { 'default branch' })"
+          exit 0
       - uses: actions/checkout@v4
         with:
           repository: tak0dan/UNI-pkg-manager

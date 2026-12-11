@@ -20,6 +20,8 @@ class InstallerContract(unittest.TestCase):
                                                        ("home", "data", "config", "bin", "uni-source"))
             fakebin.mkdir()
             uni_source.mkdir()
+            os_release = root / "os-release"
+            os_release.write_text("ID=debian\n", encoding="utf-8")
 
             for utility in ("sh", "mkdir", "mktemp", "rm", "mv", "ln", "readlink", "cp", "chmod",
                             "sed", "grep", "head", "tail", "sort"):
@@ -35,7 +37,7 @@ class InstallerContract(unittest.TestCase):
                 "args = sys.argv[1:]\n"
                 "if args[:2] == ['-m', 'pip']:\n    raise SystemExit(0)\n"
                 "if args and args[0] == '-c' and ('from PyQt6 import QtWidgets' in args[1] or 'import PyQt6.sip, textual, rich' in args[1]):\n"
-                "    raise SystemExit(0)\n"
+                "    raise SystemExit(1 if os.environ.get('FAKE_QT_BROKEN') else 0)\n"
                 "env = dict(os.environ)\n"
                 "site = os.path.join(env['XDG_DATA_HOME'], 'uni', 'venv', 'site')\n"
                 "env['PYTHONPATH'] = site + os.pathsep + env.get('PYTHONPATH', '')\n"
@@ -56,7 +58,7 @@ class InstallerContract(unittest.TestCase):
             fake_uni.chmod(0o755)
             (fakebin / "id").write_text("#!/bin/sh\nprintf '0\\n'\n", encoding="utf-8")
             (fakebin / "id").chmod(0o755)
-            (fakebin / "ldconfig").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+            (fakebin / "ldconfig").write_text("#!/bin/sh\nprintf 'libxcb-cursor.so (libc6,x86-64) => /usr/lib/libxcb-cursor.so\\n'\n", encoding="utf-8")
             (fakebin / "ldconfig").chmod(0o755)
 
             env = dict(os.environ)
@@ -70,6 +72,7 @@ class InstallerContract(unittest.TestCase):
                 "UNI_SOURCE": str(uni_source),
                 "SUNSTORE_NO_UPDATE_CHECK": "0",
                 "FAKE_PYTHON": str(fake_python),
+                "OS_RELEASE": str(os_release),
             })
             for manager in ("apt-get", "dnf", "zypper", "xbps-install"):
                 self.assertFalse(subprocess.run(["/bin/sh", "-c", f"command -v {manager}"],
@@ -84,6 +87,12 @@ class InstallerContract(unittest.TestCase):
             self.assertTrue((home / ".local/bin/sunshine-store-tui").is_file())
             self.assertTrue((data / "applications/sunshine-store.desktop").is_file())
             self.assertTrue((config / "autostart/sunshine-store-update.desktop").is_file())
+
+            env["FAKE_QT_BROKEN"] = "1"
+            failed = subprocess.run(["/bin/sh", str(INSTALLER)], env=env, text=True, capture_output=True)
+            self.assertNotEqual(failed.returncode, 0)
+            self.assertIn("no supported system package manager", failed.stderr)
+            self.assertTrue(app.is_symlink())
 
 
 if __name__ == "__main__":

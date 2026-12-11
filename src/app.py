@@ -53,7 +53,7 @@ SERIF = '"Cormorant Garamond","Noto Serif","DejaVu Serif",Georgia,serif'
 SANS = '"Inter","Noto Sans","DejaVu Sans",sans-serif'
 SRC_NAME = {"msstore": "MS Store", "winget": "winget", "addon": "KDE Store", "aur": "AUR", "pacman": "Pacman", "apt": "APT", "dnf": "DNF", "zypper": "Zypper", "xbps": "XBPS", "pkg": "Termux", "flatpak": "Flatpak", "appimage": "AppImage", "snap": "Snap", "wine": "Wine / Proton", "brew": "Homebrew", "npm": "npm", "pnpm": "pnpm", "pip": "PyPI / pip"}
 SRC_KIND = {"msstore": "Microsoft Store app", "winget": "Windows app", "aur": "AUR package", "pacman": "Arch package", "apt": "Debian package", "dnf": "RPM package", "zypper": "openSUSE package", "xbps": "Void package", "pkg": "Termux package", "flatpak": "Flatpak app", "appimage": "AppImage", "snap": "Snap", "wine": "Windows app", "brew": "Homebrew package", "npm": "npm package", "pnpm": "pnpm package", "pip": "Python package (isolated environment)"}
-VERSION = "0.12.4"
+VERSION = "0.12.5"
 # the distribution's own manager on this computer ("" on Windows), and every kind there is
 NATIVE = system.native()
 NATIVE_SOURCES = system.NATIVE_SOURCES
@@ -191,6 +191,21 @@ def apply_theme(t: dict) -> None:
              "pnpm": "#e29a5c" if dark else "#b95d10", "pip": "#70a6dc" if dark else "#2468a5",
              **{k: mix(text, bg, 0.22) for k in system.NATIVE_SOURCES if k != "pacman"}, "winget": "#4cc2ff" if dark else "#0067c0", "msstore": "#9ad05a" if dark else "#3b7d00",
              "addon": brand}
+
+
+def source_name(source: str) -> str:
+    """Display a source added by a newer UNI release without breaking this UI."""
+    return SRC_NAME.get(source) or source or "Unknown source"
+
+
+def source_kind(source: str) -> str:
+    """Describe a new or third-party source using a safe generic label."""
+    return SRC_KIND.get(source) or (f"{source} package" if source else "Package")
+
+
+def source_color(source: str) -> str:
+    """Return a neutral theme colour when UNI adds a source the UI does not know yet."""
+    return FRAME.get(source) or PARCH_DIM or "#808080"
 
 
 def theme_by_id(tid: str, cfg: dict | None = None) -> dict:
@@ -666,7 +681,7 @@ def lbl(text="", name="", wrap=False, align=None) -> QLabel:
 
 
 def frame_color(app: bk.App, pkg: bk.Pkg) -> str:
-    return GREEN if (pkg.installed or app.installed) else FRAME[pkg.source]
+    return GREEN if (pkg.installed or app.installed) else source_color(pkg.source)
 
 
 def elide(text: str, n: int) -> str:
@@ -695,7 +710,7 @@ class Card(QFrame):
         icon = IconLabel({"tile": 64, "framed": 60, "soft": 64, "line": 40, "compact": 36, "poster": 104, "story": 56}[style])
         self.icon = icon
         icon.set_app(app, pkg)
-        tags = [f"<span style='color:{FRAME[x] if x not in NATIVE_SOURCES else PARCH_DIM}'>●</span> {SRC_NAME[x]}"
+        tags = [f"<span style='color:{source_color(x) if x not in NATIVE_SOURCES else PARCH_DIM}'>●</span> {source_name(x)}"
                 for x in app.sources[:2 if style in ("poster", "compact") else 3]]
         if app.installed:
             tags.insert(0, f"<span style='color:{GREEN}'>✔ Installed</span>")
@@ -860,7 +875,7 @@ class Row(QFrame):
         d.setMinimumWidth(0)
         d.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         c.addWidget(d)
-        tags = "&nbsp;&nbsp;&nbsp;".join(f"<span style='color:{FRAME[x] if x not in NATIVE_SOURCES else PARCH_DIM}'>{'●' if x == pkg.source else '○'}</span> {SRC_NAME[x]}" for x in app.sources)
+        tags = "&nbsp;&nbsp;&nbsp;".join(f"<span style='color:{source_color(x) if x not in NATIVE_SOURCES else PARCH_DIM}'>{'●' if x == pkg.source else '○'}</span> {source_name(x)}" for x in app.sources)
         if app.is_new:
             tags = f"<span style='color:{GOLD_B}'>★ NEW</span>&nbsp;&nbsp;&nbsp;" + tags
         t = lbl(tags)
@@ -1723,7 +1738,7 @@ class CommandPopup(QFrame):
             v.addSpacing(6)
             v.addWidget(lbl("Get it from somewhere else", "h3"))
             for s in others:
-                b = QPushButton(f"{SRC_NAME[s]}   ·   {app.items[s].name} {app.items[s].version}")
+                b = QPushButton(f"{source_name(s)}   ·   {app.items[s].name} {app.items[s].version}")
                 b.setObjectName("pill")
                 b.clicked.connect(lambda _, s=s: (self.close(), switch(app, app.items[s])))
                 v.addWidget(b)
@@ -1825,7 +1840,7 @@ class Detail(QWidget):
         self._removal = False
         p = self.pkg
         self.icon.set_app(app, p)
-        self.kind.setText(SRC_KIND[p.source].upper() + ("  ·  INSTALLED" if p.installed else ""))
+        self.kind.setText(source_kind(p.source).upper() + ("  ·  INSTALLED" if p.installed else ""))
         self.title.setText(p.label)
         self.fill_meta()
         while self.pills.count():
@@ -1833,11 +1848,11 @@ class Detail(QWidget):
             if w:
                 w.deleteLater()
         for s in app.sources:
-            pb = QPushButton(SRC_NAME[s] + ("  ✔" if app.items[s].installed else ""))
+            pb = QPushButton(source_name(s) + ("  ✔" if app.items[s].installed else ""))
             pb.setObjectName("pill")
             pb.setCheckable(True)
             pb.setChecked(s == p.source)
-            col = GREEN if app.items[s].installed else FRAME[s]
+            col = GREEN if app.items[s].installed else source_color(s)
             pb.setStyleSheet(f"QPushButton#pill {{ border-color: {col}; }} QPushButton#pill:checked {{ background: {OVERLAY_H}; color: {col}; border-width: 2px; }}")
             pb.clicked.connect(lambda _, s=s: self.show_app(app, app.items[s]))
             self.pills.addWidget(pb)
@@ -1929,7 +1944,7 @@ class Detail(QWidget):
                 self.body.v.addWidget(lbl("CATEGORIES", "step"))
                 self.body.v.addWidget(lbl(p.cats.replace(",", "  ·  "), "dim"))
             self.body.v.addWidget(lbl("WHERE ELSE YOU CAN GET IT", "step"))
-            self.body.v.addWidget(lbl("  ·  ".join(SRC_NAME[s] + (" ✔" if a.items[s].installed else "") for s in a.sources), "dim"))
+            self.body.v.addWidget(lbl("  ·  ".join(source_name(s) + (" ✔" if a.items[s].installed else "") for s in a.sources), "dim"))
         elif i == 1:
             self.body.v.addWidget(lbl("Release, -bin and -git builds of this app in the AUR.", "dim"))
             self.body.message("Looking…")
@@ -1939,7 +1954,7 @@ class Detail(QWidget):
             self.body.message("Looking…")
             spawn(bk.related_software, a.key, a.label, on_done=self.software_ready)
         else:
-            rows = [("Package", p.name), ("Source", SRC_NAME[p.source] + (f" ({p.repo})" if p.repo else "")), ("Version", p.version),
+            rows = [("Package", p.name), ("Source", source_name(p.source) + (f" ({p.repo})" if p.repo else "")), ("Version", p.version),
                     ("Maintainer", p.maintainer), ("Website", p.url), ("Votes", str(p.votes) if p.votes else ""),
                     ("Popularity", f"{p.popularity:.2f}" if p.popularity else ""), ("Identifier", p.app_id)]
             for k, v in rows:
@@ -2851,7 +2866,7 @@ class Settings(QWidget):
         order = list(self.store.order)
         on = self.store._src_on
         for position, source in enumerate(order):
-            box = QCheckBox(f"{position + 1}.  {SRC_NAME[source]}")
+            box = QCheckBox(f"{position + 1}.  {source_name(source)}")
             box.setChecked(source in on)
             box.toggled.connect(lambda ticked, s=source: self.include(s, ticked))
             box.setMinimumWidth(220)
@@ -2874,7 +2889,7 @@ class Settings(QWidget):
                        "what it runs is shown in the terminal, and Windows asks before anything runs as administrator.")
         self._mgr = {}
         for source, about in self.WIN_MANAGERS:
-            name = QLabel(f"<b>{SRC_NAME[source]}</b><br><span style='opacity:.7'>{about}</span>")
+            name = QLabel(f"<b>{source_name(source)}</b><br><span style='opacity:.7'>{about}</span>")
             name.setMinimumWidth(260)
             state = lbl("Checking…", "muted")
             state.setWordWrap(True)
@@ -2932,14 +2947,14 @@ class Settings(QWidget):
             if code == 0:
                 store._src_on = store._src_on | {source}
                 self.set_flag("sources", [s for s in bk.SOURCES if s in store._src_on])
-                store.toast(f"{SRC_NAME[source]} is set up.")
+                store.toast(f"{source_name(source)} is set up.")
             else:
-                store.toast(f"Setting up {SRC_NAME[source]} did not finish. The terminal says why.")
+                store.toast(f"Setting up {source_name(source)} did not finish. The terminal says why.")
             try:
                 self.check_managers()
             except RuntimeError:
                 pass
-        store.term.run([actions.python(), "-m", "uni", "enable", source, "--yes"], f"Setting up {SRC_NAME[source]}", on_finished=done)
+        store.term.run([actions.python(), "-m", "uni", "enable", source, "--yes"], f"Setting up {source_name(source)}", on_finished=done)
 
     def include(self, source, ticked):
         self.store._src_on = (self.store._src_on | {source}) if ticked else (self.store._src_on - {source})
@@ -3682,8 +3697,8 @@ class Store(QWidget):
 
     def fill_legend(self):
         c = FRAME
-        dots = [("winget", "winget")] if bk.WINDOWS else [(s, "Wine" if s == "wine" else SRC_NAME[s]) for s in bk.SOURCES]
-        self.legend.setText("&nbsp;&nbsp;&nbsp;".join(f"<span style='color:{c[k]}'>●</span> {name}" for k, name in dots)
+        dots = [("winget", "winget")] if bk.WINDOWS else [(s, "Wine" if s == "wine" else source_name(s)) for s in bk.SOURCES]
+        self.legend.setText("&nbsp;&nbsp;&nbsp;".join(f"<span style='color:{source_color(k)}'>●</span> {name}" for k, name in dots)
                             + f"&nbsp;&nbsp;&nbsp;<span style='color:{GREEN}'>●</span> Installed")
         self.legend.setStyleSheet("font-size: 10px;")
 
@@ -4309,7 +4324,7 @@ class Store(QWidget):
             verb.setStyleSheet(f"font-weight: 700; color: {DANGER if change.remove else GREEN};")
             line.addWidget(verb)
             line.addWidget(lbl(change.label, "h3"))
-            line.addWidget(lbl(f"{SRC_NAME[change.source]}  ·  {change.ref}", "muted"), 1)
+            line.addWidget(lbl(f"{source_name(change.source)}  ·  {change.ref}", "muted"), 1)
             x = QPushButton("✕")
             x.setObjectName("round")
             x.setToolTip("Take out of the queue")
@@ -4396,10 +4411,14 @@ class Store(QWidget):
                 ended(step, 0)
                 return
             dialog = AurReviewDialog(session.text, self)
-            approved = dialog.exec() == QDialog.DialogCode.Accepted
-            dialog.deleteLater()
+            approved = False
+            try:
+                approved = dialog.exec() == QDialog.DialogCode.Accepted
+            finally:
+                if not approved:
+                    session.close()
+                dialog.deleteLater()
             if not approved:
-                session.close()
                 self.term.say("AUR review canceled; nothing was built.\n", "warn")
                 failed.append(step)
                 finish()
@@ -4582,13 +4601,13 @@ class Store(QWidget):
         lab = lbl("SOURCES", "step")
         self.pillbar.addWidget(lab)
         for s in bk.SOURCES:
-            b = QPushButton(f"{SRC_NAME[s]}  {counts[s]}")
+            b = QPushButton(f"{source_name(s)}  {counts[s]}")
             b.setObjectName("pill")
             b.setCheckable(True)
             b.setChecked(s in self._src_on)
-            col = FRAME[s]
+            col = source_color(s)
             b.setStyleSheet(f"QPushButton#pill:checked {{ border-color: {col}; color: {col}; background: {rgba(col, 0.12)}; }}")
-            b.setToolTip("Click to include or leave out " + SRC_NAME[s])
+            b.setToolTip("Click to include or leave out " + source_name(s))
             b.clicked.connect(lambda _, s=s: self.toggle_source(s, q))
             self.pillbar.addWidget(b)
         allb = QPushButton("All")

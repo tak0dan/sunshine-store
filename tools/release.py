@@ -15,12 +15,14 @@ import os
 import re
 import sys
 import urllib.request
+from urllib.error import HTTPError, URLError
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
 import enginever  # noqa: E402
 
 TAGS = "https://api.github.com/repos/tak0dan/UNI-pkg-manager/tags?per_page=100"
+TAG_REFS = "https://github.com/tak0dan/UNI-pkg-manager.git/info/refs?service=git-upload-pack"
 APP = os.path.join(ROOT, "src", "app.py")
 ENGINEVER = os.path.join(ROOT, "src", "enginever.py")
 
@@ -31,8 +33,14 @@ def newest_uni() -> str:
     token = os.environ.get("GITHUB_TOKEN")
     if token:
         request.add_header("Authorization", f"Bearer {token}")
-    with urllib.request.urlopen(request, timeout=60) as response:
-        names = [t["name"] for t in json.load(response)]
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            names = [t["name"] for t in json.load(response)]
+    except (HTTPError, URLError):
+        refs = urllib.request.Request(TAG_REFS, headers={"User-Agent": "release-script"})
+        with urllib.request.urlopen(refs, timeout=60) as response:
+            names = [name.decode("ascii", "replace")
+                     for name in re.findall(rb"refs/tags/([^\s\x00^]+)", response.read())]
     tag = enginever.newest(names, "0.0")
     if tag is None:
         raise SystemExit("no UNI release was found")

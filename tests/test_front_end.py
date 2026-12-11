@@ -41,6 +41,23 @@ class FrontEnd(unittest.TestCase):
             self.assertIn(source, app.FRAME)
             self.assertIn(source, tui.NAMES)
 
+    def test_new_engine_sources_use_safe_ui_fallbacks_everywhere(self):
+        import app
+        import tui
+        source = "future-manager"
+        self.assertEqual(app.source_name(source), source)
+        self.assertEqual(app.source_kind(source), "future-manager package")
+        self.assertTrue(app.source_color(source))
+        self.assertEqual(tui.source_name(source), source)
+        with open(os.path.join(ROOT, "src", "app.py"), encoding="utf-8") as f:
+            code = f.read()
+        with open(os.path.join(ROOT, "src", "tui.py"), encoding="utf-8") as f:
+            tui_code = f.read()
+        self.assertNotIn("SRC_NAME[", code)
+        self.assertNotIn("SRC_KIND[", code)
+        self.assertNotIn("FRAME[", code)
+        self.assertNotIn("NAMES[", tui_code)
+
     def test_the_makefile_installs_every_module(self):
         with open(os.path.join(ROOT, "Makefile"), encoding="utf-8") as f:
             makefile = f.read()

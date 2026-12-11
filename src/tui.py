@@ -38,6 +38,12 @@ except ImportError as exc:      # pragma: no cover
 NAMES = {"winget": "winget", "msstore": "MS Store", "aur": "AUR", "pacman": "Pacman", "apt": "APT", "dnf": "DNF", "zypper": "Zypper", "xbps": "XBPS", "pkg": "Termux", "flatpak": "Flatpak",
          "appimage": "AppImage", "snap": "Snap", "wine": "Wine", "addon": "KDE Store", "brew": "Homebrew",
          "npm": "npm", "pnpm": "pnpm", "pip": "PyPI / pip"}
+
+
+def source_name(source: str) -> str:
+    return NAMES.get(source) or source or "Unknown source"
+
+
 TOGGLES = (("show_news", "Show news"),
            ("fetch_icons", "Find missing icons"), ("auto_terminal", "Open the window's terminal automatically"),
            ("remember_auth", "Keep my authorisation for a few minutes"), ("check_updates", "Look for updates at start"),
@@ -68,7 +74,7 @@ class AppDetail(ModalScreen):
             yield Label(Text(self.entry.label, style="bold"), id="title")
             yield Static(Text(pkg.desc or "No description."), id="about")
             yield Label("Install from:")
-            options = [(f"{NAMES[s]}  {self.entry.items[s].name} {self.entry.items[s].version}".strip(), s)
+            options = [(f"{source_name(s)}  {self.entry.items[s].name} {self.entry.items[s].version}".strip(), s)
                        # a source outside this system's order (saved on another computer) is still listed, last
                        for s in dict.fromkeys([*store.order, *self.entry.items]) if s in self.entry.items]
             yield Select(options, value=pkg.source, allow_blank=False, id="from")
@@ -285,7 +291,7 @@ class StoreTUI(App):
     def app_line(self, entry):
         pkg = entry.pick(self.order)
         mark = ("✔ " if entry.installed else "") + entry.label
-        return mark[:40], ", ".join(NAMES[s] for s in entry.sources), (pkg.desc or "")[:90]
+        return mark[:40], ", ".join(source_name(s) for s in entry.sources), (pkg.desc or "")[:90]
 
     # ---- data, read on worker threads
     @work(thread=True)
@@ -350,7 +356,7 @@ class StoreTUI(App):
         tab = event.pane.id
         if tab == "installed":
             self.in_background(lambda: bk.list_installed(True),
-                               lambda pkgs: self.fill("installed", pkgs, lambda p: (p.label, NAMES[p.source], p.version)), tab)
+                               lambda pkgs: self.fill("installed", pkgs, lambda p: (p.label, source_name(p.source), p.version)), tab)
         elif tab == "updates":
             self.in_background(bk.list_updates, lambda found: self.fill(
                 "updates", [(source, line) for source, lines in found.items() for line in lines],
@@ -631,7 +637,7 @@ class StoreTUI(App):
         box = self.query_one("#order", OptionList)
         at = box.highlighted
         box.clear_options()
-        box.add_options([Option(f"{n}. {NAMES[s]}", id=s) for n, s in enumerate(self.order, 1)])
+        box.add_options([Option(f"{n}. {source_name(s)}", id=s) for n, s in enumerate(self.order, 1)])
         if at is not None:
             box.highlighted = max(0, at - 1)
 
