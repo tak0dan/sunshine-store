@@ -130,7 +130,9 @@ class UiLive(unittest.TestCase):
         st = self.store
         st.search.setText("discord")
         st.do_search()
-        self.assertTrue(wait_for(lambda: st.results.inner.findChildren(self.A.Row)))
+        # Relationship lookup scales with the test catalogue; hosted macOS/Linux
+        # runners need more time than a developer workstation for the first query.
+        self.assertTrue(wait_for(lambda: st.results.inner.findChildren(self.A.Row), 25))
         heads = [t for t in self.labels() if t.startswith(("Clients", "Plugins"))]
         self.assertIn("Clients & front-ends for Discord", heads)
         gen = st._gen
@@ -156,7 +158,7 @@ class UiLive(unittest.TestCase):
         st = self.store
         st.search.setText("firefox")
         st.do_search()
-        self.assertTrue(wait_for(lambda: st.results.inner.findChildren(self.A.Row)))
+        self.assertTrue(wait_for(lambda: st.results.inner.findChildren(self.A.Row), 25))
         self.assertTrue(any("Flathub results are from" in t for t in self.labels()))
 
 
