@@ -103,7 +103,8 @@ input[type=range]{accent-color:var(--primary);width:220px}
 [data-skin=linkin-park] .pv-h{text-transform:uppercase;font-family:Oswald,"Arial Narrow",sans-serif;letter-spacing:.1em}
 [data-skin=arch] :is(.card,.feature,.tile,.news){border:1px solid #1793d166;border-top:3px solid #1793d1;border-radius:4px}
 [data-skin=arch] .pv-h{font-family:"JetBrains Mono",ui-monospace,monospace}
-[data-skin=sunshine-os] :is(.card,.feature,.tile,.news){border-top:2px solid #fff2b8aa}
+[data-skin=sunshine-os] :is(.card,.feature,.tile,.news){border-top:2px solid #fff2b8aa;border-radius:4px 4px calc(var(--r) + 4px) calc(var(--r) + 4px)}
+[data-skin=sunshine-os] .pv-h{font-family:Cinzel,Georgia,serif;letter-spacing:.08em}
 [data-skin=endeavouros] :is(.card,.feature,.tile,.news){border:2px solid transparent;border-image:linear-gradient(135deg,#9d6fe0,#4f8ff0,#ff7f7f) 1}
 [data-skin=minecraft] :is(.card,.feature,.tile,.news){border-radius:0;border:3px solid;border-color:#8a8a8a #1c1c1c #1c1c1c #8a8a8a;outline:2px solid #111}
 [data-skin=minecraft] .pv-h{text-transform:uppercase;font-family:Monocraft,"Press Start 2P",monospace}
@@ -111,6 +112,16 @@ input[type=range]{accent-color:var(--primary);width:220px}
 [data-skin=valheim] .pv-h{font-family:Norse,Cinzel,Georgia,serif;letter-spacing:.12em}
 [data-skin=outward] :is(.card,.feature,.tile,.news){border:5px solid #6e3d1c;outline:1px dashed #f0d9a8;outline-offset:-3px}
 [data-skin=outward] .pv-h{font-style:italic;font-family:"IM Fell English",Georgia,serif}
+[data-skin=new-world] :is(.card,.feature,.tile,.news,.story){border:1px solid #927b45;border-radius:calc(var(--r) / 3);box-shadow:inset 0 0 0 3px #11150f,inset 0 0 0 4px #d8b86e66}
+[data-skin=new-world] .pv-h{font-family:Cinzel,"Noto Serif",Georgia,serif;letter-spacing:.12em}
+[data-skin=abstract-flower] :is(.card,.feature,.tile,.news,.story){border:1px solid #f17847;border-radius:calc(var(--r) + 12px) calc(var(--r) + 12px) 6px calc(var(--r) + 12px);box-shadow:0 5px 16px #f1784726}
+[data-skin=abstract-flower] .pv-h{font-family:Comfortaa,Quicksand,sans-serif;letter-spacing:.04em}
+[data-skin=space-nebula] :is(.card,.feature,.tile,.news,.story){border:1px solid #c4a7e7;border-radius:calc(var(--r) + 4px);box-shadow:inset 0 0 20px #c4a7e714}
+[data-skin=space-nebula] .pv-h{font-family:"Space Grotesk",Georgia,sans-serif;letter-spacing:.1em}
+[data-skin=desert] :is(.card,.feature,.tile,.news,.story){border:1px solid #ed7052;border-radius:2px calc(var(--r) + 4px) 2px calc(var(--r) + 4px);background:linear-gradient(145deg,#352632ed,#251b25f2)}
+[data-skin=desert] .pv-h{font-family:Georgia,serif;font-style:italic}
+[data-skin=desert-duality] :is(.card,.feature,.tile,.news,.story){border:1px solid #94c9d8;border-right:3px solid #ff7657;border-radius:calc(var(--r) / 4);background:linear-gradient(115deg,#2b3040f2 65%,#693d39e8)}
+[data-skin=desert-duality] .pv-h{font-family:Georgia,serif;letter-spacing:.08em}
 [data-skin=lofi-kohana] :is(.card,.feature,.tile,.news){border:2px solid #6461b0;border-top-color:#f18943}
 [data-skin=lofi-kohana] .pv-h{font-family:Comfortaa,Quicksand,Nunito,sans-serif}
 .world{cursor:pointer}
@@ -149,7 +160,6 @@ input[type=range]{accent-color:var(--primary);width:220px}
 .gallery{display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(330px,1fr))}
 figure{margin:0;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--surface)}
 figure img{display:block;width:100%;height:auto;cursor:zoom-in}
-.actual-world{display:block;width:100%;height:auto}.actual-world[hidden]{display:none}
 figcaption{padding:10px 14px;font-size:14px}figcaption span{display:block;color:var(--dim);font-size:13px}
 .features{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
 .feat{border:1px solid var(--line);border-radius:var(--r);padding:18px;background:color-mix(in srgb,var(--surface) 70%,transparent)}
@@ -194,14 +204,14 @@ footer{margin:70px 0 0;padding:26px 0 40px;border-top:1px solid var(--line);colo
 </section>
 
 <h2 id="try">Try the looks</h2>
-<p class="sub">Pick a layout, theme and corner radius. World previews use Store screenshots; New World uses its supplied artwork.</p>
+<p class="sub">The preview applies each theme to the store window. Change the layout or corner radius to compare.</p>
 <div class="controls">
   <div class="control"><span>Layout</span><div class="control" id="layout-buttons"></div></div>
   <div class="control"><span>Theme</span><div class="control" id="theme-buttons"></div></div>
   <div class="control"><span>Corners</span><input type="range" id="radius" min="0" max="24" value="12" aria-label="Corner roundness"><output id="radius-out">12 px</output></div>
   <p class="sub" id="about" aria-live="polite"></p>
 </div>
-<div class="stage" aria-label="Preview of the store"><img class="actual-world" id="actual-world" alt="" hidden><div class="win" id="win">
+<div class="stage" aria-label="Interactive Sunshine Store preview"><div class="win" id="win">
   <nav class="side" id="side"></nav>
   <div class="main"><div class="bar" id="topbar"></div><div class="page" id="page"></div><div class="dock" id="dock"></div></div>
 </div></div>
@@ -309,16 +319,13 @@ function renderChrome(L){
   bar.appendChild(el("span","tab q","Queue"));
 }
 function setLayout(id){layout=id;var L=S.layouts.filter(function(l){return l.id===id})[0];$("win").dataset.layout=id;renderChrome(L);renderPage(L);
-  var currentTheme=S.themes.filter(function(t){return t.id===theme})[0];
-  $("about").textContent=L.label+": "+L.about+(currentTheme.skin?(currentTheme.skin==="new-world"?" The preview shows the supplied New World artwork.":" The world preview shows the actual store screenshot in its Modern layout."):"");save("layout",id);
+  $("about").textContent=L.label+": "+L.about;save("layout",id);
   Array.prototype.forEach.call($("layout-buttons").children,function(b){var on=b.dataset.id===id;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)})}
 function setTheme(id){theme=id;var t=S.themes.filter(function(x){return x.id===id})[0],r=document.documentElement.style;
   r.setProperty("--bg",t.bg);r.setProperty("--surface",t.surface);r.setProperty("--primary",t.primary);r.setProperty("--text",t.secondary);r.setProperty("--accent",t.accent);
-  var win=$("win"),actual=$("actual-world");win.style.setProperty("--opacity",t.opacity+"%");save("theme",id);
-  if(t.skin){actual.src="img/world-"+t.skin+".webp";actual.alt="Sunshine Store using the "+t.label+" world theme";actual.hidden=false;win.style.display="none"}
-  else{actual.hidden=true;win.style.display=""}
+  var win=$("win");win.style.setProperty("--opacity",t.opacity+"%");save("theme",id);
   var currentLayout=S.layouts.filter(function(l){return l.id===layout})[0];
-  $("about").textContent=currentLayout.label+": "+currentLayout.about+(t.skin?(t.skin==="new-world"?" The preview shows the supplied New World artwork.":" The world preview shows the actual store screenshot in its Modern layout."):"");
+  $("about").textContent=currentLayout.label+": "+currentLayout.about;
   if(t.skin){win.dataset.skin=t.skin;win.style.setProperty("--art","url('img/bg-"+t.skin+".webp')")}else{delete win.dataset.skin;win.style.removeProperty("--art")}
   if(t.skin&&window.setRadius)window.setRadius(t.radius);
   Array.prototype.forEach.call($("theme-buttons").children,function(b){var on=b.dataset.id===id;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)})}
