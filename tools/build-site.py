@@ -20,6 +20,26 @@ import layouts        # noqa: E402
 
 SHOTS = [f"layout-{x.id}" for x in layouts.LAYOUTS] + [f"world-{w['skin']}" for w in themes_extra.WORLDS] + ["store-addons", "store-settings", "store-categories", "store-queue", "store-widgets",
                                                        "tui-explore", "tui-detail", "tui-addons"]
+WORLD_DESCRIPTIONS = {
+    "cyberpunk": "Neon signs, hazard yellow and dark chrome from Night City.",
+    "witcher": "A monster hunter's journal with worn leather, steel and gold.",
+    "hob": "Overgrown ruins, teal machinery and bright amber details.",
+    "new-world": "Weathered stone, deep forest greens and expedition brass.",
+    "it-takes-two": "Handmade tools, stitched details and coral and blue accents.",
+    "plast": "A Carpathian scout camp with pine green, rope and firelight.",
+    "linkin-park": "Black stage lighting, red accents and poster lettering.",
+    "arch": "Pacman blue, terminal details and sharp, compact panels.",
+    "sunshine-os": "A gold sun, orbit lines and a deep violet starfield.",
+    "endeavouros": "Violet, blue and red around the EndeavourOS compass.",
+    "minecraft": "Grass, stone, diamond blue and blocky edges.",
+    "valheim": "Nordic timber, ironwork and a blue northern sky.",
+    "outward": "Leather, brass and field gear from an adventurer's pack.",
+    "abstract-flower": "Coral, ivory and blue-green petal shapes.",
+    "space-nebula": "Rosé Pine colors, a drifting astronaut and rose nebula clouds.",
+    "desert": "Ember dunes beneath a ringed planet.",
+    "desert-duality": "Cool ash plains cut by molten orange ridges.",
+    "lofi-kohana": "A warm desk lamp, violet dusk and quiet study-room colors.",
+}
 
 
 def export_backdrops(out: str) -> None:
@@ -47,7 +67,8 @@ def main() -> int:
     every = themes_extra.WORLDS + themes_extra.THEMES + [t for t in themes.THEMES if t["id"] != "gruvbox"]
     data = {
         "themes": [{**{k: t[k] for k in keys}, "opacity": t.get("opacity", 100),
-                    **({"skin": t["skin"], "radius": t["radius"], "about": t["source"]} if "skin" in t else {})} for t in every],
+                    **({"skin": t["skin"], "radius": t["radius"],
+                       "about": WORLD_DESCRIPTIONS.get(t["skin"], t["source"])} if "skin" in t else {})} for t in every],
         "layouts": [{k: getattr(x, k) for k in ("id", "label", "about", "nav", "hero", "categories", "card", "news")}
                     for x in layouts.LAYOUTS],
         "categories": [{"emoji": c.emoji, "label": c.label, "color": c.color, "subs": [s.label for s in c.subs]}
