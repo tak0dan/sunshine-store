@@ -20,6 +20,7 @@ install:
 	install -Dm644 src/updatecheck.py $(LIB)/updatecheck.py
 	install -dm755 $(LIB)/art
 	install -m644 src/art/*.jpg $(LIB)/art/
+	install -m644 src/art/*.svg $(LIB)/art/
 	install -Dm644 src/art/NOTICE $(DESTDIR)$(PREFIX)/share/licenses/sunshine-store/NOTICE-images
 	install -Dm644 data/sunshine-store.png $(LIB)/sunshine-store.png
 	install -dm755 $(DESTDIR)$(PREFIX)/bin

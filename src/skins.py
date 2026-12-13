@@ -33,9 +33,9 @@ def art_folders() -> list:
 _art: dict = {}
 
 
-def art_file(name: str) -> str:
-    """The path of a painting, or "" when it is not there."""
-    return next((p for f in art_folders() if os.path.isfile(p := os.path.join(f, name + ".jpg"))), "")
+def art_file(name: str, extension: str = "jpg") -> str:
+    """The path of a theme asset, or "" when it is not there."""
+    return next((p for f in art_folders() if os.path.isfile(p := os.path.join(f, f"{name}.{extension}"))), "")
 
 
 def art(name: str) -> QPixmap | None:
@@ -499,6 +499,87 @@ QPushButton#primary:hover, QPushButton#get:hover, QPushButton#update:hover {{ ba
 QToolButton#getarrow {{ background: #6e1a14; color: #f0dfb4; border: 1px solid {t['primary']}; }}
 QFrame#boxed {{ border: 3px double {t['primary']}; border-radius: 2px; }}
 QFrame#header {{ border-bottom: 3px double {t['primary']}; }}
+"""
+
+
+class NewWorld(Skin):
+    """An untamed island of old stone and deep forest, with weathered brass expedition details."""
+    heading = ("Cinzel", "IM Fell English", "Cormorant Garamond", "Noto Serif Display", "Noto Serif", "DejaVu Serif")
+    icon, icon_highlight, icon_edge = "#11150e", "#e0bd69", "#8a7744"
+    veil = (42, 158)
+    animation = "embers"
+    letter = 0.5
+
+    def backdrop(self, p, w, h, t, rng):
+        # Fallback if the optional art file is missing: a dusky island, gold horizon and fireflies.
+        p.fillRect(0, 0, w, h, C("#10130d"))
+        _glow(p, w * .68, h * .38, w * .47, "#c78c42", 115)
+        _glow(p, w * .14, h * .16, w * .36, "#607347", 95)
+        for base, height, color in ((.66, h * .20, C("#40513a", 170)),
+                                    (.78, h * .26, C("#263528", 215)),
+                                    (.94, h * .34, C("#141e17", 250))):
+            _ridge(p, rng, w, h, base, height, color, max(35, w * .06))
+        for _ in range(max(24, int(w * h / 18000))):
+            x, y = rng.uniform(0, w), rng.uniform(h * .24, h * .88)
+            _glow(p, x, y, rng.uniform(2, 8), rng.choice(("#e6c46e", "#9cb276", "#f2df9c")), rng.randint(25, 100))
+
+    def frame(self, p, r, k):
+        body = r.adjusted(1.5, 1.5, -1.5, -1.5)
+        cut = min(12.0, body.height() * .16, body.width() * .08)
+        gold = "#e0bd69" if k.hover else "#927b45"
+        steel = "#d8e0de" if k.hover else "#89989a"
+        green = "#9aac70" if k.hover else "#58694a"
+        gradient = QLinearGradient(body.topLeft(), body.bottomRight())
+        gradient.setColorAt(0, C("#20251a", 245))
+        gradient.setColorAt(1, C("#11150f", 245))
+        _fill(p, chamfer(body, cut), gradient, QPen(C(steel, 235 if k.hover else 145), 1.7 if k.hover else 1.2))
+        inset = body.adjusted(5, 5, -5, -5)
+        _fill(p, chamfer(inset, max(2, cut - 3)), Qt.BrushStyle.NoBrush, QPen(C(gold, 210 if k.hover else 130), 1.0))
+        inner = inset.adjusted(3, 3, -3, -3)
+        _fill(p, chamfer(inner, max(1, cut - 5)), Qt.BrushStyle.NoBrush, QPen(C(green, 175 if k.hover else 100), 0.8))
+        # Etched corner brackets and a small compass-like crest echo expedition plate work.
+        arm = min(13.0, body.width() * .12, body.height() * .24)
+        for x, y, sx, sy in ((body.left() + 8, body.top() + 8, 1, 1),
+                             (body.right() - 8, body.top() + 8, -1, 1),
+                             (body.left() + 8, body.bottom() - 8, 1, -1),
+                             (body.right() - 8, body.bottom() - 8, -1, -1)):
+            _line(p, C(steel, 225 if k.hover else 155), 1.5, x, y + sy * arm, x, y)
+            _line(p, C(steel, 225 if k.hover else 155), 1.5, x, y, x + sx * arm, y)
+            _fill(p, _polygon([(x, y - 2.4), (x + 2.4, y), (x, y + 2.4), (x - 2.4, y)]), C(gold, 220))
+        mid = body.center().x()
+        _fill(p, _polygon([(mid, body.top() - 1), (mid + 5, body.top() + 4), (mid, body.top() + 9),
+                           (mid - 5, body.top() + 4)]), C("#d5b366", 210 if k.hover else 140))
+        if k.kind == "panel":
+            _line(p, C(green, 170), 1, body.left() + 26, body.top() + 4, mid - 12, body.top() + 4)
+            _line(p, C(green, 170), 1, mid + 12, body.top() + 4, body.right() - 26, body.top() + 4)
+        if k.hover:
+            phase = time.monotonic() * 22
+            rng = random.Random(k.index * 67 + 13)
+            for n in range(5):
+                x = body.left() + ((phase * (1 if n % 2 else -1) + n * 37) % max(1, body.width()))
+                y = body.bottom() - ((phase * .7 + n * 29) % max(1, body.height()))
+                size = rng.uniform(1.2, 2.5)
+                _glow(p, x, y, size * 2.5, "#e4c675", 85)
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(C("#f0d892", 210))
+                p.drawEllipse(QPointF(x, y), size, size)
+
+    def qss(self, t):
+        button = art_file("new-world-button", "svg").replace("\\", "/")
+        bars = art_file("new-world-bar", "svg").replace("\\", "/")
+        return f"""
+QPushButton#primary, QPushButton#get, QPushButton#update {{
+  color: #f1eee2; font-family: "Cinzel", "Noto Serif", serif; font-weight: 700; letter-spacing: 1px;
+  border: none; border-image: url("{button}") 20 52 20 52 stretch stretch; padding: 8px 34px;
+}}
+QPushButton#primary:hover, QPushButton#get:hover, QPushButton#update:hover {{ color: #fff6d8; }}
+QToolButton#getarrow {{ color: #f1eee2; border: none; border-image: url("{button}") 20 52 20 52 stretch stretch; padding: 4px 9px; }}
+QLabel#step {{ color: #dfc47d; letter-spacing: 2px; }}
+QLineEdit#search {{ border: 1px solid #98a5a9; border-left: 4px solid #d5b66e; }}
+QFrame#boxed {{ border: 1px solid #796a43; border-left: 4px solid #71844e; }}
+QFrame#header {{ background: #141811 url("{bars}") repeat; border-bottom: 2px solid #877342; }}
+QFrame#rule {{ background: #141811 url("{bars}") repeat-x center; border: none; min-height: 3px; }}
+QPushButton#view:checked, QPushButton#side:checked {{ background: #536a70; border: 1px solid #b5c2c1; color: #fff6df; }}
 """
 
 
@@ -1146,7 +1227,7 @@ class LofiKohana(Skin):
         _line(p, C(k.primary, 170), 1.3, body.left() + 18, body.top() + 3, body.right() - 18, body.top() + 3)
 
 
-SKINS = {"cyberpunk": Cyberpunk(), "witcher": Witcher(), "hob": Hob(), "it-takes-two": ItTakesTwo(), "plast": Plast(),
+SKINS = {"cyberpunk": Cyberpunk(), "witcher": Witcher(), "hob": Hob(), "new-world": NewWorld(), "it-takes-two": ItTakesTwo(), "plast": Plast(),
          "linkin-park": LinkinPark(), "arch": Arch(), "sunshine-os": SunshineOS(), "endeavouros": EndeavourOS(),
          "minecraft": Minecraft(), "valheim": Valheim(), "outward": Outward(), "abstract-flower": AbstractFlower(),
          "space-nebula": SpaceNebula(), "desert": Desert(), "desert-duality": DesertDuality(), "lofi-kohana": LofiKohana()}

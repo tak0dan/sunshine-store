@@ -84,6 +84,7 @@ class FrontEnd(unittest.TestCase):
             hi, lo = sorted((lum(a), lum(b)), reverse=True)
             return (hi + 0.05) / (lo + 0.05)
         self.assertEqual(set(skins.SKINS), set(prefs.SKIN_IDS))
+        self.assertTrue(os.path.isfile(os.path.join(ROOT, "src", "art", "new-world.jpg")))
         for w in themes_extra.WORLDS:
             for ground in (w["bg"], w["surface"]):
                 self.assertGreaterEqual(contrast(w["secondary"], ground), 7.0, (w["id"], "text"))
