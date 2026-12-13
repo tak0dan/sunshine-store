@@ -62,7 +62,12 @@ class UiLive(unittest.TestCase):
         self.addCleanup(setattr, A.bk, "CONFIG_PATH", real)
         # the made-up catalogue is Arch's, whatever system runs the tests
         A.bk.save_config({"sources": ["aur", "pacman", "flatpak"], "hierarchy": ["aur", "pacman", "flatpak"]})
-        self.store = A.Store()
+        # A fresh fixture catalogue can still be marked stale by identity
+        # metadata. Let the test drive generation changes explicitly instead
+        # of starting the store's delayed real-source refresh during a search.
+        with mock.patch.object(A.index, "due", return_value=False), \
+             mock.patch.object(A.index, "maintenance_pending", return_value=False):
+            self.store = A.Store()
         self.store.show()
         self.addCleanup(self.store.close)
 
