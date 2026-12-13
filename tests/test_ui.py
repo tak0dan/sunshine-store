@@ -56,6 +56,15 @@ class UiLive(unittest.TestCase):
         T.index.refresh(lambda m: None, source_list=self.srcs, enrich=False)
         import app as A
         self.A = A
+        # The catalogue is deliberately an Arch fixture on every runner; do
+        # not let Ubuntu/macOS source detection hide its pacman/AUR rows.
+        old_sources, old_order, old_refresh = A.bk.SOURCES, A.bk.DEFAULT_ORDER, A.bk.refresh_sources
+        A.bk.SOURCES = ("pacman", "aur", "flatpak")
+        A.bk.DEFAULT_ORDER = A.bk.SOURCES
+        A.bk.refresh_sources = lambda _cfg: None
+        self.addCleanup(setattr, A.bk, "SOURCES", old_sources)
+        self.addCleanup(setattr, A.bk, "DEFAULT_ORDER", old_order)
+        self.addCleanup(setattr, A.bk, "refresh_sources", old_refresh)
         # the config path is read once at import: point it at this test's own folder
         real = A.bk.CONFIG_PATH
         A.bk.CONFIG_PATH = os.path.join(cfg, "sunshine-store", "config.json")
