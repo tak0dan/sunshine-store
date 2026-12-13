@@ -172,7 +172,7 @@ footer{margin:70px 0 0;padding:26px 0 40px;border-top:1px solid var(--line);colo
 <body>
 <header class="top"><div class="wrap">
   <div class="logo"><img src="img/icon.png" alt="">Sunshine Store</div>
-  <a class="l" href="#try">Try it</a><a class="l" href="#worlds">Worlds</a><a class="l" href="#whats-new">New in 0.12.3</a><a class="l" href="#features">Features</a>
+  <a class="l" href="#try">Try it</a><a class="l" href="#worlds">Worlds</a><a class="l" href="#whats-new">What's new</a><a class="l" href="#features">Features</a>
   <a class="l" href="https://github.com/tak0dan/sunshine-store">GitHub</a>
   <button class="get" data-get>Get</button>
 </div></header>
@@ -180,21 +180,21 @@ footer{margin:70px 0 0;padding:26px 0 40px;border-top:1px solid var(--line);colo
 <main class="wrap">
 <section class="hero">
   <h1>Every package source.<br><em>One store.</em></h1>
-  <p>Find and manage software across Linux and Windows package sources from one place. Browse in a fast desktop app or a keyboard-first terminal, then shape the store with a world theme and layout that feels like yours.</p>
+  <p>Search your Linux or Windows software sources in one place. Install from the desktop app or terminal, review the queue, and keep your apps up to date.</p>
   <p><button class="get big" data-get>Get Sunshine Store</button></p>
   <div class="chips"><span class="chip">pacman + AUR</span><span class="chip">apt</span><span class="chip">dnf</span><span class="chip">zypper</span><span class="chip">Flatpak</span><span class="chip">AppImage</span><span class="chip">Snap</span><span class="chip">winget</span><span class="chip">Microsoft Store</span><span class="chip">npm</span><span class="chip">pnpm</span><span class="chip">PyPI</span></div>
   <p class="note" id="version"></p>
 </section>
 
 <section class="release" id="whats-new" aria-labelledby="release-title">
-  <div><div class="metrics"><span class="metric"><b>0.12.3</b> · latest release</span><span class="metric">46 palettes</span><span class="metric">17 illustrated worlds</span><span class="metric">8 layouts</span></div>
-    <h2 id="release-title">Your world, across every layout</h2>
-    <p>World themes now carry their own card frames and hover details into the Gaming dashboard. App icons keep crisp pixels while theme accents stay bright and readable. The Store terminal now gives package tools a real controlling terminal for password prompts.</p></div>
-  <ul><li>Witcher icons use bright gilt against a dark ground</li><li>Animated world details appear as you hover apps and theme previews</li><li>Gaming layout cards use the selected world's own frames and colors</li><li>Queued installs remain reviewed together before they run</li></ul>
+  <div><div class="metrics"><span class="metric"><b>0.12.15</b> · latest release</span><span class="metric">47 themes</span><span class="metric">18 illustrated worlds</span><span class="metric">8 layouts</span></div>
+    <h2 id="release-title">Recent changes</h2>
+    <p>Sunshine Store 0.12.15 uses UNI 0.8.7. The Store and UNI share source settings, and newly installed package managers appear in Sources.</p></div>
+  <ul><li>Choose how to handle files owned by another package during install</li><li>The home page has category and popular app sections</li><li>Read project headlines and full articles in All News</li><li>Review AUR build files before approving a build</li></ul>
 </section>
 
 <h2 id="try">Try the looks</h2>
-<p class="sub">Pick a layout, a palette and how round the corners are. World themes show screenshots from the actual store; other palettes use an interactive layout preview.</p>
+<p class="sub">Pick a layout, theme and corner radius. World previews use Store screenshots; New World uses its supplied artwork.</p>
 <div class="controls">
   <div class="control"><span>Layout</span><div class="control" id="layout-buttons"></div></div>
   <div class="control"><span>Theme</span><div class="control" id="theme-buttons"></div></div>
@@ -207,7 +207,7 @@ footer{margin:70px 0 0;padding:26px 0 40px;border-top:1px solid var(--line);colo
 </div></div>
 
 <h2 id="worlds">Choose a world</h2>
-<p class="sub">Seventeen illustrated themes, each with its own artwork, colors, card shapes and typography. Try any one in the live preview, then pair it with the layout you prefer.</p>
+<p class="sub">Eighteen illustrated themes, each with its own artwork, colors, card shapes and typography. Try any one in the preview, then pair it with a layout.</p>
 <div class="gallery" id="world-gallery"></div>
 
 <h2 id="layouts">Make the layout yours</h2>
@@ -225,7 +225,7 @@ footer{margin:70px 0 0;padding:26px 0 40px;border-top:1px solid var(--line);colo
 <h2 id="features">What is inside</h2>
 <div class="features">
   <div class="feat"><h3>A queue that batches</h3><p>Collect installs and removals and apply them together. On Arch, everything that needs root goes into one privileged call. Your password is never stored.</p></div>
-  <div class="feat"><h3>Built on UNI</h3><p>The engine is UNI, a package manager of its own with a command line and a terminal store. Sunshine Store is its graphical front end, and installing it installs UNI first.</p></div>
+  <div class="feat"><h3>Built on UNI</h3><p>UNI handles package search, sources, queues and system changes. The Store, <code>uni</code> and <code>sunstore</code> use the same source settings; the Store also provides the desktop interface.</p></div>
   <div class="feat"><h3>More than desktop apps</h3><p>Search and manage npm, pnpm and Python packages when their native tools are available. npm and pnpm use dedicated user prefixes; Python packages each get an isolated virtual environment.</p></div>
   <div class="feat"><h3>One queue, clear commands</h3><p>Collect installs and removals, review the commands the store will run, then apply the batch. Privileged work is grouped where the package source allows it.</p></div>
   <div class="feat"><h3>Widgets</h3><p>Switch KDE Plasma widgets, Xfce panel plugins and GNOME extensions, set up widget programs on Windows, and run Windfall or Conky on any Linux desktop.</p></div>
@@ -233,7 +233,7 @@ footer{margin:70px 0 0;padding:26px 0 40px;border-top:1px solid var(--line);colo
   <div class="feat"><h3>Categories</h3><p id="cat-count"></p></div>
   <div class="feat"><h3>Add-ons</h3><p id="addon-list"></p></div>
   <div class="feat"><h3>Profiles</h3><p>Save your settings, themes and app list, export them, and set up the next computer. Loading a profile only queues apps; you decide what installs.</p></div>
-  <div class="feat"><h3>Make it yours</h3><p>Pick from 46 palettes and 17 illustrated worlds, then pair your theme with one of eight layouts. Import or export themes, tune corner roundness and transparency, and set your source order.</p></div>
+  <div class="feat"><h3>Make it yours</h3><p>Pick from 47 themes, including 18 illustrated worlds, and pair one with any of eight layouts. Import or export themes, tune corner roundness and transparency, and set your source order.</p></div>
 </div>
 <div class="gallery" style="margin-top:18px">
   <figure><img loading="lazy" src="img/store-addons.webp" alt="The add-ons page"><figcaption>Add-ons</figcaption></figure>
@@ -244,6 +244,7 @@ footer{margin:70px 0 0;padding:26px 0 40px;border-top:1px solid var(--line);colo
 
 <footer>
   <p>Sunshine Store is free software under the <a href="https://github.com/tak0dan/sunshine-store/blob/main/LICENSE">GPL-3.0-or-later</a>.
+  Read the <a href="https://github.com/tak0dan/sunshine-store#readme">installation and feature guide</a> or the <a href="https://github.com/tak0dan/UNI-pkg-manager#readme">UNI documentation</a>.
   Images and graphics are not under the GPL: <a href="https://github.com/tak0dan/sunshine-store/blob/main/src/art/NOTICE">SunshineOS Image License</a>.
   Built on <a href="https://github.com/tak0dan/UNI-pkg-manager">UNI</a>. Also from the same makers:
   <a href="https://tak0dan.github.io/sunshineos-site/">Sunshine OS</a>.</p>
@@ -309,7 +310,7 @@ function renderChrome(L){
 }
 function setLayout(id){layout=id;var L=S.layouts.filter(function(l){return l.id===id})[0];$("win").dataset.layout=id;renderChrome(L);renderPage(L);
   var currentTheme=S.themes.filter(function(t){return t.id===theme})[0];
-  $("about").textContent=L.label+": "+L.about+(currentTheme.skin?" The world preview shows the actual store screenshot in its Modern layout.":"");save("layout",id);
+  $("about").textContent=L.label+": "+L.about+(currentTheme.skin?(currentTheme.skin==="new-world"?" The preview shows the supplied New World artwork.":" The world preview shows the actual store screenshot in its Modern layout."):"");save("layout",id);
   Array.prototype.forEach.call($("layout-buttons").children,function(b){var on=b.dataset.id===id;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)})}
 function setTheme(id){theme=id;var t=S.themes.filter(function(x){return x.id===id})[0],r=document.documentElement.style;
   r.setProperty("--bg",t.bg);r.setProperty("--surface",t.surface);r.setProperty("--primary",t.primary);r.setProperty("--text",t.secondary);r.setProperty("--accent",t.accent);
@@ -317,7 +318,7 @@ function setTheme(id){theme=id;var t=S.themes.filter(function(x){return x.id===i
   if(t.skin){actual.src="img/world-"+t.skin+".webp";actual.alt="Sunshine Store using the "+t.label+" world theme";actual.hidden=false;win.style.display="none"}
   else{actual.hidden=true;win.style.display=""}
   var currentLayout=S.layouts.filter(function(l){return l.id===layout})[0];
-  $("about").textContent=currentLayout.label+": "+currentLayout.about+(t.skin?" The world preview shows the actual store screenshot in its Modern layout.":"");
+  $("about").textContent=currentLayout.label+": "+currentLayout.about+(t.skin?(t.skin==="new-world"?" The preview shows the supplied New World artwork.":" The world preview shows the actual store screenshot in its Modern layout."):"");
   if(t.skin){win.dataset.skin=t.skin;win.style.setProperty("--art","url('img/bg-"+t.skin+".webp')")}else{delete win.dataset.skin;win.style.removeProperty("--art")}
   if(t.skin&&window.setRadius)window.setRadius(t.radius);
   Array.prototype.forEach.call($("theme-buttons").children,function(b){var on=b.dataset.id===id;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)})}
@@ -355,7 +356,8 @@ var GET={
  "Terminal only":[["Installing the store (see your system's tab) also installs the terminal interface","sunshine-store-tui"],
    ["It is part of UNI, so this works too","uni store"]],
  "Just UNI":[["Windows (PowerShell): the package manager without the store","irm https://raw.githubusercontent.com/tak0dan/UNI-pkg-manager/main/install.ps1 | iex"],
-   ["Arch Linux","git clone https://github.com/tak0dan/UNI-pkg-manager\ncd UNI-pkg-manager\nmakepkg -si"],["Other Linux","pipx install git+https://github.com/tak0dan/UNI-pkg-manager.git"],["Its menu","sunstore options"]],
+   ["Arch Linux","git clone https://github.com/tak0dan/UNI-pkg-manager && cd UNI-pkg-manager && makepkg -si"],
+   ["Debian, Ubuntu, Fedora and openSUSE","curl -fsSL https://raw.githubusercontent.com/tak0dan/UNI-pkg-manager/main/install.sh | sh"],["Its menu","sunstore options"]],
  "From source":[["UNI first, then the store","git clone https://github.com/tak0dan/UNI-pkg-manager\ncd UNI-pkg-manager && makepkg -si && cd ..\ngit clone https://github.com/tak0dan/sunshine-store\ncd sunshine-store && sudo make install"]]
 };
 function showOs(name){var box=$("steps");box.textContent="";GET[name].forEach(function(s){box.appendChild(el("p","note",s[0]));var c=el("div","cmd"),pre=el("pre",null,s[1]),b=el("button",null,"Copy");b.type="button";

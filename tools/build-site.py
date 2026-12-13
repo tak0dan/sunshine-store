@@ -61,6 +61,10 @@ def main() -> int:
     os.makedirs(out, exist_ok=True)
     for name in SHOTS:
         source = os.path.join(ROOT, "screenshots", name + ".png")
+        if not os.path.exists(source) and name.startswith("world-"):
+            artwork = os.path.join(ROOT, "src", "art", name.removeprefix("world-") + ".jpg")
+            if os.path.exists(artwork):
+                source = artwork
         if not os.path.exists(source):
             print("missing screenshot:", name)
             return 1

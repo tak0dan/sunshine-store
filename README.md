@@ -43,11 +43,11 @@ Pick one in *Settings → Layout*; every layout works with every theme.
 | ![Compact](screenshots/layout-compact.png) | ![Dock](screenshots/layout-dock.png) |
 
 ## Worlds
-Seventeen themes with their own background art, card shapes, buttons and heading fonts, under *Settings → Worlds*. They work
-with every layout. Eleven show supplied wallpapers (`src/art/`): Cyberpunk 2077, It Takes Two, Outward, Valheim, Arch
-Linux, **Lofi Kohana**, Abstract Flower, Sunshine OS, Space Nebula and the two deserts. The other six draw their
+Eighteen themes with their own background art, card shapes, buttons and heading fonts, under *Settings → Worlds*. They work
+with every layout. Twelve use supplied artwork (`src/art/`): Cyberpunk 2077, New World: Aeternum, It Takes Two, Outward,
+Valheim, Arch Linux, **Lofi Kohana**, Abstract Flower, Sunshine OS, Space Nebula and the two deserts. The other six draw their
 backgrounds in code (`src/skins.py`). The Cyberpunk 2077, It Takes Two, Outward and Valheim wallpapers depict characters,
-vehicles or scenes of those games. The It Takes Two, Outward, Valheim and Lofi Kohana pictures are AI-generated. Game themes are unofficial fan styling; all trademarks belong to their owners. Nicer
+vehicles or scenes of those games. The New World, It Takes Two, Outward, Valheim and Lofi Kohana artwork is AI-generated. Game themes are unofficial fan styling; all trademarks belong to their owners. Nicer
 fonts are used when installed (for example Rajdhani, Cinzel, Monocraft, Oswald, IM Fell English); otherwise a similar
 installed font is used.
 
@@ -56,14 +56,16 @@ installed font is used.
 | ![Cyberpunk](screenshots/world-cyberpunk.png) | ![Monster Hunter's Journal](screenshots/world-witcher.png) |
 | **Hob: The Old World** | **It Takes Two** |
 | ![Hob: The Old World](screenshots/world-hob.png) | ![It Takes Two](screenshots/world-it-takes-two.png) |
-| **Scout Camp** (Plast) | **Hybrid Noise** (Linkin Park) |
-| ![Scout Camp](screenshots/world-plast.png) | ![Hybrid Noise](screenshots/world-linkin-park.png) |
-| **Arch Linux** | **Sunshine OS** |
-| ![Arch](screenshots/world-arch.png) | ![Sunshine OS](screenshots/world-sunshine-os.png) |
-| **EndeavourOS** | **Minecraft** |
-| ![EndeavourOS](screenshots/world-endeavouros.png) | ![Minecraft](screenshots/world-minecraft.png) |
-| **Valheim** | **Outward** |
-| ![Valheim](screenshots/world-valheim.png) | ![Outward](screenshots/world-outward.png) |
+| **New World: Aeternum** | **Scout Camp** (Plast) |
+| ![New World: Aeternum artwork](src/art/new-world.jpg) | ![Scout Camp](screenshots/world-plast.png) |
+| **Hybrid Noise** (Linkin Park) | **Arch Linux** |
+| ![Hybrid Noise](screenshots/world-linkin-park.png) | ![Arch](screenshots/world-arch.png) |
+| **Sunshine OS** | **EndeavourOS** |
+| ![Sunshine OS](screenshots/world-sunshine-os.png) | ![EndeavourOS](screenshots/world-endeavouros.png) |
+| **Minecraft** | **Valheim** |
+| ![Minecraft](screenshots/world-minecraft.png) | ![Valheim](screenshots/world-valheim.png) |
+| **Outward** | |
+| ![Outward](screenshots/world-outward.png) | |
 
 | **Abstract Flower** | **Space Nebula · Rosé Pine Moon** |
 |---|---|
@@ -84,6 +86,15 @@ On Arch the package brings `python-textual` with it.
 | An app | Add-ons |
 |---|---|
 | ![Terminal: app details](screenshots/tui-detail.png) | ![Terminal: add-ons](screenshots/tui-addons.png) |
+
+## New in 0.12.10–0.12.15
+- **UNI 0.8.7.** Store 0.12.15 uses UNI 0.8.7 and shares its source settings with the `uni` and `sunstore` commands.
+- **Install conflict choices.** When a file is already owned by another package, choose how to resolve the conflict before the install continues.
+- **More on the home page.** Browse category sections and popular Flathub and AppImage apps. *All News* opens headlines and full articles from supported project feeds.
+- **New World: Aeternum theme.** Added to the illustrated worlds in *Settings → Worlds*.
+
+## New in 0.12.4
+- **Review AUR build files.** Sunshine Store shows the recipe files and maintainer information before an AUR package is built and installed.
 
 ## New in 0.12.2
 - **Sharper theme icons.** App icons and navigation symbols use two flat theme colours; Cyberpunk uses near-black and hazard yellow.
