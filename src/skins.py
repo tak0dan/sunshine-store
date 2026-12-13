@@ -1310,7 +1310,7 @@ def framed_icon(picture: QPixmap, size: int, theme: dict, radius: float = 8) -> 
     return pm
 
 
-def emoji_pixmap(emoji: str, size: int, theme: dict) -> QPixmap:
+def emoji_pixmap(emoji: str, size: int, theme: dict, style: bool = True) -> QPixmap:
     """An emoji drawn once and coloured like the world's other icons (no frame: it sits in a tile)."""
     pm = QPixmap(size * 2, size * 2)
     pm.fill(Qt.GlobalColor.transparent)
@@ -1323,12 +1323,12 @@ def emoji_pixmap(emoji: str, size: int, theme: dict) -> QPixmap:
     p.end()
     glyph, highlight, _ = icon_colors(theme)
     image = pm.toImage()
-    if glyph and highlight:
+    if style and glyph and highlight:
         image = tritone(image, *icon_transform_colors(theme))
     return QPixmap.fromImage(image)
 
 
-def symbol_pixmap(symbol: str, size: int, theme: dict) -> QPixmap:
+def symbol_pixmap(symbol: str, size: int, theme: dict, style: bool = True) -> QPixmap:
     """Draw simple monochrome navigation symbols, then apply the theme's high-contrast palette."""
     pm = QPixmap(size * 2, size * 2)
     pm.fill(Qt.GlobalColor.transparent)
@@ -1337,12 +1337,12 @@ def symbol_pixmap(symbol: str, size: int, theme: dict) -> QPixmap:
     font.setFamilies(["DejaVu Sans", "Noto Sans Symbols 2", "Segoe UI Symbol"])
     font.setPixelSize(round(size * 1.5))
     p.setFont(font)
-    p.setPen(Qt.GlobalColor.white)
+    p.setPen(QColor(theme.get("primary", "#ffffff") if style else theme.get("secondary", "#ffffff")))
     p.drawText(pm.rect(), Qt.AlignmentFlag.AlignCenter, symbol)
     p.end()
     shadow, highlight, _ = icon_colors(theme)
     image = pm.toImage()
-    if shadow and highlight:
+    if style and shadow and highlight:
         image = tritone(image, *icon_transform_colors(theme))
     return QPixmap.fromImage(image)
 

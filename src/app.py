@@ -53,7 +53,7 @@ SERIF = '"Cormorant Garamond","Noto Serif","DejaVu Serif",Georgia,serif'
 SANS = '"Inter","Noto Sans","DejaVu Sans",sans-serif'
 SRC_NAME = {"msstore": "MS Store", "winget": "winget", "addon": "KDE Store", "aur": "AUR", "pacman": "Pacman", "apt": "APT", "dnf": "DNF", "zypper": "Zypper", "xbps": "XBPS", "pkg": "Termux", "flatpak": "Flatpak", "appimage": "AppImage", "snap": "Snap", "wine": "Wine / Proton", "brew": "Homebrew", "npm": "npm", "pnpm": "pnpm", "pip": "PyPI / pip"}
 SRC_KIND = {"msstore": "Microsoft Store app", "winget": "Windows app", "aur": "AUR package", "pacman": "Arch package", "apt": "Debian package", "dnf": "RPM package", "zypper": "openSUSE package", "xbps": "Void package", "pkg": "Termux package", "flatpak": "Flatpak app", "appimage": "AppImage", "snap": "Snap", "wine": "Windows app", "brew": "Homebrew package", "npm": "npm package", "pnpm": "pnpm package", "pip": "Python package (isolated environment)"}
-VERSION = "0.12.15"
+VERSION = "0.12.16"
 # the distribution's own manager on this computer ("" on Windows), and every kind there is
 NATIVE = system.native()
 NATIVE_SOURCES = system.NATIVE_SOURCES
@@ -103,6 +103,7 @@ def qcolor(c: str, alpha: int = 255) -> QColor:
 
 RADIUS, WINDOW_ALPHA = prefs.DEFAULT_RADIUS, 1.0
 SKIN_THEME: dict = {}              # the current theme when it has a skin, else empty
+STYLE_ICONS = True
 
 
 def skin_look(**kw) -> "skins.Look":
@@ -135,6 +136,11 @@ def set_shape(cfg: dict, theme: dict) -> None:
     # (older UNI releases gave some worlds an opacity of their own).
     own = 100 if theme.get("skin") else theme.get("opacity", 100)
     WINDOW_ALPHA = max(40, chosen or own) / 100
+
+
+def set_icon_styling(enabled: bool) -> None:
+    global STYLE_ICONS
+    STYLE_ICONS = bool(enabled)
 
 
 def all_themes(cfg: dict) -> list:
@@ -552,6 +558,7 @@ class IconLabel(QLabel):
         self.px = size
         self._hovered = False
         self._rendered_icon = QPixmap()
+        self._source_icon = QPixmap()
         self.setFixedSize(size, size)
         self.setScaledContents(False)
 
@@ -635,7 +642,14 @@ class IconLabel(QLabel):
     def _apply(self, pm: QPixmap):
         if pm.isNull():
             return
-        if SKIN_THEME:                               # a world draws its icons its own way (see skins.framed_icon)
+        self._source_icon = pm
+        self.refresh_icon()
+
+    def refresh_icon(self):
+        if self._source_icon.isNull():
+            return
+        pm = self._source_icon
+        if SKIN_THEME and STYLE_ICONS:
             self._rendered_icon = skins.framed_icon(pm, self.px, SKIN_THEME, R(8))
             self.setPixmap(self._rendered_icon)
             return
@@ -1732,6 +1746,7 @@ class CategoryTile(QPushButton):
         super().__init__(f"{emoji}  {label}".replace("&", "&&"))   # a lone & is a Qt shortcut mark
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFixedHeight(76)
+        self.emoji = emoji
         base = TILE_COLORS.get(iid, "#68737d")
         self.index = list(TILE_COLORS).index(iid) if iid in TILE_COLORS else 0
         self.skinned, self.item = bool(SKIN_THEME), None
@@ -1747,7 +1762,7 @@ class CategoryTile(QPushButton):
             room = "padding-left: 84px; text-align: left;" if self.item is not None else ""
             if self.item is None and emoji:              # the emoji becomes an icon coloured like the world's others
                 self.setText("  " + label.replace("&", "&&"))
-                self.setIcon(QIcon(skins.emoji_pixmap(emoji, 22, SKIN_THEME)))
+                self.setIcon(QIcon(skins.emoji_pixmap(emoji, 22, SKIN_THEME, STYLE_ICONS)))
                 self.setIconSize(QSize(22, 22))
                 self._sunstore_base_icon_size = QSize(22, 22)
             self.setStyleSheet(f"QPushButton {{ border: none; background: transparent; color: {ink}; font-size: 14px; font-weight: 700; {room} }}")
@@ -1756,6 +1771,10 @@ class CategoryTile(QPushButton):
             f"QPushButton {{ border: none; border-radius: 14px; color: white; font-size: 15px; font-weight: 700;"
             f" background: qlineargradient(x1:0,y1:0,x2:1,y2:1, stop:0 {mix(base, '#ffffff', 0.10)}, stop:1 {mix(base, '#000000', 0.30)}); }}"
             f"QPushButton:hover {{ background: {base}; }}"))
+
+    def refresh_icon(self):
+        if self.skinned and self.item is None and self.emoji:
+            self.setIcon(QIcon(skins.emoji_pixmap(self.emoji, 22, SKIN_THEME, STYLE_ICONS)))
 
 
     def paintEvent(self, e):
@@ -2915,6 +2934,8 @@ class Settings(QWidget):
         self.radius, self.radius_text = self.slider(-1, prefs.MAX_RADIUS, prefs.get(self.store.cfg, "radius"),
                                                     lambda n: "as the theme says" if n < 0 else "square" if n == 0 else f"{n} px", "radius")
         self.line(v, self.radius, self.radius_text)
+        self.check(v, "style_icons", "Style app and navigation icons to match the theme",
+                   self.store.set_icon_styling)
         v.addWidget(lbl("Window opacity", "h3"))
         value = prefs.get(self.store.cfg, "opacity")
         self.opacity, self.opacity_text = self.slider(35, 100, value or 35,
@@ -3454,6 +3475,7 @@ class Store(QWidget):
             self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.resize(1240, 800)
         self.cfg = bk.load_config()
+        set_icon_styling(prefs.get(self.cfg, "style_icons"))
         bk.refresh_sources(self.cfg)
         self.order = bk.source_order(self.cfg)
         self.procs, self._results, self._query = [], [], ""
@@ -3836,7 +3858,7 @@ class Store(QWidget):
         for key, emoji, label in self.views:
             count = f"  {self.update_count}" if key == "updates" and self.update_count else ""
             if themed and mode in ("side", "rail", "bottom"):
-                self.nav[key].setIcon(QIcon(skins.symbol_pixmap(emoji, 22, SKIN_THEME)))
+                self.nav[key].setIcon(QIcon(skins.symbol_pixmap(emoji, 22, SKIN_THEME, STYLE_ICONS)))
                 self.nav[key].setIconSize(QSize(22, 22))
                 self.nav[key]._sunstore_base_icon_size = QSize(22, 22)
                 text = {"top": label + count, "side": f"{label}{count}", "rail": "",
@@ -3849,10 +3871,10 @@ class Store(QWidget):
             self.nav[key].setText(text.replace("&", "&&"))
             self.nav[key].setToolTip(label + count if mode == "rail" else "")
         if themed:
-            self.search_btn.setIcon(QIcon(skins.symbol_pixmap("⌕", 20, SKIN_THEME)))
+            self.search_btn.setIcon(QIcon(skins.symbol_pixmap("⌕", 20, SKIN_THEME, STYLE_ICONS)))
             self.search_btn.setText("")
             self.search_btn._sunstore_base_icon_size = QSize(20, 20)
-            self.nav["settings"].setIcon(QIcon(skins.symbol_pixmap("⚙︎", 20, SKIN_THEME)))
+            self.nav["settings"].setIcon(QIcon(skins.symbol_pixmap("⚙︎", 20, SKIN_THEME, STYLE_ICONS)))
             self.nav["settings"].setText("Settings" if mode == "side" else "")
             self.nav["settings"]._sunstore_base_icon_size = QSize(20, 20)
         else:
@@ -3919,19 +3941,33 @@ class Store(QWidget):
         apply_theme(theme)
         set_shape(self.cfg, theme)
         set_layout(self.cfg)
+        set_icon_styling(prefs.get(self.cfg, "style_icons"))
         if bk.WINDOWS:
             self.setWindowOpacity(WINDOW_ALPHA)
         QApplication.instance().setStyleSheet(build_qss())
         if hasattr(self, "nav"):
             self.label_nav()
+        for icon in self.findChildren(IconLabel):
+            icon.refresh_icon()
+        for tile in self.findChildren(CategoryTile):
+            tile.refresh_icon()
         self.term.retheme()
         self.fill_legend()
         self.update()
+
+    def set_icon_styling(self, enabled: bool):
+        set_icon_styling(enabled)
+        for icon in self.findChildren(IconLabel):
+            icon.refresh_icon()
+        for tile in self.findChildren(CategoryTile):
+            tile.refresh_icon()
+        self.label_nav()
 
     def apply_settings(self):
         """After settings changed in bulk (profile, reset, advanced editor)."""
         self.order = bk.source_order(self.cfg)
         self._src_on = set(prefs.get(self.cfg, "sources")) or set(bk.SOURCES)
+        set_icon_styling(prefs.get(self.cfg, "style_icons"))
         icon_service().download = prefs.get(self.cfg, "fetch_icons")
         icon_service().known.clear()
         bk.save_config(self.cfg)
