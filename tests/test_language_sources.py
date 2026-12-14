@@ -37,7 +37,7 @@ class LanguageSources(unittest.TestCase):
                 self.assertNotIn("sudo", plan[0].argv)
                 self.assertNotIn("pkexec", plan[0].argv)
 
-    def test_existing_brew_backend_preserves_formula_and_cask_actions(self):
+    def test_existing_brew_backend_preserves_cask_action(self):
         formula = actions.change_for(Pkg(name="ripgrep", source="brew", repo="Homebrew formula"))
         cask = actions.change_for(Pkg(name="visual-studio-code", source="brew", repo="Homebrew cask"))
         self.assertEqual(formula.ref, "ripgrep")

@@ -3,7 +3,7 @@
 An app store for **Arch, Debian, Fedora and openSUSE** based Linux (and for Windows), built on the
 [UNI package manager](https://github.com/tak0dan/UNI-pkg-manager). One search covers **your distribution's
 repositories** (pacman, apt, dnf or zypper), the **AUR** on Arch, **Flatpak**, **AppImage** and **Snap**, and the same app from several places is shown as one card.
-Built for [Sunshine OS](https://github.com/tak0dan).
+Built for [SunshineOS](https://github.com/tak0dan/SunshineOS), where the Store is the graphical place to browse and manage apps across the selectable Suns. It also works independently on supported Linux distributions and Windows.
 
 ![Home](screenshots/store-home.png)
 
