@@ -13,6 +13,10 @@
 - [ ] Run `install.ps1` on a real Windows 10/11 VM: fresh install, update-in-place, non-ASCII user profile, Start menu shortcut, and uninstall. Headless tests do not replace this check.
 - [ ] Reconcile `TODO.md` with the actual Windows installer test results after the VM run.
 
+## Checked 2026-12-16
+- [x] CI `Windows install stress` for v0.12.16 (run 49181647271) passes, `nonascii` included, in Windows PowerShell and pwsh on the hosted runner. A desktop Windows VM run is still open.
+- [x] Branch work/132-store-uni: queue steps are double checked with an undo script when UNI has `uni.checked`; the Microsoft Store row says why it does not work. Needs a UNI release, then `tools/release.py` raises the minimum.
+
 ## Backlog
 
 - [ ] Revisit the mobile interface and touchpad gestures after the Windows installer checks.

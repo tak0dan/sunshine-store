@@ -36,6 +36,10 @@ from PyQt6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QGridLa
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import engine  # noqa: E402,F401  (finds UNI; everything below the window comes from it)
+try:
+    from uni import checked, msstore  # noqa: E402  (checks, undo script, Store probe; UNI releases after 0.8.8)
+except ImportError:  # pragma: no cover
+    checked = msstore = None
 from uni import aur_review
 from uni.engine import appupdate, system, actions, addons, categories, icons, index, news, prefs, themes, themes_extra, windows  # noqa: E402
 from uni.engine import backend as bk, widgets as widgets_engine  # noqa: E402
@@ -3044,7 +3048,10 @@ class Settings(QWidget):
         from uni import sources_setup
         out = {}
         for source, _ in Settings.WIN_MANAGERS:
-            if source == "msstore":
+            if source == "msstore" and msstore is not None:
+                status = msstore.detect_msstore(fresh=True)      # why it does not work, and what fixes it
+                out[source] = (status.ok, status.reason + ("" if status.ok else ". " + status.fix))
+            elif source == "msstore":
                 problem = sources_setup.msstore_problem()
                 out[source] = (not problem, {"": "Works", "no-winget": "Needs winget",
                                              "pinning": "This network blocks it (error 0x8a15005e, certificate check). Set up allows it."
@@ -4687,8 +4694,11 @@ class Store(QWidget):
             self.term_btn.setChecked(True)
         self.chain = list(steps)
         failed = []
+        run = checked.Run() if checked else None
 
         def finish():
+            for line in run.summary(1 if failed else 0) if run else []:
+                self.term.say(line + "\n", "cmd")
             self.chain = None
             bk.refresh_installed()
             on_done(failed)
@@ -4706,10 +4716,32 @@ class Store(QWidget):
             start(step, step.argv)
 
         def start(step, argv, session=None):
+            # What is there now is looked at, and the undo written, before the command starts. Asking
+            # takes a moment, so it is done off the window's thread.
+            if run is None:
+                launch(step, argv, session, None)
+            elif checked.effects(step.argv):
+                spawn(run.before, step.argv, on_done=lambda ticket: launch(step, argv, session, ticket))
+            else:
+                launch(step, argv, session, run.before(step.argv))
+
+        def launch(step, argv, session, ticket):
             def completed(code):
                 if session is not None:
                     session.close()
-                ended(step, code)
+                if ticket is None or not (code == 0 or code in step.ok_codes):
+                    ended(step, code)
+                elif ticket.effects:
+                    spawn(run.after, ticket, on_done=lambda problem: verified(step, code, problem))
+                else:
+                    verified(step, code, run.after(ticket))
+            if isinstance(ticket, Exception):
+                self.term.say(f"Not run: the undo script could not be written: {ticket}\n", "err")
+                if session is not None:
+                    session.close()
+                failed.append(step)
+                finish()
+                return
             if not self.term.run(argv, step.title, on_finished=completed):
                 if session is not None:
                     session.close()
@@ -4742,6 +4774,15 @@ class Store(QWidget):
                 finish()
                 return
             start(step, session.argv, session)
+
+        def verified(step, code, problem):
+            if not problem:
+                ended(step, code)
+                return
+            self.term.say(f"{problem}\n", "err")
+            failed.append(step)
+            self.chain.clear()          # nothing is built on a step that did not do its job
+            next_step()
 
         def ended(step, code):
             if code == 0 or code in step.ok_codes:

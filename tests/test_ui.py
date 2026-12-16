@@ -281,6 +281,24 @@ class AurReviewUi(UiLive):
         session.close.assert_called_once()
         self.assertEqual(done, [[]])
 
+    def test_a_step_that_did_not_do_its_job_stops_the_chain(self):
+        checked = self.A.checked
+        if checked is None:
+            self.skipTest("this UNI has no step checks")
+        from uni.engine import actions
+        st = self.store
+        first = actions.Step('one', ['pacman', '-S', 'ghost'])
+        second = actions.Step('two', ['pacman', '-S', 'never'])
+        done = []
+        with mock.patch.object(self.A, 'spawn', side_effect=lambda fn, *args, on_done=None, **kw: on_done(fn(*args))), \
+             mock.patch.object(checked, 'query', side_effect=lambda argv, timeout=60: (1 if argv[1] == '-Q' else 0, '')), \
+             mock.patch.object(st.term, 'run', return_value=True) as run:
+            st.run_steps([first, second], done.append)
+            run.call_args.kwargs['on_finished'](0)
+        self.assertEqual(run.call_count, 1)
+        self.assertEqual(done, [[first]])
+        self.assertIsNone(st.chain)
+
 
 for _name in [n for n in vars(UiLive) if n.startswith("test_")]:
     setattr(AurReviewUi, _name, None)
