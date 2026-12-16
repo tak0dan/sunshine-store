@@ -299,6 +299,21 @@ class AurReviewUi(UiLive):
         self.assertEqual(done, [[first]])
         self.assertIsNone(st.chain)
 
+    def test_a_failed_step_that_changed_nothing_leaves_no_live_undo(self):
+        checked = self.A.checked
+        if checked is None:
+            self.skipTest("this UNI has no step checks")
+        from uni.engine import actions
+        st = self.store
+        done = []
+        with mock.patch.object(self.A, 'spawn', side_effect=lambda fn, *args, on_done=None, **kw: on_done(fn(*args))), \
+             mock.patch.object(checked, 'query', side_effect=lambda argv, timeout=60: (1 if argv[1] == '-Q' else 0, '')), \
+             mock.patch.object(checked.Run, 'unchanged') as unchanged, \
+             mock.patch.object(st.term, 'run', return_value=True) as run:
+            st.run_steps([actions.Step('one', ['pacman', '-S', 'a'])], done.append)
+            run.call_args.kwargs['on_finished'](1)
+        unchanged.assert_called_once()
+
 
 for _name in [n for n in vars(UiLive) if n.startswith("test_")]:
     setattr(AurReviewUi, _name, None)

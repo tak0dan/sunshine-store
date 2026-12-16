@@ -4729,7 +4729,10 @@ class Store(QWidget):
             def completed(code):
                 if session is not None:
                     session.close()
-                if ticket is None or not (code == 0 or code in step.ok_codes):
+                if ticket is None:
+                    ended(step, code)
+                elif not (code == 0 or code in step.ok_codes):
+                    run.unchanged(ticket)       # a step that did nothing must not be "undone" later
                     ended(step, code)
                 elif ticket.effects:
                     spawn(run.after, ticket, on_done=lambda problem: verified(step, code, problem))
