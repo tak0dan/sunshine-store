@@ -1,5 +1,19 @@
-## Open as of 2026-12-11 (from the ISO 1.15 test run; verify each item before changing anything)
-- [x] Show suspcheck's verdict (score and reasons) next to AUR packages before installation.
-- [x] Check that installs of AUR packages go through the suspcheck hook and report a blocked package clearly.
-- [x] Windows installer (install.ps1) untested; 0.12.9 is the latest release (laptop work); check the AUR metadata and the GitHub release agree.
-- [x] Catalogue: the desktop clone is behind the UNI front end; sync and test. Both desktop and terminal Store front ends use `uni.engine.index` and `uni.engine.backend`; existing headless UI/TUI tests cover the shared catalogue path.
+# Sunshine Store — checked 2026-12-16
+
+## Release status
+
+- [x] GitHub release `v0.12.16` is published (2026-12-14).
+- [x] AUR `sunshine-store-git` is current at `0.12.16.r3.gdbaac8d` and requires `uni-pkg-git>=0.8.8`.
+- [x] Sunshine repository release `repo-2026d` now includes the matching Store and UNI packages.
+- [x] README and website version labels now show Store 0.12.16 / UNI 0.8.8.
+- [x] Catalogue, AUR review/suspcheck flow, and New World: Aeternum presentation are documented in the current release materials.
+
+## Still needs verification
+
+- [ ] Run `install.ps1` on a real Windows 10/11 VM: fresh install, update-in-place, non-ASCII user profile, Start menu shortcut, and uninstall. Headless tests do not replace this check.
+- [ ] Reconcile `TODO.md` with the actual Windows installer test results after the VM run.
+
+## Backlog
+
+- [ ] Revisit the mobile interface and touchpad gestures after the Windows installer checks.
+- [ ] Decide whether to ship standalone `.exe`, `.deb`, and `.rpm` assets or keep platform installation documented through UNI and distro packages.

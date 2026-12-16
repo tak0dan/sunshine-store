@@ -5,6 +5,8 @@ An app store for **Arch, Debian, Fedora and openSUSE** based Linux (and for Wind
 repositories** (pacman, apt, dnf or zypper), the **AUR** on Arch, **Flatpak**, **AppImage** and **Snap**, and the same app from several places is shown as one card.
 Built for [SunshineOS](https://github.com/tak0dan/SunshineOS), where the Store is the graphical place to browse and manage apps across the selectable Suns. It also works independently on supported Linux distributions and Windows.
 
+**Current release:** Sunshine Store 0.12.16, using UNI 0.8.8. Arch packages are available as `uni-pkg-git` and `sunshine-store-git`.
+
 ![Home](screenshots/store-home.png)
 
 **Website:** [tak0dan.github.io/sunshine-store](https://tak0dan.github.io/sunshine-store/): try the layouts and themes,
@@ -87,8 +89,11 @@ On Arch the package brings `python-textual` with it.
 |---|---|
 | ![Terminal: app details](screenshots/tui-detail.png) | ![Terminal: add-ons](screenshots/tui-addons.png) |
 
+## New in 0.12.16
+- **UNI 0.8.8 compatibility.** The current Store package requires UNI 0.8.8 or newer.
+
 ## New in 0.12.10–0.12.15
-- **UNI 0.8.7.** Store 0.12.15 uses UNI 0.8.7 and shares its source settings with the `uni` and `sunstore` commands.
+- **UNI 0.8.7.** Store 0.12.15 shared its source settings with the `uni` and `sunstore` commands.
 - **Install conflict choices.** When a file is already owned by another package, choose how to resolve the conflict before the install continues.
 - **More on the home page.** Browse category sections and popular Flathub and AppImage apps. *All News* opens headlines and full articles from supported project feeds.
 - **New World: Aeternum theme.** Added to the illustrated worlds in *Settings → Worlds*.
