@@ -5,7 +5,7 @@ An app store for **Arch, Debian, Fedora and openSUSE** based Linux (and for Wind
 repositories** (pacman, apt, dnf or zypper), the **AUR** on Arch, **Flatpak**, **AppImage** and **Snap**, and the same app from several places is shown as one card.
 Built for [SunshineOS](https://github.com/tak0dan/SunshineOS), where the Store is the graphical place to browse and manage apps across the selectable Suns. It also works independently on supported Linux distributions and Windows.
 
-**Current release:** Sunshine Store 0.12.17, using UNI 0.8.9. Arch packages are available as `uni-pkg-git` and `sunshine-store-git`.
+**Current release:** Sunshine Store 0.12.18, using UNI 0.8.9. Arch packages are available as `uni-pkg-git` and `sunshine-store-git`.
 
 ![Home](screenshots/store-home.png)
 
@@ -88,6 +88,9 @@ On Arch the package brings `python-textual` with it.
 | An app | Add-ons |
 |---|---|
 | ![Terminal: app details](screenshots/tui-detail.png) | ![Terminal: add-ons](screenshots/tui-addons.png) |
+
+## New in 0.12.18
+- **Undo button.** After a run that wrote an undo script, the terminal panel offers it as a button.
 
 ## New in 0.12.17
 - **UNI 0.8.9 compatibility.** The current Store package requires UNI 0.8.9 or newer: queue steps are double checked and get an undo script, and the Microsoft Store row says why it is unavailable.
