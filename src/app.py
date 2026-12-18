@@ -57,7 +57,7 @@ SERIF = '"Cormorant Garamond","Noto Serif","DejaVu Serif",Georgia,serif'
 SANS = '"Inter","Noto Sans","DejaVu Sans",sans-serif'
 SRC_NAME = {"msstore": "MS Store", "winget": "winget", "addon": "KDE Store", "aur": "AUR", "pacman": "Pacman", "apt": "APT", "dnf": "DNF", "zypper": "Zypper", "xbps": "XBPS", "pkg": "Termux", "flatpak": "Flatpak", "appimage": "AppImage", "snap": "Snap", "wine": "Wine / Proton", "brew": "Homebrew", "npm": "npm", "pnpm": "pnpm", "pip": "PyPI / pip"}
 SRC_KIND = {"msstore": "Microsoft Store app", "winget": "Windows app", "aur": "AUR package", "pacman": "Arch package", "apt": "Debian package", "dnf": "RPM package", "zypper": "openSUSE package", "xbps": "Void package", "pkg": "Termux package", "flatpak": "Flatpak app", "appimage": "AppImage", "snap": "Snap", "wine": "Windows app", "brew": "Homebrew package", "npm": "npm package", "pnpm": "pnpm package", "pip": "Python package (isolated environment)"}
-VERSION = "0.12.17"
+VERSION = "0.12.18"
 # the distribution's own manager on this computer ("" on Windows), and every kind there is
 NATIVE = system.native()
 NATIVE_SOURCES = system.NATIVE_SOURCES
@@ -1260,6 +1260,12 @@ class TerminalPanel(Panel):
         clr = QPushButton("Clear")
         clr.setObjectName("pill")
         clr.clicked.connect(self.clear)
+        self.undo_btn = QPushButton("Undo this change")     # shown after a run that wrote an undo script
+        self.undo_btn.setObjectName("pill")
+        self.undo_btn.setVisible(False)
+        self.undo_btn.clicked.connect(self.run_undo)
+        self.undo_path = ""
+        head.addWidget(self.undo_btn)
         head.addWidget(self.stop_btn)
         head.addWidget(clr)
         v.addLayout(head)
@@ -1479,6 +1485,29 @@ class TerminalPanel(Panel):
                 # zshenv (and equivalent shell startup hooks) can re-export SUDO_ASKPASS on launch.
                 self.run([os.environ.get("SHELL", "/bin/bash"), "-c", "unset SUDO_ASKPASS; " + text],
                          "your command", display_command=text)
+
+    UNDO_LINE = re.compile(r"undo script:\s*(\S+\.sh)")
+
+    def offer_undo(self, lines):
+        """The summary of a run names its undo script: a button runs it (the path alone was all the user got)."""
+        for line in lines:
+            m = self.UNDO_LINE.search(line)
+            if m:
+                path = os.path.expanduser(m.group(1))
+                if os.path.isfile(path):
+                    self.undo_path = path
+                    self.undo_btn.setToolTip(path)
+                    self.undo_btn.setVisible(True)
+                    return
+        self.undo_btn.setVisible(False)
+        self.undo_path = ""
+
+    def run_undo(self):
+        if self.busy or not self.undo_path:
+            return
+        path = self.undo_path
+        self.undo_btn.setVisible(False)
+        self.run(["bash", path], "Undoing the last change")
 
     def stop(self):
         if self.reader:
@@ -4697,8 +4726,10 @@ class Store(QWidget):
         run = checked.Run() if checked else None
 
         def finish():
-            for line in run.summary(1 if failed else 0) if run else []:
+            summary = list(run.summary(1 if failed else 0)) if run else []
+            for line in summary:
                 self.term.say(line + "\n", "cmd")
+            self.term.offer_undo(summary)
             self.chain = None
             bk.refresh_installed()
             on_done(failed)
