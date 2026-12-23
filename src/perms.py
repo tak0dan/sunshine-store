@@ -16,6 +16,8 @@ import subprocess
 import sys
 from typing import NamedTuple
 
+from i18n import tr
+
 # the plugin folders a Qt window loads from
 QT_FOLDERS = ("styles", "platforms", "platformthemes", "platforminputcontexts", "imageformats", "iconengines",
               "xcbglintegrations", "wayland-shell-integration", "wayland-decoration-client",
@@ -126,7 +128,7 @@ def report(findings: list[Finding]) -> str:
     groups: dict = {}
     for f in findings:
         groups.setdefault((owner(f.path), f.tree), []).append(f.path)
-    lines = ["Some files cannot be read: their permissions shut your user out."]
+    lines = [tr("Some files cannot be read: their permissions shut your user out.")]
     for (package, tree), paths in groups.items():
         whose = f"package {package}" if package else "not owned by any package"
         part = "part of Sunshine Store or UNI" if tree else "a Qt plugin or library, not part of Sunshine Store"
@@ -134,16 +136,16 @@ def report(findings: list[Finding]) -> str:
         lines += [f"  {p}" for p in paths[:SHOWN]]
         if len(paths) > SHOWN:
             lines.append(f"  ... and {len(paths) - SHOWN} more")
-        lines += ["To open them, you can run:", "  " + command([tree] if tree else paths)]
+        lines += [tr("To open them, you can run:"), "  " + command([tree] if tree else paths)]
     lines.append("")
     if any(f.fatal for f in findings):
-        lines.append("Sunshine Store cannot start until this is fixed.")
+        lines.append(tr("Sunshine Store cannot start until this is fixed."))
     elif all(f.tree for f in findings):
-        lines.append("Sunshine Store works meanwhile, without these files.")
+        lines.append(tr("Sunshine Store works meanwhile, without these files."))
     else:
-        lines.append("Sunshine Store works meanwhile; Qt does without such a plugin (without a style, the look differs).")
-    lines.append("The usual cause is a package built in a folder whose default permissions (ACL) shut other users "
-                 "out; building it there again brings the problem back. Nothing was changed.")
+        lines.append(tr("Sunshine Store works meanwhile; Qt does without such a plugin (without a style, the look differs)."))
+    lines.append(tr("The usual cause is a package built in a folder whose default permissions (ACL) shut other users "
+                 "out; building it there again brings the problem back. Nothing was changed."))
     return "\n".join(lines)
 
 

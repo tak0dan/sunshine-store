@@ -9,6 +9,7 @@ from __future__ import annotations
 from PyQt6.QtCore import QPointF, QRectF, Qt, QTimer, QUrl, pyqtSignal
 from PyQt6.QtGui import QDesktopServices, QLinearGradient, QPainter, QPen, QPolygonF
 from PyQt6.QtWidgets import QFrame, QHBoxLayout, QPushButton, QSizePolicy, QVBoxLayout, QWidget
+from i18n import tr
 
 ui = None
 
@@ -143,7 +144,7 @@ def all_news_button(gx: bool = False):
     """The button under a news list that opens the whole log; None while the store has not set what it opens."""
     if ALL_NEWS is None:
         return None
-    button = QPushButton("📰  All news")
+    button = QPushButton(tr("📰  All news"))
     button.setObjectName("gxbutton" if gx else "pill")
     button.setCursor(Qt.CursorShape.PointingHandCursor)
     button.clicked.connect(lambda _=False: ALL_NEWS())
@@ -166,7 +167,7 @@ def gx_corner(news_items, trending, order, on_open, controls) -> QWidget:
             column.addWidget(more)
         row.addWidget(box, 5)
     if trending:
-        box, column = _column("TRENDING IN THE AUR" if any("aur" in a.items for a in trending) else "TRENDING")
+        box, column = _column(tr("TRENDING IN THE AUR") if any("aur" in a.items for a in trending) else tr("TRENDING"))
         for app in trending[:5]:
             line = QPushButton()
             line.setObjectName("gxrow")
@@ -187,7 +188,7 @@ def gx_corner(news_items, trending, order, on_open, controls) -> QWidget:
         column.addStretch(1)
         row.addWidget(box, 4)
     meters, buttons = controls
-    box, column = _column("CONTROL")
+    box, column = _column(tr("CONTROL"))
     numbers = {}
     for key, number, caption in meters:
         line = QHBoxLayout()
@@ -238,7 +239,7 @@ class StoryTile(QFrame):
         column.addLayout(top)
         column.addStretch(1)
         if big:
-            column.addWidget(ui.lbl("TODAY'S STORY", "step"))
+            column.addWidget(ui.lbl(tr("TODAY'S STORY"), "step"))
         column.addWidget(_wrapped(app.label, "h1" if big else "h3", 40))
         if big:
             column.addWidget(_wrapped(pkg.desc, "dim", 170))
@@ -300,7 +301,7 @@ def news_panel(items, count: int = 4, compact: bool = False) -> QFrame:
     box.setObjectName("boxed")
     column = QVBoxLayout(box)
     column.setContentsMargins(18, 12, 18, 12)
-    column.addWidget(ui.lbl("News", "h2"))
+    column.addWidget(ui.lbl(tr("News"), "h2"))
     for item in items[:count]:
         column.addWidget(NewsLine(item, compact))
     column.addStretch(1)
@@ -322,7 +323,7 @@ class NewsTicker(QFrame):
         self.text = _wrapped("", "dim", 160)
         self.text.setWordWrap(False)
         row.addWidget(self.text, 1)
-        button = QPushButton("Read")
+        button = QPushButton(tr("Read"))
         button.setObjectName("pill")
         button.clicked.connect(lambda: open_url(self.items[self.index]["url"]))
         row.addWidget(button)

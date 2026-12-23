@@ -47,6 +47,8 @@ import layouts  # noqa: E402
 import layouts_ui  # noqa: E402
 import nav  # noqa: E402
 import perms  # noqa: E402
+import i18n  # noqa: E402
+from i18n import tr  # noqa: E402
 import system_lang  # noqa: E402
 import term_theme  # noqa: E402
 import skins  # noqa: E402
@@ -56,7 +58,7 @@ import skins  # noqa: E402
 SERIF = '"Cormorant Garamond","Noto Serif","DejaVu Serif",Georgia,serif'
 SANS = '"Inter","Noto Sans","DejaVu Sans",sans-serif'
 SRC_NAME = {"msstore": "MS Store", "winget": "winget", "addon": "KDE Store", "aur": "AUR", "pacman": "Pacman", "apt": "APT", "dnf": "DNF", "zypper": "Zypper", "xbps": "XBPS", "pkg": "Termux", "flatpak": "Flatpak", "appimage": "AppImage", "snap": "Snap", "wine": "Wine / Proton", "brew": "Homebrew", "npm": "npm", "pnpm": "pnpm", "pip": "PyPI / pip"}
-SRC_KIND = {"msstore": "Microsoft Store app", "winget": "Windows app", "aur": "AUR package", "pacman": "Arch package", "apt": "Debian package", "dnf": "RPM package", "zypper": "openSUSE package", "xbps": "Void package", "pkg": "Termux package", "flatpak": "Flatpak app", "appimage": "AppImage", "snap": "Snap", "wine": "Windows app", "brew": "Homebrew package", "npm": "npm package", "pnpm": "pnpm package", "pip": "Python package (isolated environment)"}
+SRC_KIND = {"msstore": tr("Microsoft Store app"), "winget": tr("Windows app"), "aur": tr("AUR package"), "pacman": tr("Arch package"), "apt": tr("Debian package"), "dnf": tr("RPM package"), "zypper": "openSUSE package", "xbps": tr("Void package"), "pkg": tr("Termux package"), "flatpak": tr("Flatpak app"), "appimage": "AppImage", "snap": "Snap", "wine": tr("Windows app"), "brew": tr("Homebrew package"), "npm": "npm package", "pnpm": "pnpm package", "pip": tr("Python package (isolated environment)")}
 VERSION = "0.12.18"
 # the distribution's own manager on this computer ("" on Windows), and every kind there is
 NATIVE = system.native()
@@ -205,12 +207,12 @@ def apply_theme(t: dict) -> None:
 
 def source_name(source: str) -> str:
     """Display a source added by a newer UNI release without breaking this UI."""
-    return SRC_NAME.get(source) or source or "Unknown source"
+    return SRC_NAME.get(source) or source or tr("Unknown source")
 
 
 def source_kind(source: str) -> str:
     """Describe a new or third-party source using a safe generic label."""
-    return SRC_KIND.get(source) or (f"{source} package" if source else "Package")
+    return SRC_KIND.get(source) or (f"{source} package" if source else tr("Package"))
 
 
 def source_color(source: str) -> str:
@@ -243,7 +245,7 @@ def palette_from_image(path: str) -> dict | None:
         if contrast(brand, bg) >= 4.0:
             break
         brand = mix(brand, "#ffffff", 0.18)
-    return {"id": "custom", "label": "From my wallpaper", "bg": bg, "surface": mix(bg, "#ffffff", 0.06), "surface_alt": mix(bg, "#ffffff", 0.10),
+    return {"id": "custom", "label": tr("From my wallpaper"), "bg": bg, "surface": mix(bg, "#ffffff", 0.06), "surface_alt": mix(bg, "#ffffff", 0.10),
             "panel": mix(bg, "#ffffff", 0.04), "primary": brand, "secondary": mix("#efe9dc", brand, 0.08),
             "accent": mix(brand, bg, 0.30), "edge": rgba(brand, 0.2), "source": os.path.basename(path)}
 
@@ -740,7 +742,7 @@ class Card(QFrame):
         chars = max(14, LAYOUT.card_width // 11)
         title = lbl(elide(app.label, chars), "h3")
         words = {"line": 90, "story": 150, "soft": 80}.get(style, 70)
-        desc = lbl(elide(pkg.desc or "No description", words), "dim", wrap=style != "line")
+        desc = lbl(elide(pkg.desc or tr("No description"), words), "dim", wrap=style != "line")
         desc.setTextFormat(Qt.TextFormat.PlainText)  # registry summaries are upstream text, never Qt rich text
         desc.setStyleSheet("font-size: 12px;")
         desc.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
@@ -888,7 +890,7 @@ class Row(QFrame):
         c = QVBoxLayout()
         c.setSpacing(1)
         c.addWidget(lbl(app.label, "h3"))
-        d = lbl(elide(pkg.desc or "No description", 110), "dim")
+        d = lbl(elide(pkg.desc or tr("No description"), 110), "dim")
         d.setStyleSheet("font-size: 12px;")
         d.setMinimumWidth(0)
         d.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
@@ -901,7 +903,7 @@ class Row(QFrame):
         c.addWidget(t)
         lay.addLayout(c, 1)
         if app.installed:
-            done = lbl("✔ Installed")
+            done = lbl(tr("✔ Installed"))
             done.setStyleSheet(f"color: {GREEN}; font-weight: 600;")
             lay.addWidget(done)
         elif store is not None and pkg.source != "wine":
@@ -933,7 +935,7 @@ class Row(QFrame):
         queued = self.store.is_queued(self.pkg)
         self.add.setChecked(queued)
         self.add.setText("✓" if queued else "+")
-        self.add.setToolTip("In the queue. Click to take it out." if queued else "Add to the queue")
+        self.add.setToolTip(tr("In the queue. Click to take it out.") if queued else tr("Add to the queue"))
 
     def _queue(self):
         self.store.toggle_queue(self.pkg)
@@ -943,8 +945,8 @@ class Row(QFrame):
         self.clicked.emit(self.app)
 
 
-UPDATE_TEXT = ("One button updates everything winget manages." if sys.platform == "win32" else
-               "One button updates the system, the AUR and Flatpak together.") + " The terminal below shows everything that happens."
+UPDATE_TEXT = (tr("One button updates everything winget manages.") if sys.platform == "win32" else
+               tr("One button updates the system, the AUR and Flatpak together.")) + " The terminal below shows everything that happens."
 
 
 class Page(QScrollArea):
@@ -1035,13 +1037,13 @@ class NewsWindow(QDialog):
     chosen one in the middle, and the full text with a link on the right."""
     def __init__(self, items, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Sunshine news")
+        self.setWindowTitle(tr("Sunshine news"))
         self.resize(1080, 640)
         self.items = items
         outer = QHBoxLayout(self)
         self.projects = QListWidget()
         self.projects.setMaximumWidth(190)
-        self.projects.addItem("All news")
+        self.projects.addItem(tr("All news"))
         for name in dict.fromkeys(i["source"] for i in items):
             self.projects.addItem(name)
         self.headlines = QListWidget()
@@ -1052,7 +1054,7 @@ class NewsWindow(QDialog):
         self.meta = lbl("", "dim", wrap=True)
         self.body = QPlainTextEdit()
         self.body.setReadOnly(True)
-        self.open_btn = QPushButton("Open on GitHub")
+        self.open_btn = QPushButton(tr("Open on GitHub"))
         self.open_btn.setObjectName("pill")
         self.open_btn.clicked.connect(self.open_current)
         for w in (self.title, self.meta):
@@ -1068,8 +1070,8 @@ class NewsWindow(QDialog):
         self.projects.setCurrentRow(0)
 
     def fill(self, row):
-        name = self.projects.item(row).text() if row >= 0 else "All news"
-        self.shown = [i for i in self.items if name == "All news" or i["source"] == name]
+        name = self.projects.item(row).text() if row >= 0 else tr("All news")
+        self.shown = [i for i in self.items if name == tr("All news") or i["source"] == name]
         self.headlines.clear()
         for i in self.shown:
             self.headlines.addItem(f"{i['date']}   {i['source']}\n{i['title']}")
@@ -1092,17 +1094,17 @@ class ConflictDialog(QDialog):
     """The window for the resolver in uni (uni.conflicts): it shows what UNI found and the ways out UNI offers."""
     def __init__(self, data, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Files belong to another package")
+        self.setWindowTitle(tr("Files belong to another package"))
         self.resize(720, 460)
         self.choice = ""
         owners = ", ".join(data.get("owners", []))
         layout = QVBoxLayout(self)
-        layout.addWidget(lbl(f"The new package wants files that {owners} already installed.", "h3", wrap=True))
+        layout.addWidget(lbl(tr('The new package wants files that {0} already installed.').format(owners), "h3", wrap=True))
         text = QPlainTextEdit()
         text.setReadOnly(True)
         text.setPlainText("\n".join(f"{c['path']}    (owned by {c['owner']})" for c in data.get("conflicts", [])))
         layout.addWidget(text, 1)
-        options = data.get("options") or [{"id": "", "label": "Cancel", "detail": ""}]
+        options = data.get("options") or [{"id": "", "label": tr("Cancel"), "detail": ""}]
         layout.addWidget(lbl("\n".join(f"{o['label']}: {o['detail']}" for o in options if o.get("detail")), "dim", wrap=True))
         row = QHBoxLayout()
         row.addStretch(1)
@@ -1123,7 +1125,7 @@ class AurReviewDialog(QDialog):
     """Plain text review; closing or pressing Escape always declines."""
     def __init__(self, text, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Review AUR build files")
+        self.setWindowTitle(tr("Review AUR build files"))
         self.resize(960, 720)
         layout = QVBoxLayout(self)
         self.review = QPlainTextEdit()
@@ -1131,13 +1133,13 @@ class AurReviewDialog(QDialog):
         self.review.setPlainText(text)
         self.review.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
         layout.addWidget(self.review, 1)
-        self.ack = QCheckBox("I reviewed all build files, diffs and maintainer information and trust this code.")
+        self.ack = QCheckBox(tr("I reviewed all build files, diffs and maintainer information and trust this code."))
         layout.addWidget(self.ack)
         buttons = QHBoxLayout()
-        cancel = QPushButton("Cancel")
+        cancel = QPushButton(tr("Cancel"))
         cancel.setDefault(True)
         cancel.clicked.connect(self.reject)
-        self.approve = QPushButton("Approve, build and install")
+        self.approve = QPushButton(tr("Approve, build and install"))
         self.approve.setEnabled(False)
         self.approve.setAutoDefault(False)
         self.approve.clicked.connect(self.accept)
@@ -1250,17 +1252,17 @@ class TerminalPanel(Panel):
         v.setContentsMargins(14, 8, 14, 10)
         v.setSpacing(6)
         head = QHBoxLayout()
-        head.addWidget(lbl("TERMINAL", "step"))
+        head.addWidget(lbl(tr("TERMINAL"), "step"))
         self.title = lbl("", "muted")
         head.addWidget(self.title, 1)
-        self.stop_btn = QPushButton("Stop")
+        self.stop_btn = QPushButton(tr("Stop"))
         self.stop_btn.setObjectName("pill")
         self.stop_btn.clicked.connect(self.stop)
         self.stop_btn.setEnabled(False)
-        clr = QPushButton("Clear")
+        clr = QPushButton(tr("Clear"))
         clr.setObjectName("pill")
         clr.clicked.connect(self.clear)
-        self.undo_btn = QPushButton("Undo this change")     # shown after a run that wrote an undo script
+        self.undo_btn = QPushButton(tr("Undo this change"))     # shown after a run that wrote an undo script
         self.undo_btn.setObjectName("pill")
         self.undo_btn.setVisible(False)
         self.undo_btn.clicked.connect(self.run_undo)
@@ -1282,11 +1284,11 @@ class TerminalPanel(Panel):
         v.addWidget(self.view, 1)
         self.input = QLineEdit()
         self.input.setObjectName("cmd")
-        self.input.setPlaceholderText("Type here to answer a prompt, or run any command…")
+        self.input.setPlaceholderText(tr("Type here to answer a prompt, or run any command…"))
         self.input.returnPressed.connect(self.submit)
         v.addWidget(self.input)
         self.palette_used = dict(TERM)
-        self.say("Sunshine Store terminal. Installs and removals show up here.\n", "dim")
+        self.say(tr("Sunshine Store terminal. Installs and removals show up here.\n"), "dim")
 
     def retheme(self):
         """Text already on screen follows a theme change: each old colour becomes the new one for its role."""
@@ -1440,7 +1442,7 @@ class TerminalPanel(Panel):
 
     def run(self, argv: list, title: str = "", on_finished=None, display_command: str | None = None) -> bool:
         if self.busy:
-            self.say("\nAnother task is still running. Wait for it or press Stop.\n", "warn")
+            self.say(tr("\nAnother task is still running. Wait for it or press Stop.\n"), "warn")
             return False
         self._cb = on_finished
         self.stopped = False
@@ -1450,7 +1452,7 @@ class TerminalPanel(Panel):
         try:
             self.reader = (PipeReader if bk.WINDOWS else PtyReader)(argv)
         except OSError as e:
-            self.say(f"Could not start: {e}\n", "err")
+            self.say(tr('Could not start: {0}\n').format(e), "err")
             self.reader = None
             return False
         decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
@@ -1616,9 +1618,9 @@ class Onboarding(QWidget):
         v = QVBoxLayout(panel)
         v.setContentsMargins(34, 30, 34, 30)
         v.setSpacing(12)
-        v.addWidget(lbl("WELCOME", "step"))
-        v.addWidget(lbl("What are you into?", "h1"))
-        v.addWidget(lbl("Pick anything that sounds like you. The store will show apps for it first. You can change this any time in Settings.", "dim", wrap=True))
+        v.addWidget(lbl(tr("WELCOME"), "step"))
+        v.addWidget(lbl(tr("What are you into?"), "h1"))
+        v.addWidget(lbl(tr("Pick anything that sounds like you. The store will show apps for it first. You can change this any time in Settings."), "dim", wrap=True))
         v.addSpacing(8)
         self.choices = {}
         grid = QWidget()
@@ -1639,9 +1641,9 @@ class Onboarding(QWidget):
         self.status = lbl("", "muted")
         v.addWidget(self.status)
         row = QHBoxLayout()
-        skip = QPushButton("Skip for now")
+        skip = QPushButton(tr("Skip for now"))
         skip.clicked.connect(lambda: self.done.emit([]))
-        go = QPushButton("Continue")
+        go = QPushButton(tr("Continue"))
         go.setObjectName("primary")
         go.clicked.connect(lambda: self.done.emit([k for k, b in self.choices.items() if b.isChecked()]))
         row.addWidget(skip)
@@ -1708,7 +1710,7 @@ class Hero(Panel):
         c.addWidget(lbl(app.label, "h1"))
         c.addWidget(lbl(elide(pkg.desc, 160), "dim", wrap=True))
         c.addSpacing(10)
-        b = QPushButton("View")
+        b = QPushButton(tr("View"))
         b.setObjectName("primary")
         b.setFixedWidth(140)
         b.clicked.connect(lambda _, a=app: self.opened.emit(a))
@@ -1761,7 +1763,7 @@ class SunshineCard(QFrame):
         c = QVBoxLayout()
         c.setSpacing(0)
         c.addWidget(lbl("Sunshine OS", "h3"))
-        t = lbl("An Arch-based Linux system with a configured desktop, from the makers of this store.", "dim", wrap=True)
+        t = lbl(tr("An Arch-based Linux system with a configured desktop, from the makers of this store."), "dim", wrap=True)
         t.setStyleSheet("font-size: 12px;")
         c.addWidget(t)
         h.addLayout(c, 1)
@@ -1846,7 +1848,7 @@ class CopyBox(QFrame):
         b = QToolButton()
         b.setObjectName("copy")
         b.setText("⧉")
-        b.setToolTip("Copy")
+        b.setToolTip(tr("Copy"))
         b.setCursor(Qt.CursorShape.PointingHandCursor)
         b.clicked.connect(self.copy)
         h.addWidget(b, 0, Qt.AlignmentFlag.AlignTop)
@@ -1857,7 +1859,7 @@ class CopyBox(QFrame):
 
     def copy(self):
         QGuiApplication.clipboard().setText(self.text)
-        self.store.toast("Copied. Paste it into a terminal.")
+        self.store.toast(tr("Copied. Paste it into a terminal."))
 
 
 class CommandPopup(QFrame):
@@ -1874,24 +1876,24 @@ class CommandPopup(QFrame):
         v.setContentsMargins(22, 18, 22, 20)
         v.setSpacing(8)
         if pkg.source == "wine":
-            v.addWidget(lbl("Run", "h3"))
+            v.addWidget(lbl(tr("Run"), "h3"))
             v.addWidget(CopyBox(bk.run_command_for(pkg), self.store))
-            v.addWidget(lbl("Remove", "h3"))
-            v.addWidget(lbl("Takes the menu entry away. Use the Wine uninstaller from the Windows page to remove the program itself.", "dim", wrap=True))
+            v.addWidget(lbl(tr("Remove"), "h3"))
+            v.addWidget(lbl(tr("Takes the menu entry away. Use the Wine uninstaller from the Windows page to remove the program itself."), "dim", wrap=True))
             v.addWidget(CopyBox(bk.command_for(pkg, True), self.store))
         else:
-            v.addWidget(lbl("Manual Install", "h3"))
-            v.addWidget(lbl("This runs immediately. Use Queue install to review the plan before applying it.", "dim", wrap=True))
+            v.addWidget(lbl(tr("Manual Install"), "h3"))
+            v.addWidget(lbl(tr("This runs immediately. Use Queue install to review the plan before applying it."), "dim", wrap=True))
             v.addWidget(CopyBox(bk.command_for(pkg), self.store))
-            v.addWidget(lbl("Run", "h3"))
+            v.addWidget(lbl(tr("Run"), "h3"))
             v.addWidget(CopyBox(bk.run_command_for(pkg), self.store))
             if pkg.installed:
-                v.addWidget(lbl("Remove", "h3"))
+                v.addWidget(lbl(tr("Remove"), "h3"))
                 v.addWidget(CopyBox(bk.command_for(pkg, True), self.store))
         others = [s for s in app.sources if s != pkg.source]
         if others:
             v.addSpacing(6)
-            v.addWidget(lbl("Get it from somewhere else", "h3"))
+            v.addWidget(lbl(tr("Get it from somewhere else"), "h3"))
             for s in others:
                 b = QPushButton(f"{source_name(s)}   ·   {app.items[s].name} {app.items[s].version}")
                 b.setObjectName("pill")
@@ -1932,18 +1934,18 @@ class Detail(QWidget):
         self.pills = QHBoxLayout()
         self.pills.setSpacing(8)
         c.addSpacing(6)
-        c.addWidget(lbl("INSTALL FROM", "step"))
+        c.addWidget(lbl(tr("INSTALL FROM"), "step"))
         c.addLayout(self.pills)
         c.addSpacing(8)
         act = QHBoxLayout()
         act.setSpacing(0)
-        self.btn = QPushButton("Get")
+        self.btn = QPushButton(tr("Get"))
         self.btn.setObjectName("get")
         self.btn.clicked.connect(self.act)
         self.arrow = QToolButton()
         self.arrow.setObjectName("getarrow")
         self.arrow.setText("▾")
-        self.arrow.setToolTip("Manual install, run command, other sources")
+        self.arrow.setToolTip(tr("Manual install, run command, other sources"))
         self.arrow.clicked.connect(self.open_popup)
         act.addWidget(self.btn)
         act.addWidget(self.arrow)
@@ -1958,7 +1960,7 @@ class Detail(QWidget):
         self.queue_btn.clicked.connect(self.queue_current)
         act.addWidget(self.queue_btn)
         act.addSpacing(12)
-        self.rm = QPushButton("Uninstall")
+        self.rm = QPushButton(tr("Uninstall"))
         self.rm.setObjectName("danger")
         self.rm.clicked.connect(lambda: self.queue_current(remove=True, open_queue=True))
         act.addWidget(self.rm)
@@ -1970,7 +1972,7 @@ class Detail(QWidget):
 
         tabs = QHBoxLayout()
         self.tab_btns = []
-        for i, name in enumerate(("Overview", "Related versions", "Related software", "Details")):
+        for i, name in enumerate((tr("Overview"), tr("Related versions"), tr("Related software"), tr("Details"))):
             t = QPushButton(name)
             t.setObjectName("pill")
             t.setCheckable(True)
@@ -2012,8 +2014,8 @@ class Detail(QWidget):
             pb.clicked.connect(lambda _, s=s: self.show_app(app, app.items[s]))
             self.pills.addWidget(pb)
         self.pills.addStretch(1)
-        self.btn.setText("Open" if p.source == "wine" else ("Queue reinstall" if p.installed else "Queue install"))
-        self.rm.setText("Remove from menu" if p.source == "wine" else "Uninstall")
+        self.btn.setText(tr("Open") if p.source == "wine" else (tr("Queue reinstall") if p.installed else tr("Queue install")))
+        self.rm.setText(tr("Remove from menu") if p.source == "wine" else tr("Uninstall"))
         self.rm.setVisible(p.installed)
         self.sync_queue()
         self.sync_heart()
@@ -2029,7 +2031,7 @@ class Detail(QWidget):
         if p.votes:
             bits.append(f"★ {p.votes} votes")
         if p.out_of_date:
-            bits.append("⚠ flagged out of date")
+            bits.append(tr("⚠ flagged out of date"))
         self.meta.setText("  ·  ".join(b for b in bits if b))
 
     def live(self, p, r):
@@ -2047,14 +2049,14 @@ class Detail(QWidget):
     def toggle_heart(self):
         added = prefs.toggle_favourite(self.store.cfg, self.pkg.source, self._ref(), self.pkg.label)
         bk.save_config(self.store.cfg)
-        self.store.toast(("Added to your favourites: " if added else "Removed from your favourites: ") + self.pkg.label)
+        self.store.toast((tr("Added to your favourites: ") if added else tr("Removed from your favourites: ")) + self.pkg.label)
         self.sync_heart()
 
     def sync_heart(self):
         on = prefs.is_favourite(self.store.cfg, self.pkg.source, self._ref())
         self.heart.setVisible(self.pkg.source != "wine")
         self.heart.setText("♥" if on else "♡")
-        self.heart.setToolTip("Remove from favourites" if on else "Add to favourites")
+        self.heart.setToolTip(tr("Remove from favourites") if on else tr("Add to favourites"))
 
     def queue_current(self, remove=None, open_queue=False):
         if remove is None:
@@ -2069,7 +2071,7 @@ class Detail(QWidget):
             return
         self.queue_btn.setVisible(self.pkg.source != "wine")
         if self.store.is_queued(self.pkg):
-            self.queue_btn.setText("✓  Queued (click to undo)")
+            self.queue_btn.setText(tr("✓  Queued (click to undo)"))
         else:
             self.queue_btn.setText("+  Queue removal" if self.pkg.installed else "+  Add to queue")
 
@@ -2083,7 +2085,7 @@ class Detail(QWidget):
     def act(self):
         if self.pkg.source == "wine":
             QProcess.startDetached("bash", ["-c", windows.run_command({"exec": next((e["exec"] for e in windows.entries() if e["path"] == self.pkg.app_id), "")})])
-            self.store.toast("Starting " + self.pkg.label + "…")
+            self.store.toast(tr("Starting ") + self.pkg.label + "…")
         else:
             self.queue_current(remove=False, open_queue=True)
 
@@ -2094,24 +2096,24 @@ class Detail(QWidget):
         self.body.clear()
         p, a = self.pkg, self.app
         if i == 0:
-            self.body.v.addWidget(lbl(p.desc or "No description available.", "dim", wrap=True))
+            self.body.v.addWidget(lbl(p.desc or tr("No description available."), "dim", wrap=True))
             if p.cats:
-                self.body.v.addWidget(lbl("CATEGORIES", "step"))
+                self.body.v.addWidget(lbl(tr("CATEGORIES"), "step"))
                 self.body.v.addWidget(lbl(p.cats.replace(",", "  ·  "), "dim"))
-            self.body.v.addWidget(lbl("WHERE ELSE YOU CAN GET IT", "step"))
+            self.body.v.addWidget(lbl(tr("WHERE ELSE YOU CAN GET IT"), "step"))
             self.body.v.addWidget(lbl("  ·  ".join(source_name(s) + (" ✔" if a.items[s].installed else "") for s in a.sources), "dim"))
         elif i == 1:
-            self.body.v.addWidget(lbl("Release, -bin and -git builds of this app in the AUR.", "dim"))
-            self.body.message("Looking…")
+            self.body.v.addWidget(lbl(tr("Release, -bin and -git builds of this app in the AUR."), "dim"))
+            self.body.message(tr("Looking…"))
             spawn(bk.related, a.key, on_done=self.related_ready)
         elif i == 2:
-            self.body.v.addWidget(lbl("Clients, plugins and forks of this app, and what it is a client or fork of.", "dim", wrap=True))
-            self.body.message("Looking…")
+            self.body.v.addWidget(lbl(tr("Clients, plugins and forks of this app, and what it is a client or fork of."), "dim", wrap=True))
+            self.body.message(tr("Looking…"))
             spawn(bk.related_software, a.key, a.label, on_done=self.software_ready)
         else:
-            rows = [("Package", p.name), ("Source", source_name(p.source) + (f" ({p.repo})" if p.repo else "")), ("Version", p.version),
-                    ("Maintainer", p.maintainer), ("Website", p.url), ("Votes", str(p.votes) if p.votes else ""),
-                    ("Popularity", f"{p.popularity:.2f}" if p.popularity else ""), ("Identifier", p.app_id)]
+            rows = [(tr("Package"), p.name), (tr("Source"), source_name(p.source) + (f" ({p.repo})" if p.repo else "")), (tr("Version"), p.version),
+                    (tr("Maintainer"), p.maintainer), ("Website", p.url), (tr("Votes"), str(p.votes) if p.votes else ""),
+                    (tr("Popularity"), f"{p.popularity:.2f}" if p.popularity else ""), (tr("Identifier"), p.app_id)]
             for k, v in rows:
                 if v:
                     r = QHBoxLayout()
@@ -2128,9 +2130,9 @@ class Detail(QWidget):
         if self._idx != 2:
             return
         self.body.clear()
-        self.body.v.addWidget(lbl("Clients, plugins and forks of this app, and what it is a client or fork of.", "dim", wrap=True))
+        self.body.v.addWidget(lbl(tr("Clients, plugins and forks of this app, and what it is a client or fork of."), "dim", wrap=True))
         if isinstance(res, Exception) or not res:
-            self.body.message("No related software found in the catalogue yet.")
+            self.body.message(tr("No related software found in the catalogue yet."))
             return
         for g in res:
             self.body.v.addSpacing(10)
@@ -2138,7 +2140,7 @@ class Detail(QWidget):
             self.body.v.addWidget(lbl(g.sub, "dim"))
             for a, conf, ev, origin in g.entries[:8]:
                 r = Row(a, self.store.order, self.store)
-                r.setToolTip(f"{origin} · confidence {conf:.0%}\n{ev}")
+                r.setToolTip(tr('{0} · confidence {1:.0%}\n{2}').format(origin, conf, ev))
                 r.clicked.connect(self.store.open_app)
                 self.body.v.addWidget(r)
         self.body.end()
@@ -2147,9 +2149,9 @@ class Detail(QWidget):
         if self._idx != 1:
             return
         self.body.clear()
-        self.body.v.addWidget(lbl("Release, -bin and -git builds of this app in the AUR.", "dim"))
+        self.body.v.addWidget(lbl(tr("Release, -bin and -git builds of this app in the AUR."), "dim"))
         if isinstance(res, Exception) or not res:
-            self.body.message("No related versions found.")
+            self.body.message(tr("No related versions found."))
             return
         apps = []
         for p in res:
@@ -2239,8 +2241,8 @@ class AddonsPage(Page):
 
     def build(self):
         self.clear()
-        self.heading("Add-ons", "Wallpapers from the KDE Store." if bk.WINDOWS else
-                     "Themes, icons, cursors, wallpapers and more from the KDE Store. They are installed for you only, without a password.")
+        self.heading(tr("Add-ons"), tr("Wallpapers from the KDE Store.") if bk.WINDOWS else
+                     tr("Themes, icons, cursors, wallpapers and more from the KDE Store. They are installed for you only, without a password."))
         kinds = FlowRow()
         for k in addons.available_kinds():
             b = QPushButton(f"{k.emoji}  {k.label}")
@@ -2253,7 +2255,7 @@ class AddonsPage(Page):
         bar = QHBoxLayout()
         self.search = QLineEdit(self.query)
         self.search.setObjectName("search")
-        self.search.setPlaceholderText(f"Search {addons.BY_ID[self.kind].label.lower()}…  (press Enter)")
+        self.search.setPlaceholderText(tr('Search {0}…  (press Enter)').format(addons.BY_ID[self.kind].label.lower()))
         self.search.returnPressed.connect(self.run_search)
         bar.addWidget(self.search, 1)
         self.order = QComboBox()
@@ -2283,7 +2285,7 @@ class AddonsPage(Page):
     def fetch(self):
         self._request += 1
         mine = self._request
-        self.show_results("Asking the KDE Store…")
+        self.show_results(tr("Asking the KDE Store…"))
 
         def done(res):
             if mine != self._request:
@@ -2294,7 +2296,7 @@ class AddonsPage(Page):
             items, self.total = res
             have = {a.id for a in self.found}
             self.found += [a for a in items if a.id not in have]
-            self.show_results("" if self.found else "Nothing found.")
+            self.show_results("" if self.found else tr("Nothing found."))
         spawn(addons.browse, self.kind, self.query, self.sort, self.page_no, on_done=done)
 
     def more(self):
@@ -2314,7 +2316,7 @@ class AddonsPage(Page):
         if message:
             self.holder.addWidget(lbl(message, "muted", wrap=True, align=Qt.AlignmentFlag.AlignCenter))
         elif len(self.found) < self.total:
-            b = QPushButton(f"Show more  ({len(self.found)} of {self.total:,})")
+            b = QPushButton(tr('Show more  ({0} of {1:,})').format(len(self.found), self.total))
             b.setObjectName("pill")
             b.clicked.connect(self.more)
             self.holder.addWidget(b, 0, Qt.AlignmentFlag.AlignHCenter)
@@ -2340,27 +2342,27 @@ class AddonDetail(Page):
             shots.add(Preview(300, 170, url))
         self.v.addWidget(shots)
         if kind.runs_code:
-            warn = lbl("⚠  This kind of add-on can contain code that runs inside your desktop. It is made by a KDE Store user, "
-                       "not by Sunshine Store. Install it only if you trust the author.", "dim", wrap=True)
+            warn = lbl(tr("⚠  This kind of add-on can contain code that runs inside your desktop. It is made by a KDE Store user, "
+                       "not by Sunshine Store. Install it only if you trust the author."), "dim", wrap=True)
             self.v.addWidget(warn)
         if entry:
             bar = QHBoxLayout()
-            rm = QPushButton("Remove")
+            rm = QPushButton(tr("Remove"))
             rm.setObjectName("danger")
             rm.clicked.connect(lambda: self.store.run_changes([actions.addon_change(addon, remove=True)], self.refresh))
             bar.addWidget(rm)
             if bk.WINDOWS and addons.wallpaper_image(addon.id):
-                use = QPushButton("Set as wallpaper")
+                use = QPushButton(tr("Set as wallpaper"))
                 use.setObjectName("primary")
                 use.clicked.connect(lambda: self.store.toast(
-                    "Wallpaper changed." if addons.set_windows_wallpaper(addons.wallpaper_image(addon.id)) else "Windows refused that picture."))
+                    tr("Wallpaper changed.") if addons.set_windows_wallpaper(addons.wallpaper_image(addon.id)) else tr("Windows refused that picture.")))
                 bar.addWidget(use)
             bar.addStretch(1)
             self.v.addLayout(bar)
             if not bk.WINDOWS and kind.hint:
-                self.v.addWidget(lbl(f"Installed. Choose it in {kind.hint}.", "muted", wrap=True))
+                self.v.addWidget(lbl(tr('Installed. Choose it in {0}.').format(kind.hint), "muted", wrap=True))
         self.v.addSpacing(8)
-        self.v.addWidget(lbl("Files", "h2"))
+        self.v.addWidget(lbl(tr("Files"), "h2"))
         box = QFrame()
         box.setObjectName("boxed")
         v = QVBoxLayout(box)
@@ -2371,16 +2373,16 @@ class AddonDetail(Page):
             size = f"{f.size_kb / 1024:.1f} MB" if f.size_kb >= 1024 else f"{f.size_kb} KB"
             line.addWidget(lbl(size, "muted"), 1)
             here = bool(entry) and entry.get("file") == f.name
-            b = QPushButton("✔ Installed" if here else "Install")
+            b = QPushButton(tr("✔ Installed") if here else tr("Install"))
             b.setObjectName("pill")
             b.clicked.connect(lambda _, n=f.number: self.install(n))
             line.addWidget(b)
             v.addLayout(line)
         if not addon.files:
-            v.addWidget(lbl("This add-on has no direct download. Open its web page.", "dim"))
+            v.addWidget(lbl(tr("This add-on has no direct download. Open its web page."), "dim"))
         self.v.addWidget(box)
         if addon.page:
-            link = lbl(f"<a style='color:{GOLD_B}' href='{addon.page}'>Open the add-on's web page</a>")
+            link = lbl(tr("<a style='color:{0}' href='{1}'>Open the add-on's web page</a>").format(GOLD_B, addon.page))
             link.setOpenExternalLinks(addon.page.startswith("https://"))
             self.v.addWidget(link)
         text = addon.description or addon.summary
@@ -2394,9 +2396,8 @@ class AddonDetail(Page):
     def confirm_code(self) -> bool:
         if not addons.BY_ID[self.addon.kind].runs_code:
             return True
-        return QMessageBox.question(self, "This add-on can run code",
-                                    f"“{self.addon.name}” by {self.addon.author or 'an unknown author'} can run code on your desktop. "
-                                    "Install it?") == QMessageBox.StandardButton.Yes
+        return QMessageBox.question(self, tr("This add-on can run code"),
+                                    tr('“{0}” by {1} can run code on your desktop. Install it?').format(self.addon.name, self.addon.author or 'an unknown author')) == QMessageBox.StandardButton.Yes
 
     def install(self, number):
         if self.confirm_code():
@@ -2446,8 +2447,8 @@ class WidgetsPage(Page):
         mine = self._request
         self.clear()
         desktop = widgets_engine.LABELS[widgets_engine.detect()]
-        self.heading("Widgets", f"Widgets for {desktop}.")
-        self.message("Looking for widgets…")
+        self.heading(tr("Widgets"), tr('Widgets for {0}.').format(desktop))
+        self.message(tr("Looking for widgets…"))
         self.end()
 
         def done(found):
@@ -2459,23 +2460,23 @@ class WidgetsPage(Page):
         at = self.verticalScrollBar().value()
         self.clear()
         desktop = widgets_engine.LABELS[widgets_engine.detect()]
-        self.heading("Widgets", f"Widgets for {desktop}.")
+        self.heading(tr("Widgets"), tr('Widgets for {0}.').format(desktop))
         if isinstance(found, Exception):
-            self.message(f"Could not read the widgets: {found}")
+            self.message(tr('Could not read the widgets: {0}').format(found))
             self.end()
             return
         # Only the desktop's own widgets. Programs that draw widgets of their own are ordinary apps, not part of this page.
         found = [(system, [i for i in items if i.id != "windfall"], error)
                  for system, items, error in found if system.id != "programs"]
         if not found:
-            self.message(f"The store cannot manage widgets on {desktop}. It works with KDE Plasma, Xfce and GNOME.")
+            self.message(tr('The store cannot manage widgets on {0}. It works with KDE Plasma, Xfce and GNOME.').format(desktop))
         for system, items, error in found:
             self.v.addSpacing(10)
             row = QHBoxLayout()
             row.addWidget(lbl(system.label, "h2"))
             row.addStretch(1)
             if system.addon_kind:
-                more = QPushButton("Get more from the KDE Store")
+                more = QPushButton(tr("Get more from the KDE Store"))
                 more.setObjectName("pill")
                 more.clicked.connect(lambda _=False, k=system.addon_kind: self.get_more(k))
                 row.addWidget(more)
@@ -2513,12 +2514,12 @@ class WidgetsPage(Page):
             on.setStyleSheet(f"color: {GREEN}; font-weight: 700;")
             row.addWidget(on)
         if not item.installed and item.package:
-            self.button(row, "Install", lambda: self.install(item))
+            self.button(row, tr("Install"), lambda: self.install(item))
         if item.installed and item.can_enable and not (item.enabled and system.id != "plasma"):
-            self.button(row, "Add another" if item.enabled else "Turn on" if system.id != "xfce" else "Add to panel",
+            self.button(row, tr("Add another") if item.enabled else tr("Turn on") if system.id != "xfce" else tr("Add to panel"),
                         lambda: self.switch(system, item, True))
         if item.installed and item.can_disable and item.enabled is not False:
-            self.button(row, "Turn off", lambda: self.switch(system, item, False))
+            self.button(row, tr("Turn off"), lambda: self.switch(system, item, False))
         return row
 
     def button(self, row, text, action):
@@ -2559,9 +2560,9 @@ class DropZone(QFrame):
         v.setAlignment(Qt.AlignmentFlag.AlignCenter)
         icon = lbl("⬇", "h1", align=Qt.AlignmentFlag.AlignCenter)
         v.addWidget(icon)
-        v.addWidget(lbl("Drop a Windows installer or game here (.exe, .msi)", "h3", align=Qt.AlignmentFlag.AlignCenter))
+        v.addWidget(lbl(tr("Drop a Windows installer or game here (.exe, .msi)"), "h3", align=Qt.AlignmentFlag.AlignCenter))
         v.addWidget(lbl("or", "muted", align=Qt.AlignmentFlag.AlignCenter))
-        b = QPushButton("Browse…")
+        b = QPushButton(tr("Browse…"))
         b.setObjectName("pill")
         b.setFixedWidth(140)
         b.clicked.connect(self.browse)
@@ -2606,16 +2607,16 @@ class WindowsPage(Page):
     def build(self):
         st = self.store
         self.clear()
-        self.heading("Windows apps & games", "Run Windows programs on Sunshine OS. Drop an installer below: it is run with Wine or Proton in the "
-                     "terminal at the bottom, and the menu entry is created for you afterwards.", "WINDOWS")
+        self.heading(tr("Windows apps & games"), tr("Run Windows programs on Sunshine OS. Drop an installer below: it is run with Wine or Proton in the "
+                     "terminal at the bottom, and the menu entry is created for you afterwards."), tr("WINDOWS"))
         have = windows.runners()
         if not have:
             p = Panel()
             v = QVBoxLayout(p)
             v.setContentsMargins(22, 18, 22, 18)
-            v.addWidget(lbl("Wine is not installed yet", "h3"))
-            v.addWidget(lbl("Wine runs Windows programs. Install it from the store, then come back here.", "dim", wrap=True))
-            b = QPushButton("Find Wine in the store")
+            v.addWidget(lbl(tr("Wine is not installed yet"), "h3"))
+            v.addWidget(lbl(tr("Wine runs Windows programs. Install it from the store, then come back here."), "dim", wrap=True))
+            b = QPushButton(tr("Find Wine in the store"))
             b.setObjectName("primary")
             b.clicked.connect(lambda: (st.search.setText("wine"), st.do_search()))
             v.addWidget(b, 0, Qt.AlignmentFlag.AlignLeft)
@@ -2627,14 +2628,14 @@ class WindowsPage(Page):
         self.v.addLayout(self.slot)
 
         row = QHBoxLayout()
-        scan = QPushButton("Find Steam / Proton games")
+        scan = QPushButton(tr("Find Steam / Proton games"))
         scan.setObjectName("pill")
         scan.setEnabled(windows.has_steam_shortcuts())
-        scan.setToolTip("Runs steam-shortcuts: makes menu entries for installed Steam and Proton games" if windows.has_steam_shortcuts()
+        scan.setToolTip(tr("Runs steam-shortcuts: makes menu entries for installed Steam and Proton games") if windows.has_steam_shortcuts()
                         else "steam-shortcuts is not installed")
         scan.clicked.connect(lambda: st.run_steam_shortcuts())
         row.addWidget(scan)
-        watch = QCheckBox("Create menu entries automatically after each install")
+        watch = QCheckBox(tr("Create menu entries automatically after each install"))
         watch.setEnabled(windows.has_steam_shortcuts())
         watch.setChecked(windows.watch_enabled())
         watch.toggled.connect(lambda on: st.term.run(["steam-shortcuts", "--install-watch" if on else "--remove-watch"], "Steam shortcuts watcher"))
@@ -2643,7 +2644,7 @@ class WindowsPage(Page):
         self.v.addLayout(row)
 
         self.v.addSpacing(8)
-        self.v.addWidget(lbl("Installed Windows apps", "h2"))
+        self.v.addWidget(lbl(tr("Installed Windows apps"), "h2"))
         apps = []
         for p in bk.windows_pkgs(True):
             a = bk.App(p.name)
@@ -2652,7 +2653,7 @@ class WindowsPage(Page):
         if apps:
             self.cards(apps, st.order, st.open_app)
         else:
-            self.v.addWidget(lbl("Nothing here yet. Apps installed with Wine or Proton, and Steam games, appear here and in search.", "muted", wrap=True))
+            self.v.addWidget(lbl(tr("Nothing here yet. Apps installed with Wine or Proton, and Steam games, appear here and in search."), "muted", wrap=True))
         self.end()
 
     def ask(self, exe: str):
@@ -2663,7 +2664,7 @@ class WindowsPage(Page):
         p = Panel(strong=True)
         v = QVBoxLayout(p)
         v.setContentsMargins(22, 18, 22, 18)
-        v.addWidget(lbl("READY TO INSTALL", "step"))
+        v.addWidget(lbl(tr("READY TO INSTALL"), "step"))
         v.addWidget(lbl(os.path.basename(exe), "h3"))
         v.addWidget(lbl(exe, "muted", wrap=True))
         found = windows.list_runners()
@@ -2673,7 +2674,7 @@ class WindowsPage(Page):
         install_into = QComboBox()
         for box in (run_with, install_into):
             box.setMinimumWidth(360)
-        for text, box in (("Run with", run_with), ("Install into", install_into)):
+        for text, box in ((tr("Run with"), run_with), (tr("Install into"), install_into)):
             row = QHBoxLayout()
             name = lbl(text, "dim")
             name.setFixedWidth(90)
@@ -2694,8 +2695,8 @@ class WindowsPage(Page):
 
         def show_command(*_):
             command.set_text(shlex.join(windows.install_argv(exe, runner(), prefix())))
-            about.setText("A new prefix of its own, so one program can never break another." if not prefix()
-                          else "Installs next to what is already in this prefix. A different Wine or Proton may upgrade it.")
+            about.setText(tr("A new prefix of its own, so one program can never break another.") if not prefix()
+                          else tr("Installs next to what is already in this prefix. A different Wine or Proton may upgrade it."))
 
         def fill_prefixes(*_):
             """Proton without umu-launcher cannot reuse a plain Wine prefix, so none are offered for it."""
@@ -2703,7 +2704,7 @@ class WindowsPage(Page):
             chosen = windows.find_runner(runner())
             install_into.blockSignals(True)
             install_into.clear()
-            install_into.addItem("A new prefix", "")
+            install_into.addItem(tr("A new prefix"), "")
             if not chosen or chosen.kind == "wine" or windows.has_umu():
                 for name, folder, origin in windows.list_prefixes():
                     install_into.addItem(f"{name}   ({origin})", folder)
@@ -2715,15 +2716,15 @@ class WindowsPage(Page):
         install_into.currentIndexChanged.connect(show_command)
         fill_prefixes()
         btns = QHBoxLayout()
-        go = QPushButton("Install")
+        go = QPushButton(tr("Install"))
         go.setObjectName("primary")
         go.setEnabled(bool(found))
         go.clicked.connect(lambda: (self.store.install_windows(exe, runner(), prefix=prefix()), p.deleteLater()))
-        add = QPushButton("Already installed: just add it to the menu")
+        add = QPushButton(tr("Already installed: just add it to the menu"))
         add.setObjectName("pill")
         add.setEnabled(bool(found))
         add.clicked.connect(lambda: (self.store.install_windows(exe, runner(), add_only=True, prefix=prefix()), p.deleteLater()))
-        no = QPushButton("Cancel")
+        no = QPushButton(tr("Cancel"))
         no.clicked.connect(p.deleteLater)
         btns.addWidget(go)
         btns.addWidget(add)
@@ -2769,11 +2770,11 @@ def searchable_text(panel: QWidget) -> str:
 class Settings(QWidget):
     """Categories in a sidebar with a search box, one category on screen: the way system settings and
     most large apps lay them out."""
-    SECTIONS = (("themes", "🎨", "Appearance", "_appearance"), ("layout", "▦", "Layout", "_layouts"),
-                ("general", "⚙", "General", "_behaviour"), ("sources", "📦", "Sources", "_sources"),
-                ("catalogue", "🔎", "Catalogue", "_catalogue"), ("profiles", "👤", "Profiles", "_profiles"),
-                ("password", "🔑", "Password", "_password"), ("cli", "⌨", "Command line", "_command_line"),
-                ("advanced", "🛠", "Advanced", "_advanced"))
+    SECTIONS = (("themes", "🎨", tr("Appearance"), "_appearance"), ("layout", "▦", tr("Layout"), "_layouts"),
+                ("general", "⚙", tr("General"), "_behaviour"), ("sources", "📦", tr("Sources"), "_sources"),
+                ("catalogue", "🔎", tr("Catalogue"), "_catalogue"), ("profiles", "👤", tr("Profiles"), "_profiles"),
+                ("password", "🔑", tr("Password"), "_password"), ("cli", "⌨", tr("Command line"), "_command_line"),
+                ("advanced", "🛠", tr("Advanced"), "_advanced"))
 
     def __init__(self, store):
         super().__init__()
@@ -2787,9 +2788,9 @@ class Settings(QWidget):
         column = QVBoxLayout(side)
         column.setContentsMargins(12, 12, 12, 12)
         column.setSpacing(2)
-        column.addWidget(lbl("Settings", "h2"))
+        column.addWidget(lbl(tr("Settings"), "h2"))
         self.finder = QLineEdit()
-        self.finder.setPlaceholderText("Search settings…")
+        self.finder.setPlaceholderText(tr("Search settings…"))
         self.finder.setClearButtonEnabled(True)
         self.finder.textChanged.connect(self.filter)
         column.addWidget(self.finder)
@@ -2901,7 +2902,7 @@ class Settings(QWidget):
 
     # ---- layouts
     def _layouts(self):
-        v = self.panel("Layout", "Where navigation sits, what the first page shows and how apps are drawn. Works with every theme.")
+        v = self.panel(tr("Layout"), tr("Where navigation sits, what the first page shows and how apps are drawn. Works with every theme."))
         grid = CardFlow()
         grid.MIN_W, grid.GAP = 250, 10
         current = prefs.get(self.store.cfg, "layout")
@@ -2924,13 +2925,13 @@ class Settings(QWidget):
             b.clicked.connect(lambda _, i=layout.id: self.store.set_layout_id(i))
             grid.add(b)
         v.addWidget(grid)
-        self.check(v, "show_news", "Show news on the Explore page (from the Arch Linux and project release feeds)" if not bk.WINDOWS
-                   else "Show news on the Explore page (from the project release feeds)")
+        self.check(v, "show_news", tr("Show news on the Explore page (from the Arch Linux and project release feeds)") if not bk.WINDOWS
+                   else tr("Show news on the Explore page (from the project release feeds)"))
 
     # ---- themes
     def _appearance(self):
-        v = self.panel("Themes", "Pick a theme; it applies right away. The first group has its own artwork, shapes and fonts. "
-                       "They are unofficial and only inspired by what they are named after.")
+        v = self.panel(tr("Themes"), tr("Pick a theme; it applies right away. The first group has its own artwork, shapes and fonts. "
+                       "They are unofficial and only inspired by what they are named after."))
         worlds = SwatchFlow()
         worlds.MIN_W = WorldSwatch.W
         for t in filter(skins.get, themes_extra.WORLDS):      # a newer engine may know worlds this store cannot draw
@@ -2943,7 +2944,7 @@ class Settings(QWidget):
         rule.setObjectName("rule")
         rule.setFixedHeight(1)
         v.addWidget(rule)
-        v.addWidget(lbl("COLOUR THEMES  ·  “Midnight” lets the desktop shine through", "step"))
+        v.addWidget(lbl(tr("COLOUR THEMES  ·  “Midnight” lets the desktop shine through"), "step"))
         flow = SwatchFlow()
         current = self.store.cfg.get("theme", themes.DEFAULT_THEME)
         for t in all_themes(self.store.cfg):
@@ -2952,31 +2953,31 @@ class Settings(QWidget):
             if t["id"] == "gruvbox" and current != "gruvbox":
                 continue                             # superseded by Gruvbox Dark; kept for those who use it
             sw = Swatch(t)
-            sw.setToolTip(t.get("source", "") or "Your theme")
+            sw.setToolTip(t.get("source", "") or tr("Your theme"))
             sw.clicked.connect(lambda _, t=t: self.store.set_theme(t["id"]))
             flow.add(sw)
         v.addWidget(flow)
-        widgets = [self.button("Import theme…", self.import_theme), self.button("Export this theme…", self.export_theme),
-                   self.button("Build from a wallpaper…", self.store.theme_from_wallpaper)]
+        widgets = [self.button(tr("Import theme…"), self.import_theme), self.button(tr("Export this theme…"), self.export_theme),
+                   self.button(tr("Build from a wallpaper…"), self.store.theme_from_wallpaper)]
         if current.startswith("user-"):
-            widgets.append(self.button("Delete this imported theme", self.delete_theme, "danger"))
+            widgets.append(self.button(tr("Delete this imported theme"), self.delete_theme, "danger"))
         self.line(v, *widgets)
 
         v.addSpacing(6)
-        v.addWidget(lbl("Roundness of corners", "h3"))
+        v.addWidget(lbl(tr("Roundness of corners"), "h3"))
         self.radius, self.radius_text = self.slider(-1, prefs.MAX_RADIUS, prefs.get(self.store.cfg, "radius"),
                                                     lambda n: "as the theme says" if n < 0 else "square" if n == 0 else f"{n} px", "radius")
         self.line(v, self.radius, self.radius_text)
-        self.check(v, "style_icons", "Style app and navigation icons to match the theme",
+        self.check(v, "style_icons", tr("Style app and navigation icons to match the theme"),
                    self.store.set_icon_styling)
-        v.addWidget(lbl("Window opacity", "h3"))
+        v.addWidget(lbl(tr("Window opacity"), "h3"))
         value = prefs.get(self.store.cfg, "opacity")
         self.opacity, self.opacity_text = self.slider(35, 100, value or 35,
                                                       lambda n: "as the theme says" if n < 40 else f"{n}%", "opacity",
                                                       stored=lambda n: 0 if n < 40 else n)
         self.line(v, self.opacity, self.opacity_text)
         if not bk.WINDOWS:
-            v.addWidget(lbl("Transparency needs a compositor, such as the one in Hyprland or Plasma.", "muted"))
+            v.addWidget(lbl(tr("Transparency needs a compositor, such as the one in Hyprland or Plasma."), "muted"))
 
     def slider(self, low, high, value, describe, key, stored=lambda n: n):
         s = QSlider(Qt.Orientation.Horizontal)
@@ -3010,7 +3011,7 @@ class Settings(QWidget):
         suggested = os.path.join(os.path.expanduser("~"), prefs.slug(theme["label"]) + ".sunshine-theme.json")
         path, _ = QFileDialog.getSaveFileName(self, "Export this theme", suggested, "Theme files (*.json)")
         if path:
-            self.attempt(lambda: (prefs.export_theme(theme, path), self.say("Theme saved to " + path)))
+            self.attempt(lambda: (prefs.export_theme(theme, path), self.say(tr("Theme saved to ") + path)))
 
     def delete_theme(self):
         prefs.delete_theme(self.store.cfg, self.store.cfg.get("theme", ""))
@@ -3018,8 +3019,8 @@ class Settings(QWidget):
 
     # ---- sources
     def _sources(self):
-        v = self.panel("Sources and their order", "When a program is offered by several sources, the one higher in this list is picked. "
-                       "Untick a source to leave it out of search results.")
+        v = self.panel(tr("Sources and their order"), tr("When a program is offered by several sources, the one higher in this list is picked. "
+                       "Untick a source to leave it out of search results."))
         from uni import sources_setup
         order = list(self.store.order)
         installable = [s for s in sources_setup.toggles() if s not in order]
@@ -3039,36 +3040,36 @@ class Settings(QWidget):
             row = [box, up, down]
             if missing:
                 setup = sources_setup.recipe(source)
-                install = self.button("Install", lambda s=source: self.setup_manager(s), "primary")
+                install = self.button(tr("Install"), lambda s=source: self.setup_manager(s), "primary")
                 install.setEnabled(not setup.manual and bool(setup.steps))
                 if setup.manual:
-                    install.setToolTip("No supported installer is available on this system.")
+                    install.setToolTip(tr("No supported installer is available on this system."))
                 row.append(install)
             self.line(v, *row)
         if bk.WINDOWS:
-            self.check(v, "msstore_search", "Search the Microsoft Store as you type (live; needs a connection)")
-        self.line(v, self.button("Default order", self.default_order))
+            self.check(v, "msstore_search", tr("Search the Microsoft Store as you type (live; needs a connection)"))
+        self.line(v, self.button(tr("Default order"), self.default_order))
         if bk.WINDOWS:
             self._managers()
 
     # ---- Windows package managers: whether each works, and setting it up from here
-    WIN_MANAGERS = (("winget", "Windows programs"), ("msstore", "Microsoft Store apps, reached through winget"),
-                    ("flatpak", "Linux apps from Flathub, run in WSL"))
+    WIN_MANAGERS = (("winget", tr("Windows programs")), ("msstore", tr("Microsoft Store apps, reached through winget")),
+                    ("flatpak", tr("Linux apps from Flathub, run in WSL")))
 
     def _managers(self):
-        v = self.panel("Package managers", "What each source needs on this computer. Set up installs or repairs it; "
-                       "what it runs is shown in the terminal, and Windows asks before anything runs as administrator.")
+        v = self.panel(tr("Package managers"), tr("What each source needs on this computer. Set up installs or repairs it; "
+                       "what it runs is shown in the terminal, and Windows asks before anything runs as administrator."))
         self._mgr = {}
         for source, about in self.WIN_MANAGERS:
-            name = QLabel(f"<b>{source_name(source)}</b><br><span style='opacity:.7'>{about}</span>")
+            name = QLabel(tr("<b>{0}</b><br><span style='opacity:.7'>{1}</span>").format(source_name(source), about))
             name.setMinimumWidth(260)
-            state = lbl("Checking…", "muted")
+            state = lbl(tr("Checking…"), "muted")
             state.setWordWrap(True)
-            go = self.button("Set up", lambda s=source: self.setup_manager(s))
+            go = self.button(tr("Set up"), lambda s=source: self.setup_manager(s))
             go.setEnabled(False)
             self._mgr[source] = (state, go)
             self.line(v, name, state, go)
-        self.line(v, self.button("Check again", self.check_managers))
+        self.line(v, self.button(tr("Check again"), self.check_managers))
         self.check_managers()
 
     @staticmethod
@@ -3082,28 +3083,28 @@ class Settings(QWidget):
                 out[source] = (status.ok, status.reason + ("" if status.ok else ". " + status.fix))
             elif source == "msstore":
                 problem = sources_setup.msstore_problem()
-                out[source] = (not problem, {"": "Works", "no-winget": "Needs winget",
-                                             "pinning": "This network blocks it (error 0x8a15005e, certificate check). Set up allows it."
+                out[source] = (not problem, {"": tr("Works"), "no-winget": tr("Needs winget"),
+                                             "pinning": tr("This network blocks it (error 0x8a15005e, certificate check). Set up allows it.")
                                              }.get(problem, f"Does not answer: {problem}"))
             elif source == "flatpak":
                 ok = sources_setup.installed("flatpak")
-                out[source] = (ok, "Works, in WSL" if ok else "Not set up (needs WSL with Ubuntu; the setup installs it)")
+                out[source] = (ok, tr("Works, in WSL") if ok else tr("Not set up (needs WSL with Ubuntu; the setup installs it)"))
             else:
                 ok = sources_setup.installed(source)
-                out[source] = (ok, "Works" if ok else "Not installed")
+                out[source] = (ok, tr("Works") if ok else tr("Not installed"))
         return out
 
     def check_managers(self):
         for state, go in self._mgr.values():
-            state.setText("Checking…")
+            state.setText(tr("Checking…"))
             go.setEnabled(False)
 
         def done(found):
             try:
                 for source, (state, go) in self._mgr.items():
-                    ok, text = found.get(source, (False, "Could not be checked")) if isinstance(found, dict) else (False, str(found))
+                    ok, text = found.get(source, (False, tr("Could not be checked"))) if isinstance(found, dict) else (False, str(found))
                     state.setText(("✔ " if ok else "✖ ") + text)
-                    go.setText("Repair" if ok else "Set up")
+                    go.setText(tr("Repair") if ok else tr("Set up"))
                     go.setEnabled(True)
             except RuntimeError:          # the settings were closed meanwhile
                 pass
@@ -3112,7 +3113,7 @@ class Settings(QWidget):
     def setup_manager(self, source):
         store = self.store
         if store.term.busy or store.chain is not None:
-            store.toast("Another task is running in the terminal. Wait for it or press Stop there.")
+            store.toast(tr("Another task is running in the terminal. Wait for it or press Stop there."))
             return
         store.term_btn.setChecked(True)
 
@@ -3131,9 +3132,9 @@ class Settings(QWidget):
                 store._src_on.discard(source)
                 self.set_flag("sources", [s for s in bk.SOURCES if s in store._src_on])
                 self.save_order(store.order)
-                store.toast(f"{source_name(source)} is set up.")
+                store.toast(tr('{0} is set up.').format(source_name(source)))
             else:
-                store.toast(f"Setting up {source_name(source)} did not finish. The terminal says why.")
+                store.toast(tr('Setting up {0} did not finish. The terminal says why.').format(source_name(source)))
             try:
                 self.check_managers()
             except (RuntimeError, AttributeError):
@@ -3173,7 +3174,7 @@ class Settings(QWidget):
                 name = "native" if source == native and not bk.WINDOWS else source
                 configfile.set_source(name, enabled=source in self.store._src_on, priority=position)
         except (uniconfig.ConfigError, OSError, ValueError) as exc:
-            QMessageBox.warning(self, "Sunshine Store", f"Could not update the uni settings: {exc}")
+            QMessageBox.warning(self, "Sunshine Store", tr('Could not update the uni settings: {0}').format(exc))
             return
 
     # ---- profiles
@@ -3181,25 +3182,25 @@ class Settings(QWidget):
         return prefs.profiles_dir(bk.CONFIG_PATH)
 
     def _profiles(self):
-        v = self.panel("Profiles", "A profile holds your settings, your imported themes and the list of your apps. Save one before "
+        v = self.panel(tr("Profiles"), tr("A profile holds your settings, your imported themes and the list of your apps. Save one before "
                        "reinstalling, or export it to set up another computer. Loading a profile never installs anything by itself: "
-                       "missing apps are offered for the queue.")
+                       "missing apps are offered for the queue."))
         self.profile_name = QLineEdit()
         self.profile_name.setObjectName("search")
-        self.profile_name.setPlaceholderText("Name of a new profile, for example “Laptop”")
+        self.profile_name.setPlaceholderText(tr("Name of a new profile, for example “Laptop”"))
         self.profile_name.setFixedWidth(420)
-        self.line(v, self.profile_name, self.button("Create from this computer", self.create_profile, "primary"))
-        self.line(v, self.button("Import a profile…", self.import_profile),
-                  self.button("Export my apps as an install script…", self.export_script))
+        self.line(v, self.profile_name, self.button(tr("Create from this computer"), self.create_profile, "primary"))
+        self.line(v, self.button(tr("Import a profile…"), self.import_profile),
+                  self.button(tr("Export my apps as an install script…"), self.export_script))
         saved = prefs.list_profiles(self.folder())
         if not saved:
-            v.addWidget(lbl("No profiles yet.", "muted"))
+            v.addWidget(lbl(tr("No profiles yet."), "muted"))
         for path, profile in saved:
             text = lbl(f"{profile['name']}", "h3")
-            info = lbl(f"{len(profile['apps'])} apps  ·  {len(profile['themes'])} own themes  ·  from {profile['system'].title()}", "muted")
+            info = lbl(tr('{0} apps  ·  {1} own themes  ·  from {2}').format(len(profile['apps']), len(profile['themes']), profile['system'].title()), "muted")
             row = self.line(v, text, info)
-            for label, action, kind in (("Load", self.load_profile, "pill"), ("Update", self.update_profile, "pill"),
-                                        ("Export…", self.export_profile, "pill"), ("Delete", self.delete_profile, "danger")):
+            for label, action, kind in ((tr("Load"), self.load_profile, "pill"), (tr("Update"), self.update_profile, "pill"),
+                                        (tr("Export…"), self.export_profile, "pill"), (tr("Delete"), self.delete_profile, "danger")):
                 row.addWidget(self.button(label, lambda a=action, p=path: a(p), kind))
 
     def create_profile(self):
@@ -3208,15 +3209,15 @@ class Settings(QWidget):
     def capture(self, name, done=None):
         """Read the installed apps in the background (it takes a few seconds), then save."""
         if not prefs.clean_text(name):
-            self.say("Give the profile a name first.")
+            self.say(tr("Give the profile a name first."))
             return
         cfg = dict(self.store.cfg)
         store = self.store
-        store.toast("Reading your installed apps…")
+        store.toast(tr("Reading your installed apps…"))
 
         def finish(pkgs):
             if isinstance(pkgs, Exception):
-                store.toast(f"Could not read the installed apps: {pkgs}")
+                store.toast(tr('Could not read the installed apps: {0}').format(pkgs))
                 return
             apps = [{"source": p.source, "ref": p.app_id if p.source in ("flatpak", "appimage") else p.name, "label": p.label}
                     for p in pkgs]
@@ -3226,7 +3227,7 @@ class Settings(QWidget):
             except prefs.PrefsError as exc:
                 store.toast(str(exc))
                 return
-            store.toast(f"Saved the profile “{profile['name']}” with {len(profile['apps'])} apps.")
+            store.toast(tr('Saved the profile “{0}” with {1} apps.').format(profile['name'], len(profile['apps'])))
             store.rebuild_settings()
             if done:
                 done(profile)
@@ -3238,20 +3239,20 @@ class Settings(QWidget):
         if not target:
             return
         store = self.store
-        store.toast("Reading your installed apps…")
+        store.toast(tr("Reading your installed apps…"))
 
         def done(pkgs):
             if isinstance(pkgs, Exception):
-                store.toast(f"Could not read the installed apps: {pkgs}")
+                store.toast(tr('Could not read the installed apps: {0}').format(pkgs))
                 return
             apps = [{"source": p.source, "ref": p.app_id if p.source in ("flatpak", "appimage") else p.name, "label": p.label}
                     for p in pkgs]
             try:
                 with open(target, "w", encoding="utf-8", newline="\n") as f:
                     f.write(prefs.install_script(apps))
-                store.toast("Script saved to " + target)
+                store.toast(tr("Script saved to ") + target)
             except OSError as exc:
-                store.toast(f"Could not save the script: {exc}")
+                store.toast(tr('Could not save the script: {0}').format(exc))
         spawn(bk.list_installed, True, on_done=done)
 
     def update_profile(self, path):
@@ -3264,7 +3265,7 @@ class Settings(QWidget):
             target, _ = QFileDialog.getSaveFileName(self, "Export the profile", suggested, "Profiles (*.json)")
             if target:
                 prefs.export_profile(profile, target)
-                self.say("Profile saved to " + target)
+                self.say(tr("Profile saved to ") + target)
         self.attempt(work)
 
     def import_profile(self):
@@ -3280,11 +3281,11 @@ class Settings(QWidget):
             profile["name"], n = f"{base} ({n})", n + 1
         prefs.save_profile(profile, self.folder())
         note = f" {profile['skipped']} damaged app entries were left out." if profile["skipped"] else ""
-        self.say(f"Imported “{profile['name']}”. Press Load to use it.{note}")
+        self.say(tr('Imported “{0}”. Press Load to use it.{1}').format(profile['name'], note))
         self.store.rebuild_settings()
 
     def delete_profile(self, path):
-        if QMessageBox.question(self, "Delete the profile", "Delete this saved profile? Your apps are not touched.") == QMessageBox.StandardButton.Yes:
+        if QMessageBox.question(self, tr("Delete the profile"), tr("Delete this saved profile? Your apps are not touched.")) == QMessageBox.StandardButton.Yes:
             try:
                 os.remove(path)
             except OSError as exc:
@@ -3294,17 +3295,17 @@ class Settings(QWidget):
     def load_profile(self, path):
         def work():
             profile = prefs.import_profile(path)
-            if QMessageBox.question(self, "Load the profile",
-                                    f"Replace your current settings with “{profile['name']}”?") != QMessageBox.StandardButton.Yes:
+            if QMessageBox.question(self, tr("Load the profile"),
+                                    tr('Replace your current settings with “{0}”?').format(profile['name'])) != QMessageBox.StandardButton.Yes:
                 return
             store = self.store
             prefs.apply_profile(store.cfg, profile)
             store.apply_settings()
-            store.toast("Settings loaded. Checking which apps are missing…")
+            store.toast(tr("Settings loaded. Checking which apps are missing…"))
 
             def compare(pkgs):
                 if isinstance(pkgs, Exception):
-                    store.toast(f"Could not read the installed apps: {pkgs}")
+                    store.toast(tr('Could not read the installed apps: {0}').format(pkgs))
                     return
                 installed = {(p.source, p.app_id if p.source in ("flatpak", "appimage") else p.name) for p in pkgs}
                 # The same package counts as installed whether it came from the repositories or the AUR.
@@ -3316,33 +3317,40 @@ class Settings(QWidget):
 
     # ---- behaviour
     def _behaviour(self):
-        v = self.panel("Behaviour")
-        pages = [("home", "Explore"), ("installed", "Installed"), ("updates", "Updates"), ("addons", "Add-ons"), ("queue", "Queue")]
+        v = self.panel(tr("Behaviour"))
+        pages = [("home", tr("Explore")), ("installed", tr("Installed")), ("updates", tr("Updates")), ("addons", tr("Add-ons")), ("queue", tr("Queue"))]
         combo = QComboBox()
         for key, label in pages:
             combo.addItem(label, key)
         combo.setCurrentIndex([k for k, _ in pages].index(prefs.get(self.store.cfg, "start_page")))
         combo.currentIndexChanged.connect(lambda i: self.set_flag("start_page", combo.itemData(i)))
-        self.line(v, lbl("Open the store on", "dim"), combo)
-        self.check(v, "check_updates", "Look for updates (at start; once a day outside Arch)")
-        self.check(v, "auto_terminal", "Open the terminal automatically when something installs")
+        self.line(v, lbl(tr("Open the store on"), "dim"), combo)
+        speak = QComboBox()                    # the language of the store itself; read at start
+        speak.addItem(tr("Automatic (system language)"), "auto")
+        for code in i18n.SUPPORTED:
+            speak.addItem(i18n.NAMES[code], code)
+        speak.setCurrentIndex(max(0, speak.findData(i18n.saved())))
+        speak.currentIndexChanged.connect(lambda i: (i18n.save(speak.itemData(i)), self.store.toast(tr("The language changes the next time the store starts."))))
+        self.line(v, lbl(tr("Language"), "dim"), speak)
+        self.check(v, "check_updates", tr("Look for updates (at start; once a day outside Arch)"))
+        self.check(v, "auto_terminal", tr("Open the terminal automatically when something installs"))
         height = QSpinBox()
         height.setRange(150, 2000)
         height.setSingleStep(20)
         height.setSuffix(" px")
         height.setValue(prefs.get(self.store.cfg, "term_height"))
         height.valueChanged.connect(lambda n: self.set_flag("term_height", n))
-        self.line(v, lbl("Terminal height", "dim"), height)
-        self.check(v, "fetch_icons", "Find missing icons (may download small packages, up to 30 MB each)",
+        self.line(v, lbl(tr("Terminal height"), "dim"), height)
+        self.check(v, "fetch_icons", tr("Find missing icons (may download small packages, up to 30 MB each)"),
                    lambda on: (setattr(icon_service(), "download", on), icon_service().known.clear()))
-        self.line(v, self.button("Change interests…", self.store.show_onboarding))
+        self.line(v, self.button(tr("Change interests…"), self.store.show_onboarding))
 
     # ---- catalogue
     def _catalogue(self):
-        v = self.panel("Fast search catalog", "The store keeps a local copy of the app lists so searches are instant."
+        v = self.panel(tr("Fast search catalog"), tr("The store keeps a local copy of the app lists so searches are instant.")
                        + ("" if bk.WINDOWS else " A small background service keeps it fresh: every 5 hours of active use, or every 36 hours "
                           "in total, whichever comes first."))
-        self.svc = QCheckBox("Keep the catalog fresh in the background")
+        self.svc = QCheckBox(tr("Keep the catalog fresh in the background"))
         self.svc.setChecked(bk.service_enabled())
         self.svc.toggled.connect(self.toggle_service)
         v.addWidget(self.svc)
@@ -3351,30 +3359,29 @@ class Settings(QWidget):
         v.addWidget(self.summary)
         self.srcs = lbl("", "muted", wrap=True)
         v.addWidget(self.srcs)
-        self.refresh_btn = self.button("Refresh now", self.store.refresh_catalog)
+        self.refresh_btn = self.button(tr("Refresh now"), self.store.refresh_catalog)
         self.refresh_msg = lbl("", "muted")
         self.line(v, self.refresh_btn, self.refresh_msg)
 
     def _password(self):
-        v = self.panel("Password", "Your password is never stored. With this on, the system's own authorisation service remembers that "
-                       "you approved the store for a few minutes. AUR builds may still ask again, because the AUR helper asks on its own.")
-        box = self.check(v, "remember_auth", "Keep my authorisation for a few minutes")
+        v = self.panel(tr("Password"), tr("Your password is never stored. With this on, the system's own authorisation service remembers that "
+                       "you approved the store for a few minutes. AUR builds may still ask again, because the AUR helper asks on its own."))
+        box = self.check(v, "remember_auth", tr("Keep my authorisation for a few minutes"))
         if not actions.helper_ready():
             box.setEnabled(False)
-            box.setToolTip("Available when the store is installed as a package.")
+            box.setToolTip(tr("Available when the store is installed as a package."))
 
     def _command_line(self):
         """Switches of the uni engine that live in its own config file."""
         from uni import config as uniconfig, configfile
-        v = self.panel("Command line (uni / sunstore)", f"Saved in {uniconfig.default_config_path()}. Everything else there is in "
-                       "the menu:  sunstore options")
+        v = self.panel(tr("Command line (uni / sunstore)"), tr('Saved in {0}. Everything else there is in the menu:  sunstore options').format(uniconfig.default_config_path()))
         try:
             current = uniconfig.load()
         except uniconfig.ConfigError as exc:
             v.addWidget(lbl(str(exc), "muted", wrap=True))
             return
-        switches = [("safety", "snapper", "Snapshot around changes (needs snapper)"), ("resolver", "repology", "Look up package names on repology.org"),
-                    ("syntax", "notice", "Explain translated commands"), ("general", "log", "Keep an activity log")]
+        switches = [("safety", "snapper", tr("Snapshot around changes (needs snapper)")), ("resolver", "repology", tr("Look up package names on repology.org")),
+                    ("syntax", "notice", tr("Explain translated commands")), ("general", "log", tr("Keep an activity log"))]
         for section, key, label in switches[1:] if bk.WINDOWS else switches:
             box = QCheckBox(label)
             box.setChecked(current[section][key])
@@ -3384,20 +3391,20 @@ class Settings(QWidget):
                     uniconfig.ensure_user_config()
                     configfile.set_value(section, key, on)
                 except (OSError, ValueError) as exc:
-                    self.say(f"Could not save: {exc}")
+                    self.say(tr('Could not save: {0}').format(exc))
             box.toggled.connect(changed)
             v.addWidget(box)
 
     # ---- everything, as text
     def _advanced(self):
-        v = self.panel("All settings", "Every setting of the store as text. Edit and press Apply; values that are not valid are refused "
-                       "and named. Reset puts everything back to the defaults and keeps your queue, themes and profiles.")
+        v = self.panel(tr("All settings"), tr("Every setting of the store as text. Edit and press Apply; values that are not valid are refused "
+                       "and named. Reset puts everything back to the defaults and keeps your queue, themes and profiles."))
         self.raw = QPlainTextEdit()
         self.raw.setFixedHeight(280)
         self.raw.setPlainText(self.settings_text())
         v.addWidget(self.raw)
-        self.line(v, self.button("Apply", self.apply_raw, "primary"), self.button("Reload", lambda: self.raw.setPlainText(self.settings_text())),
-                  self.button("Reset all settings", self.reset_all, "danger"))
+        self.line(v, self.button(tr("Apply"), self.apply_raw, "primary"), self.button(tr("Reload"), lambda: self.raw.setPlainText(self.settings_text())),
+                  self.button(tr("Reset all settings"), self.reset_all, "danger"))
 
     def settings_text(self):
         values = {key: prefs.get(self.store.cfg, key) for key in prefs.SETTINGS if key not in FILE_ONLY}
@@ -3411,34 +3418,34 @@ class Settings(QWidget):
             if not isinstance(data, dict):
                 raise ValueError("the text must be one { … } object")
         except ValueError as exc:
-            QMessageBox.warning(self, "Sunshine Store", f"That is not valid: {exc}")
+            QMessageBox.warning(self, "Sunshine Store", tr('That is not valid: {0}').format(exc))
             return
         good = {k: v for k, v in prefs.clean_settings(data).items() if k not in FILE_ONLY}
         bad = sorted(set(data) - set(good))
         if bad:
-            QMessageBox.warning(self, "Sunshine Store", "Nothing was changed. These are unknown or have a value that is not allowed:\n"
+            QMessageBox.warning(self, "Sunshine Store", tr("Nothing was changed. These are unknown or have a value that is not allowed:\n")
                                 + ", ".join(bad))
             return
         self.store.cfg.update(good)
         self.store.apply_settings()
-        self.say("Settings applied.")
+        self.say(tr("Settings applied."))
 
     def reset_all(self):
-        if QMessageBox.question(self, "Reset settings", "Put every setting back to its default?") == QMessageBox.StandardButton.Yes:
+        if QMessageBox.question(self, tr("Reset settings"), tr("Put every setting back to its default?")) == QMessageBox.StandardButton.Yes:
             kept = {k: self.store.cfg[k] for k in FILE_ONLY if k in self.store.cfg}
             prefs.reset(self.store.cfg)
             self.store.cfg.update(kept)
             self.store.apply_settings()
-            self.say("Settings are back to their defaults.")
+            self.say(tr("Settings are back to their defaults."))
 
     def toggle_service(self, on):
         if not bk.set_service(on):
             self.svc.blockSignals(True)
             self.svc.setChecked(not on)
             self.svc.blockSignals(False)
-            self.store.toast("Could not change the background service here (is the store installed system-wide?).")
+            self.store.toast(tr("Could not change the background service here (is the store installed system-wide?)."))
         else:
-            self.store.toast("Background catalog updates " + ("enabled." if on else "disabled."))
+            self.store.toast(tr("Background catalog updates ") + ("enabled." if on else "disabled."))
 
     def refresh_summary(self):
         self.summary.setText(bk.catalog_summary())
@@ -3466,13 +3473,13 @@ class PermissionBar(QFrame):
         self.text = lbl("", "h3")
         self.text.setWordWrap(True)
         row.addWidget(self.text, 1)
-        self.details = QPushButton("Details")
+        self.details = QPushButton(tr("Details"))
         self.details.setObjectName("primary")
         self.details.clicked.connect(lambda: self.box().exec())
         self.close_button = QPushButton("✕")
         self.close_button.setObjectName("round")
-        self.close_button.setToolTip("Ignore for now")
-        self.close_button.setAccessibleName("Ignore for now")
+        self.close_button.setToolTip(tr("Ignore for now"))
+        self.close_button.setAccessibleName(tr("Ignore for now"))
         self.close_button.clicked.connect(self.hide)
         for b in (self.details, self.close_button):
             b.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -3484,7 +3491,7 @@ class PermissionBar(QFrame):
             return
         self.report = perms.report(findings)
         names = ", ".join(os.path.basename(f.path) for f in findings[:3]) + (", …" if len(findings) > 3 else "")
-        self.text.setText(f"Cannot read {names} (permissions)")
+        self.text.setText(tr('Cannot read {0} (permissions)').format(names))
         self.show()
 
     def box(self) -> QMessageBox:
@@ -3534,7 +3541,7 @@ class Store(QWidget):
         self.sidebar = QFrame()
         self.sidebar.setObjectName("sidebar")
         self.side_box = QVBoxLayout(self.sidebar)
-        self.brand = lbl("☀ Sunshine", "brand")
+        self.brand = lbl(tr("☀ Sunshine"), "brand")
         shell.addWidget(self.sidebar)
         main = QVBoxLayout()
         main.setContentsMargins(0, 0, 0, 0)
@@ -3554,10 +3561,10 @@ class Store(QWidget):
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             return b
 
-        self.back_btn = round_button("‹", "Back (Alt+Left)")
+        self.back_btn = round_button("‹", tr("Back (Alt+Left)"))
         self.back_btn.clicked.connect(self.go_back)
         self.back_btn.setEnabled(False)
-        self.search_btn = round_button("⌕", "Search (Ctrl+F)", True)
+        self.search_btn = round_button("⌕", tr("Search (Ctrl+F)"), True)
         self.search_btn.setChecked(True)
 
         self.switcher = QFrame()
@@ -3565,10 +3572,10 @@ class Store(QWidget):
         self.switch_box = QHBoxLayout(self.switcher)
         self.switch_box.setContentsMargins(4, 4, 4, 4)
         self.switch_box.setSpacing(2)
-        views = [("home", "⌂", "Explore"), ("installed", "✓", "Installed"), ("updates", "↑", "Updates"), ("addons", "+", "Add-ons"),
-                 ("widgets", "⊞", "Widgets")]
+        views = [("home", "⌂", tr("Explore")), ("installed", "✓", tr("Installed")), ("updates", "↑", tr("Updates")), ("addons", "+", tr("Add-ons")),
+                 ("widgets", "⊞", tr("Widgets"))]
         if not bk.WINDOWS:
-            views.append(("windows", "▣", "Windows"))     # running Windows programs with Wine
+            views.append(("windows", "▣", tr("Windows")))     # running Windows programs with Wine
         self.views, self.update_count, self.nav = views, 0, {}
         self._updates_known, self.gx_corner = False, None
         for key, _emoji, _label in views:
@@ -3578,16 +3585,16 @@ class Store(QWidget):
             b.clicked.connect(lambda _, k=key: self.go(k))
             self.nav[key] = b
 
-        self.queue_nav = QPushButton("Queue")
+        self.queue_nav = QPushButton(tr("Queue"))
         self.queue_nav.setObjectName("queue")
         self.queue_nav.setCheckable(True)
         self.queue_nav.clicked.connect(lambda: self.go("queue"))
-        self.update_btn = QPushButton("⟳  Update all")
+        self.update_btn = QPushButton(tr("⟳  Update all"))
         self.update_btn.setObjectName("update")
         self.update_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.update_btn.setToolTip("Update everything in one go (runs in the terminal below)")
+        self.update_btn.setToolTip(tr("Update everything in one go (runs in the terminal below)"))
         self.update_btn.clicked.connect(self.full_update)
-        self.nav["settings"] = round_button("⚙︎", "Settings", True)
+        self.nav["settings"] = round_button("⚙︎", tr("Settings"), True)
         self.nav["settings"].clicked.connect(lambda: self.go("settings"))
         # A newer Sunshine Store: appears beside the settings button when one is found (see check_app_update).
         self.store_update = None
@@ -3607,7 +3614,7 @@ class Store(QWidget):
         sb.setContentsMargins(24, 10, 24, 2)
         self.search = QLineEdit()
         self.search.setObjectName("search")
-        self.search.setPlaceholderText("Search apps, games and tools in every source…")
+        self.search.setPlaceholderText(tr("Search apps, games and tools in every source…"))
         self.search.setClearButtonEnabled(True)
         self.search.setMaximumWidth(720)
         self.search.textChanged.connect(self.on_text)
@@ -3677,10 +3684,10 @@ class Store(QWidget):
         main.addWidget(self.split, 1)
         bar = QHBoxLayout()
         bar.setContentsMargins(32, 4, 32, 8)
-        self.term_btn = QPushButton("⌨  Terminal")
+        self.term_btn = QPushButton(tr("⌨  Terminal"))
         self.term_btn.setObjectName("pill")
         self.term_btn.setCheckable(True)
-        self.term_btn.setToolTip("Show or hide the terminal (Ctrl+`)")
+        self.term_btn.setToolTip(tr("Show or hide the terminal (Ctrl+`)"))
         self.term_btn.toggled.connect(self.set_terminal)
         bar.addStretch(1)
         bar.addWidget(self.term_btn)
@@ -3876,7 +3883,7 @@ class Store(QWidget):
                 self.nav["settings"].setObjectName("rail")
             else:
                 self.nav["settings"].setObjectName("side")
-                self.nav["settings"].setText("⚙  Settings")
+                self.nav["settings"].setText(tr("⚙  Settings"))
             self.side_box.addWidget(self.nav["settings"])
         elif where == "bottom":
             self.dock_box.addStretch(1)
@@ -3911,7 +3918,7 @@ class Store(QWidget):
             self.search_btn.setText("")
             self.search_btn._sunstore_base_icon_size = QSize(20, 20)
             self.nav["settings"].setIcon(QIcon(skins.symbol_pixmap("⚙︎", 20, SKIN_THEME, STYLE_ICONS)))
-            self.nav["settings"].setText("Settings" if mode == "side" else "")
+            self.nav["settings"].setText(tr("Settings") if mode == "side" else "")
             self.nav["settings"]._sunstore_base_icon_size = QSize(20, 20)
         else:
             self.search_btn.setIcon(QIcon())
@@ -3927,7 +3934,7 @@ class Store(QWidget):
         self.apply_settings()
         for page in (self.home, self.results, self.installed_page, self.category_page):
             page.clear()
-        self.toast("Layout: " + LAYOUT.label)
+        self.toast(tr("Layout: ") + LAYOUT.label)
 
     def surprise(self):
         """Open a random app from a random category."""
@@ -3939,10 +3946,10 @@ class Store(QWidget):
         spawn(bk.category_apps, random.choice(pool).id, "", 40, on_done=done)
 
     def show_shortcuts(self):
-        QMessageBox.information(self, "Keyboard shortcuts", "\n".join(
+        QMessageBox.information(self, tr("Keyboard shortcuts"), "\n".join(
             [f"Ctrl+{n}    {label}" for n, (_k, _e, label) in enumerate(self.views, 1)] +
             ["Ctrl+F    Search", "Alt+Left    Back", "Ctrl+,    Settings", "Ctrl+R    Surprise me", "Ctrl+`    Terminal",
-             "F1    This list"]))
+             tr("F1    This list")]))
 
     def fill_legend(self):
         c = FRAME
@@ -4041,7 +4048,7 @@ class Store(QWidget):
         elif cur is self.detail and self.detail.app:
             self.detail.show_app(self.detail.app, self.detail.pkg)
         self.rebuild_settings()
-        self.toast("Theme: " + theme_by_id(tid, self.cfg).get("label", tid))
+        self.toast(tr("Theme: ") + theme_by_id(tid, self.cfg).get("label", tid))
 
     def theme_from_wallpaper(self):
         start = os.path.expanduser("~/Pictures/wallpapers")
@@ -4052,7 +4059,7 @@ class Store(QWidget):
             if pal:
                 self.set_theme("custom", pal)
             else:
-                self.toast("Could not read that image.")
+                self.toast(tr("Could not read that image."))
 
     def toast(self, text):
         self.status.setText(text)
@@ -4132,7 +4139,7 @@ class Store(QWidget):
 
     def run_changes(self, changes, after=None):
         def done(failed):
-            self.toast("Done." if not failed else "That did not work. The terminal below shows what happened.")
+            self.toast(tr("Done.") if not failed else tr("That did not work. The terminal below shows what happened."))
             if after:
                 after()
         self.run_steps(actions.plan(changes, self.cfg.get("remember_auth", True)), done)
@@ -4144,7 +4151,7 @@ class Store(QWidget):
         self._building = True
         self._first_build = first
         if first:
-            self.toast("Preparing the app catalog for the first time. Results appear as each source is ready…")
+            self.toast(tr("Preparing the app catalog for the first time. Results appear as each source is ready…"))
         self.settings.refresh_btn.setEnabled(False)
         def prog(m):
             self.settings.refresh_msg.setText(m)
@@ -4158,10 +4165,10 @@ class Store(QWidget):
             self.settings.refresh_summary()
             ok = not isinstance(res, Exception)
             busy = ok and isinstance(res, dict) and res.get("busy")
-            self.settings.refresh_msg.setText("A refresh is already running; the catalogue updates by itself when it finishes." if busy else
-                                              "Catalog is up to date." if ok else f"Could not refresh: {res}")
+            self.settings.refresh_msg.setText(tr("A refresh is already running; the catalogue updates by itself when it finishes.") if busy else
+                                              tr("Catalog is up to date.") if ok else f"Could not refresh: {res}")
             if first and not busy:
-                self.toast("Catalog ready." if ok else f"Could not build the catalog: {res}")
+                self.toast(tr("Catalog ready.") if ok else f"Could not build the catalog: {res}")
             bk.refresh_installed()
             self.check_catalogue()
             self.check_app_update()                     # every re-fetch also asks for a newer store
@@ -4223,9 +4230,9 @@ class Store(QWidget):
             self.catalogue_updated()
         running = index.refresh_running()
         if running and not self._building:
-            self.settings.refresh_msg.setText("Refreshing in the background…")
+            self.settings.refresh_msg.setText(tr("Refreshing in the background…"))
         elif self._was_running and not running and not self._building:
-            self.settings.refresh_msg.setText("Catalog is up to date.")
+            self.settings.refresh_msg.setText(tr("Catalog is up to date."))
             self.settings.refresh_summary()
         self._was_running = running
         if self._ticks % 200 == 0 and not self._building and not running and index.due() and not bk.service_enabled():
@@ -4245,7 +4252,7 @@ class Store(QWidget):
             return
         if cur is self.results and self._query:
             self.rerun_search()
-        self.toast("Catalogue updated" + (f"  ·  {n:,} new packages found" if n else ""))
+        self.toast(tr("Catalogue updated") + (f"  ·  {n:,} new packages found" if n else ""))
 
     def rerun_search(self):
         q = self._query
@@ -4319,16 +4326,16 @@ class Store(QWidget):
         pg = self.home
         pg.clear()
         if not index.exists():
-            pg.message("Preparing the app catalog…\nThis only happens once and takes a few seconds.")
+            pg.message(tr("Preparing the app catalog…\nThis only happens once and takes a few seconds."))
             return
-        pg.message("Loading your shelves…")
+        pg.message(tr("Loading your shelves…"))
         chosen = self.cfg.get("interests") or []
         # Everyone sees every section; what they picked as interests comes first
         ids = list(dict.fromkeys([bk.OLD_INTERESTS.get(i, i) for i in chosen] + [i[0] for i in bk.INTERESTS]))
         favourites = prefs.favourites(self.cfg)
         size = max(LAYOUT.shelf_size, 12)
         self._home_ids = ids
-        extra = [(s_, label) for s_, label in (("flatpak", "Popular on Flathub"), ("appimage", "Popular AppImages")) if s_ in bk.SOURCES]
+        extra = [(s_, label) for s_, label in (("flatpak", tr("Popular on Flathub")), ("appimage", tr("Popular AppImages"))) if s_ in bk.SOURCES]
 
         def work():
             shelves = [bk.interest_shelf(i, size) for i in ids]
@@ -4356,7 +4363,7 @@ class Store(QWidget):
         pg = self.home
         pg.clear()
         if isinstance(res, Exception):
-            pg.message(f"Could not load the catalog: {res}")
+            pg.message(tr('Could not load the catalog: {0}').format(res))
             return
         self._home_data = res
         shelves, trending, favourites, sections = res
@@ -4383,7 +4390,7 @@ class Store(QWidget):
             hero.opened.connect(self.open_app)
             pg.v.addWidget(hero)
         elif feats and style == "dial":
-            heading("SPEED DIAL")
+            heading(tr("SPEED DIAL"))
             pool, have = list(feats), {x.key for x in feats}
             for _title, apps in shelves:                       # eight tiles, from the user's own shelves
                 for app_ in apps[3:]:
@@ -4405,11 +4412,11 @@ class Store(QWidget):
                 pg.v.addWidget(tiles)
         self.gx_corner = None
         if LAYOUT.news == "corner":
-            heading("SUNSHINE CORNER")
+            heading(tr("SUNSHINE CORNER"))
             meters = [("updates", str(self.update_count) if self._updates_known else "…", "updates waiting"),
                       ("queue", str(len(self.queue)), "changes in the queue"),
                       ("favourites", str(len(favourites)), "favourites")]
-            buttons = [("⟳  Update all", self.full_update), ("⌨  Terminal", self.term_btn.toggle),
+            buttons = [(tr("⟳  Update all"), self.full_update), (tr("⌨  Terminal"), self.term_btn.toggle),
                        ("☰  Installed apps", lambda: self.go("installed"))]
             self.gx_corner = layouts_ui.gx_corner(items, trending, self.order, self.open_app, (meters, buttons))
             pg.v.addWidget(self.gx_corner)
@@ -4420,14 +4427,14 @@ class Store(QWidget):
 
         pg.v.addSpacing(12)
         bar = QHBoxLayout()
-        bar.addWidget(lbl("CATEGORIES" if LAYOUT.id == "gaming" else "Categories", "h2"))
+        bar.addWidget(lbl(tr("CATEGORIES") if LAYOUT.id == "gaming" else tr("Categories"), "h2"))
         bar.addStretch(1)
-        lucky = QPushButton("🎲  Surprise me")
+        lucky = QPushButton(tr("🎲  Surprise me"))
         lucky.setObjectName("pill")
         lucky.clicked.connect(lambda _: self.surprise())
         bar.addWidget(lucky)
         if prefs.get(self.cfg, "show_news"):
-            all_news = QPushButton("📰  All news")
+            all_news = QPushButton(tr("📰  All news"))
             all_news.setObjectName("pill")
             all_news.clicked.connect(lambda _=False: self.open_news())
             bar.addWidget(all_news)
@@ -4435,7 +4442,7 @@ class Store(QWidget):
         pg.v.addWidget(self.category_block())
 
         if favourites:
-            heading("♥  Your favourites")
+            heading(tr("♥  Your favourites"))
             pg.cards(favourites, self.order, self.open_app)
         if items and LAYOUT.news == "panel":
             pg.v.addSpacing(12)
@@ -4457,10 +4464,10 @@ class Store(QWidget):
                         heading("⭐  " + label)
                         pg.cards(popular, self.order, self.open_app)
         if trending and LAYOUT.news != "corner":               # the corner already lists them
-            heading("🔥  Trending in the AUR")
+            heading(tr("🔥  Trending in the AUR"))
             pg.cards(trending, self.order, self.open_app)
         if more:
-            button = QPushButton(f"Show {len(more)} more sections")
+            button = QPushButton(tr('Show {0} more sections').format(len(more)))
             button.setObjectName("pill")
 
             def reveal(_=False, rest=more, anchor=button):
@@ -4482,7 +4489,7 @@ class Store(QWidget):
         bar.addStretch(1)
         ids = getattr(self, "_home_ids", [])
         if 0 <= index_ < len(ids):
-            link = QPushButton("See all →")
+            link = QPushButton(tr("See all →"))
             link.setObjectName("pill")
             link.clicked.connect(lambda _=False, i=ids[index_]: self.open_category(i))
             bar.addWidget(link)
@@ -4490,7 +4497,7 @@ class Store(QWidget):
 
     def category_block(self) -> QWidget:
         entries = [(c.id, c.emoji, c.label) for c in categories.CATEGORIES]
-        entries.append(("addons", "✨", "Themes & wallpapers" if not bk.WINDOWS else "Wallpapers"))
+        entries.append(("addons", "✨", tr("Themes & wallpapers") if not bk.WINDOWS else tr("Wallpapers")))
 
         def opener(iid):
             return (lambda *_: self.go("addons")) if iid == "addons" else (lambda *_, i=iid: self.open_category(i))
@@ -4516,7 +4523,7 @@ class Store(QWidget):
         self.visited(pg, ("category", iid, sub))
         top = categories.get(iid)
         pg.clear()
-        pg.message("Loading…")
+        pg.message(tr("Loading…"))
         pg.end()
         self.stack.setCurrentWidget(pg)
         self.check_nav("")
@@ -4527,14 +4534,14 @@ class Store(QWidget):
                 return
             pg.clear()
             if isinstance(res, Exception):
-                pg.message(f"Could not load this category: {res}")
+                pg.message(tr('Could not load this category: {0}').format(res))
                 pg.end()
                 return
             title, apps = res
             pg.heading(f"{top.emoji}  {top.label}")
             if top.subs:
                 row = FlowRow()
-                for node_id, label in [("", "All")] + [(x.id, x.label) for x in top.subs]:
+                for node_id, label in [("", tr("All"))] + [(x.id, x.label) for x in top.subs]:
                     b = QPushButton(label.replace("&", "&&"))
                     b.setObjectName("pill")
                     b.setCheckable(True)
@@ -4545,7 +4552,7 @@ class Store(QWidget):
             if apps:
                 pg.cards(apps, self.order, self.open_app)
             else:
-                pg.message("Nothing in this category yet. The catalogue may still be loading.")
+                pg.message(tr("Nothing in this category yet. The catalogue may still be loading."))
             pg.end()
         spawn(bk.category_apps, iid, sub, 90, on_done=done)
 
@@ -4558,12 +4565,11 @@ class Store(QWidget):
     def offer_apps(self, profile_name, missing, foreign):
         note = f" {foreign} come from sources this system does not have." if foreign else ""
         if not missing:
-            self.toast(f"“{profile_name}” is loaded. All of its apps are already here.{note}")
+            self.toast(tr('“{0}” is loaded. All of its apps are already here.{1}').format(profile_name, note))
             return
         names = ", ".join(a["label"] for a in missing[:12]) + ("…" if len(missing) > 12 else "")
-        if QMessageBox.question(self, "Apps from this profile",
-                                f"{len(missing)} app(s) are not installed:\n{names}\n\nAdd them to the queue? You can review the queue "
-                                f"before anything is installed.{note}") != QMessageBox.StandardButton.Yes:
+        if QMessageBox.question(self, tr("Apps from this profile"),
+                                tr('{0} app(s) are not installed:\n{1}\n\nAdd them to the queue? You can review the queue before anything is installed.{2}').format(len(missing), names, note)) != QMessageBox.StandardButton.Yes:
             return
         self.queue_apps(missing)
 
@@ -4578,7 +4584,7 @@ class Store(QWidget):
 
     def sync_queue_button(self):
         n = len(self.queue)
-        self.queue_nav.setText(f"Queue  {n}" if n else "Queue")
+        self.queue_nav.setText(f"Queue  {n}" if n else tr("Queue"))
         self.queue_nav.setProperty("busy", "true" if n else "false")
         self.queue_nav.style().unpolish(self.queue_nav)
         self.queue_nav.style().polish(self.queue_nav)
@@ -4592,14 +4598,14 @@ class Store(QWidget):
         current = next((c for c in self.queue if c.key == change.key), None)
         if current and current.remove == remove:
             self.queue = [c for c in self.queue if c.key != change.key]
-            self.toast("Taken out of the queue: " + change.label)
+            self.toast(tr("Taken out of the queue: ") + change.label)
         elif current:
             self.queue = [c for c in self.queue if c.key != change.key]
             self.queue.append(change)
             self.toast(f"Changed queued action to {change.verb.lower()}: " + change.label)
         else:
             self.queue.append(change)
-            self.toast(f"Queued: {change.verb.lower()} {change.label}. Open the queue to apply everything at once.")
+            self.toast(tr('Queued: {0} {1}. Open the queue to apply everything at once.').format(change.verb.lower(), change.label))
         self.save_queue()
 
     def unqueue(self, keys):
@@ -4611,18 +4617,18 @@ class Store(QWidget):
     def build_queue(self):
         pg = self.queue_page
         pg.clear()
-        pg.heading("Queue", "Collect what you want to change, then apply it in one go. " + (
-            "Windows may ask for permission for each installer." if bk.WINDOWS else
-            "Packages that need your password are installed together, so you are asked once for them."))
+        pg.heading(tr("Queue"), tr("Collect what you want to change, then apply it in one go. ") + (
+            tr("Windows may ask for permission for each installer.") if bk.WINDOWS else
+            tr("Packages that need your password are installed together, so you are asked once for them.")))
         if not self.queue:
-            pg.message("Nothing is queued.\nPress + next to an app, or “Add to queue” on its page.")
+            pg.message(tr("Nothing is queued.\nPress + next to an app, or “Add to queue” on its page."))
             pg.end()
             return
         bar = QHBoxLayout()
         apply = QPushButton(f"Apply {len(self.queue)} change" + ("s" if len(self.queue) > 1 else ""))
         apply.setObjectName("primary")
         apply.clicked.connect(self.apply_queue)
-        clear = QPushButton("Clear")
+        clear = QPushButton(tr("Clear"))
         clear.setObjectName("danger")
         clear.clicked.connect(lambda: self.unqueue({c.key for c in self.queue}))
         bar.addWidget(apply)
@@ -4643,7 +4649,7 @@ class Store(QWidget):
             line.addWidget(lbl(f"{source_name(change.source)}  ·  {change.ref}", "muted"), 1)
             x = QPushButton("✕")
             x.setObjectName("round")
-            x.setToolTip("Take out of the queue")
+            x.setToolTip(tr("Take out of the queue"))
             x.clicked.connect(lambda _, k=change.key: self.unqueue({k}))
             line.addWidget(x)
             v.addLayout(line)
@@ -4666,7 +4672,7 @@ class Store(QWidget):
             return
 
         def done(failed):
-            self.toast("The queue is done." if not failed else "Not everything worked. What is left stays in the queue; see the terminal.")
+            self.toast(tr("The queue is done.") if not failed else tr("Not everything worked. What is left stays in the queue; see the terminal."))
             if self.stack.currentWidget() is self.queue_page:
                 self.build_queue()
         self.run_steps(steps, done, stop_on_error=True,
@@ -4677,7 +4683,7 @@ class Store(QWidget):
         """The whole news log in its own window. The list opens at once from the cache; a newer answer is used next time."""
         items = news.archive_cached() or news.cached()
         if not items:
-            self.toast("No news yet. Connect to the internet and try again.")
+            self.toast(tr("No news yet. Connect to the internet and try again."))
             return
         NewsWindow(items, self).exec()
         spawn(lambda: news.archive(force=True), on_done=lambda *_: None)
@@ -4696,7 +4702,7 @@ class Store(QWidget):
         if not commands:
             return False
         last = len(commands) - 1
-        self.chain[0:0] = [type(step)(step.title if i == last else "Removing the other package", argv,
+        self.chain[0:0] = [type(step)(step.title if i == last else tr("Removing the other package"), argv,
                                       step.changes if i == last else [], step.ok_codes)
                            for i, argv in enumerate(commands)]
         return True
@@ -4713,11 +4719,11 @@ class Store(QWidget):
 
     def run_steps(self, steps, on_done, stop_on_error=True, step_done=None) -> bool:
         if self.term.busy or self.chain is not None:
-            self.toast("Another task is running in the terminal. Wait for it or press Stop there.")
+            self.toast(tr("Another task is running in the terminal. Wait for it or press Stop there."))
             self.term_btn.setChecked(True)
             return False
         if not steps:
-            self.toast("There is nothing to run.")
+            self.toast(tr("There is nothing to run."))
             return False
         if self.cfg.get("auto_terminal", True):
             self.term_btn.setChecked(True)
@@ -4740,7 +4746,7 @@ class Store(QWidget):
                 return
             step = self.chain.pop(0)
             if getattr(step, "aur_targets", ()) or getattr(step, "aur_upgrade", False):
-                self.toast("Fetching AUR build files for review…")
+                self.toast(tr("Fetching AUR build files for review…"))
                 spawn(lambda: aur_review.prepare(step.aur_targets, upgrade=step.aur_upgrade),
                       on_done=lambda result: reviewed(step, result))
                 return
@@ -4770,7 +4776,7 @@ class Store(QWidget):
                 else:
                     verified(step, code, run.after(ticket))
             if isinstance(ticket, Exception):
-                self.term.say(f"Not run: the undo script could not be written: {ticket}\n", "err")
+                self.term.say(tr('Not run: the undo script could not be written: {0}\n').format(ticket), "err")
                 if session is not None:
                     session.close()
                 failed.append(step)
@@ -4786,7 +4792,7 @@ class Store(QWidget):
 
         def reviewed(step, session):
             if isinstance(session, Exception):
-                self.term.say(f"AUR review failed: {session}\n", "err")
+                self.term.say(tr('AUR review failed: {0}\n').format(session), "err")
                 failed.append(step)
                 finish()
                 return
@@ -4803,7 +4809,7 @@ class Store(QWidget):
                     session.close()
                 dialog.deleteLater()
             if not approved:
-                self.term.say("AUR review canceled; nothing was built.\n", "warn")
+                self.term.say(tr("AUR review canceled; nothing was built.\n"), "warn")
                 failed.append(step)
                 finish()
                 return
@@ -4836,8 +4842,8 @@ class Store(QWidget):
     def build_installed(self):
         pg = self.installed_page
         pg.clear()
-        pg.heading("Installed", "Everything you added yourself, from every source", "LIBRARY")
-        pg.message("Loading…")
+        pg.heading(tr("Installed"), tr("Everything you added yourself, from every source"), tr("LIBRARY"))
+        pg.message(tr("Loading…"))
         pg.end()
         spawn(bk.list_installed, not self.show_all, on_done=self.installed_ready)
 
@@ -4846,8 +4852,8 @@ class Store(QWidget):
         pg.clear()
         if isinstance(pkgs, Exception):
             pkgs = []
-        pg.heading("Installed", f"{len(pkgs)} " + ("packages, including system tools" if self.show_all else "apps"), "LIBRARY")
-        tog = QPushButton("Show apps only" if self.show_all else "Show all packages (including system)")
+        pg.heading(tr("Installed"), f"{len(pkgs)} " + ("packages, including system tools" if self.show_all else "apps"), tr("LIBRARY"))
+        tog = QPushButton(tr("Show apps only") if self.show_all else tr("Show all packages (including system)"))
         tog.setObjectName("pill")
         tog.setFixedWidth(300)
         tog.clicked.connect(lambda: (setattr(self, "show_all", not self.show_all), self.build_installed()))
@@ -4863,33 +4869,33 @@ class Store(QWidget):
     def build_updates(self):
         pg = self.updates_page
         pg.clear()
-        pg.heading("Updates", UPDATE_TEXT, "KEEP IT FRESH")
-        b = QPushButton("⟳  Update everything now")
+        pg.heading(tr("Updates"), UPDATE_TEXT, tr("KEEP IT FRESH"))
+        b = QPushButton(tr("⟳  Update everything now"))
         b.setObjectName("primary")
         b.setFixedWidth(280)
         b.clicked.connect(self.full_update)
         pg.v.addWidget(b, 0, Qt.AlignmentFlag.AlignLeft)
         pg.v.addSpacing(8)
-        pg.v.addWidget(lbl("Checking what can be updated…", "muted"))
+        pg.v.addWidget(lbl(tr("Checking what can be updated…"), "muted"))
         pg.end()
         def done(res):
             if self.stack.currentWidget() is not pg:
                 return
             pg.clear()
-            pg.heading("Updates", UPDATE_TEXT, "KEEP IT FRESH")
-            b2 = QPushButton("⟳  Update everything now")
+            pg.heading(tr("Updates"), UPDATE_TEXT, tr("KEEP IT FRESH"))
+            b2 = QPushButton(tr("⟳  Update everything now"))
             b2.setObjectName("primary")
             b2.setFixedWidth(280)
             b2.clicked.connect(self.full_update)
             pg.v.addWidget(b2, 0, Qt.AlignmentFlag.AlignLeft)
             if isinstance(res, Exception):
-                pg.v.addWidget(lbl(f"Could not check for updates: {res}", "muted", wrap=True))
+                pg.v.addWidget(lbl(tr('Could not check for updates: {0}').format(res), "muted", wrap=True))
             else:
                 total = sum(len(v) for v in res.values())
                 pg.v.addSpacing(6)
-                pg.v.addWidget(lbl("Everything is up to date." if not total else f"{total} updates available", "h2"))
-                for title, key in (("System packages", NATIVE or "pacman"), ("AUR packages", "aur"), ("Flatpak apps", "flatpak"),
-                                   ("Windows apps (winget)", "winget")):
+                pg.v.addWidget(lbl(tr("Everything is up to date.") if not total else f"{total} updates available", "h2"))
+                for title, key in ((tr("System packages"), NATIVE or "pacman"), (tr("AUR packages"), "aur"), (tr("Flatpak apps"), "flatpak"),
+                                   (tr("Windows apps (winget)"), "winget")):
                     items = res.get(key, [])
                     if items:
                         pg.v.addWidget(lbl(f"{title}  ·  {len(items)}", "h3"))
@@ -4977,11 +4983,11 @@ class Store(QWidget):
     def show_results(self, q, res, ms=0):
         if isinstance(res, bk.NoCatalog):
             self.results.clear()
-            self.results.message("The catalog is still being prepared. Try again in a few seconds.")
+            self.results.message(tr("The catalog is still being prepared. Try again in a few seconds."))
             return
         if isinstance(res, Exception):
             self.results.clear()
-            self.results.message(f"Search failed: {res}")
+            self.results.message(tr('Search failed: {0}').format(res))
             return
         self._results = res
         self.render_results(q, ms)
@@ -4993,7 +4999,7 @@ class Store(QWidget):
             if w:
                 w.deleteLater()
         counts = {s: sum(1 for a in self._results if s in a.items) for s in bk.SOURCES}
-        lab = lbl("SOURCES", "step")
+        lab = lbl(tr("SOURCES"), "step")
         self.pillbar.addWidget(lab)
         for s in bk.SOURCES:
             b = QPushButton(f"{source_name(s)}  {counts[s]}")
@@ -5002,10 +5008,10 @@ class Store(QWidget):
             b.setChecked(s in self._src_on)
             col = source_color(s)
             b.setStyleSheet(f"QPushButton#pill:checked {{ border-color: {col}; color: {col}; background: {rgba(col, 0.12)}; }}")
-            b.setToolTip("Click to include or leave out " + source_name(s))
+            b.setToolTip(tr("Click to include or leave out ") + source_name(s))
             b.clicked.connect(lambda _, s=s: self.toggle_source(s, q))
             self.pillbar.addWidget(b)
-        allb = QPushButton("All")
+        allb = QPushButton(tr("All"))
         allb.setObjectName("pill")
         allb.clicked.connect(lambda: self.set_sources(set(bk.SOURCES), q))
         self.pillbar.addWidget(allb)
@@ -5018,10 +5024,10 @@ class Store(QWidget):
         pg.clear()
         shown = len(on) < len(bk.SOURCES)
         stale = getattr(self._results, "stale", [])
-        pg.heading(f"Results for “{q}”", f"{len(apps)} apps" + (f"  ·  {len(on)} of {len(bk.SOURCES)} sources" if shown else "") + (f"  ·  {ms:.0f} ms" if ms else "")
-                   + (f"  ·  ⚠ {'; '.join(stale)}" if stale else ""), "SEARCH")
+        pg.heading(tr('Results for “{0}”').format(q), f"{len(apps)} apps" + (f"  ·  {len(on)} of {len(bk.SOURCES)} sources" if shown else "") + (f"  ·  {ms:.0f} ms" if ms else "")
+                   + (f"  ·  ⚠ {'; '.join(stale)}" if stale else ""), tr("SEARCH"))
         if not apps:
-            pg.message("Nothing found in the selected sources. Try selecting more of them above, or a more general word.")
+            pg.message(tr("Nothing found in the selected sources. Try selecting more of them above, or a more general word."))
         HEAD = bk.HEAD_SIZE                                # best matches first, then what the catalogue knows around them
         def add_rows(items):
             for a in items:
@@ -5039,11 +5045,11 @@ class Store(QWidget):
             opened = grp.title in self._rel_open
             for a, conf, ev, origin in (ents if opened else ents[:5]):
                 r = Row(a, eff_order, self)
-                r.setToolTip(f"{origin} · confidence {conf:.0%}\n{ev}")
+                r.setToolTip(tr('{0} · confidence {1:.0%}\n{2}').format(origin, conf, ev))
                 r.clicked.connect(self.open_app)
                 pg.v.addWidget(r)
             if len(ents) > 5 and not opened:
-                more = QPushButton(f"Show {len(ents) - 5} more")
+                more = QPushButton(tr('Show {0} more').format(len(ents) - 5))
                 more.setObjectName("pill")
                 more.setFixedWidth(160)
                 more.clicked.connect(lambda _, t=grp.title: self.open_group(t, q))
@@ -5051,7 +5057,7 @@ class Store(QWidget):
         if len(apps) > HEAD:
             if any(any(s in on for s in e[0].items) for g in getattr(self._results, "related", []) for e in g.entries):
                 pg.v.addSpacing(16)
-                pg.v.addWidget(lbl("More results", "h2"))
+                pg.v.addWidget(lbl(tr("More results"), "h2"))
             add_rows(apps[HEAD:])
         pg.end()
 
@@ -5076,7 +5082,7 @@ class Store(QWidget):
             self.refresh_update_count()
             if self.nav["updates"].isChecked():
                 self.build_updates()
-            self.toast("Everything is updated." if not failed else "Some updates did not finish. The terminal below shows why.")
+            self.toast(tr("Everything is updated.") if not failed else tr("Some updates did not finish. The terminal below shows why."))
         self.run_steps(actions.update_plan(self.cfg.get("remember_auth", True)), done, stop_on_error=False)
 
     def refresh_update_count(self):
@@ -5092,7 +5098,7 @@ class Store(QWidget):
                     self.gx_corner.numbers["updates"].setText(str(n))
                 except RuntimeError:                              # the page was rebuilt meanwhile
                     self.gx_corner = None
-            self.update_btn.setText("⟳  Update all" + (f"  ({n})" if n else ""))
+            self.update_btn.setText(tr("⟳  Update all") + (f"  ({n})" if n else ""))
         spawn(bk.list_updates, on_done=done)
 
     # ---- the store's own updates
@@ -5107,24 +5113,23 @@ class Store(QWidget):
                 return                                  # up to date, or offline: a button already shown stays
             self.store_update = found
             where = "the AUR" if found.channel == "aur" else "GitHub"
-            self.store_update_btn.setText(f"⬆  Store {found.version}")
-            self.store_update_btn.setToolTip(f"Sunshine Store {found.version} is available on {where} (you have {VERSION}). "
-                                             "Click to update.")
+            self.store_update_btn.setText(tr('⬆  Store {0}').format(found.version))
+            self.store_update_btn.setToolTip(tr('Sunshine Store {0} is available on {1} (you have {2}). Click to update.').format(found.version, where, VERSION))
             self.store_update_btn.show()
         spawn(appupdate.check, VERSION, on_done=done)
 
     def update_app(self, found):
         argv = appupdate.command(found)
         if not argv:
-            QMessageBox.information(self, "Sunshine Store", "Updating from the AUR needs paru or yay.\n"
-                                    "Build the sunshine-store package from the AUR the way you installed it.")
+            QMessageBox.information(self, "Sunshine Store", tr("Updating from the AUR needs paru or yay.\n"
+                                    "Build the sunshine-store package from the AUR the way you installed it."))
             return
         if bk.WINDOWS:
             # The installer replaces the store's files, so it gets its own window and the store closes.
             try:
                 subprocess.Popen(argv, creationflags=subprocess.CREATE_NEW_CONSOLE)
             except OSError as exc:
-                self.toast(f"Could not start the update: {exc}")
+                self.toast(tr('Could not start the update: {0}').format(exc))
                 return
             self.close()
             return
@@ -5132,7 +5137,7 @@ class Store(QWidget):
 
         def done(code):
             if code == 0:
-                self.toast("Updated. Close and reopen the store to use the new version.")
+                self.toast(tr("Updated. Close and reopen the store to use the new version."))
                 self.store_update_btn.hide()
         if found.channel == "aur":
             self.run_steps(actions.plan([actions.Change("aur", appupdate.PACKAGE, "Sunshine Store")]),
@@ -5145,7 +5150,7 @@ class Store(QWidget):
         if add_only:
             path = windows.add_to_menu(exe, prefix=prefix, runner=runner)
             bk.refresh_installed()
-            self.toast("Added to the menu: " + os.path.basename(path))
+            self.toast(tr("Added to the menu: ") + os.path.basename(path))
             self.go("windows")
             return
         if self.cfg.get("auto_terminal", True):
@@ -5160,8 +5165,8 @@ class Store(QWidget):
                               on_finished=lambda c: (bk.refresh_installed(), self.go("windows")))
             else:
                 self.go("windows")
-        self.term.run(argv, "Installing " + os.path.basename(exe), on_finished=done)
-        self.toast("Installing " + os.path.basename(exe) + " with " + getattr(windows.find_runner(runner), "label", "Wine") + "…")
+        self.term.run(argv, tr("Installing ") + os.path.basename(exe), on_finished=done)
+        self.toast(tr("Installing ") + os.path.basename(exe) + " with " + getattr(windows.find_runner(runner), "label", "Wine") + "…")
 
     def run_steam_shortcuts(self):
         if self.cfg.get("auto_terminal", True):
@@ -5185,11 +5190,11 @@ class Store(QWidget):
             if pkg.source == "wine" and remove:
                 self.go("windows")
                 return
-            self.toast(("Removed " if remove else "Installed ") + pkg.label)
+            self.toast((tr("Removed ") if remove else tr("Installed ")) + pkg.label)
             if self.detail.pkg is pkg:
                 self.detail.show_app(self.detail.app, pkg)
         else:
-            self.toast("That did not work. The terminal below shows what happened.")
+            self.toast(tr("That did not work. The terminal below shows what happened."))
 
 
 def main():

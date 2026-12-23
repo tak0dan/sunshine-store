@@ -1,3 +1,5 @@
+[English](README.md) · [Українська](README.uk.md) · [Español](README.es.md) · [Français](README.fr.md)
+
 # Sunshine Store
 
 An app store for **Arch, Debian, Fedora and openSUSE** based Linux (and for Windows), built on the
@@ -269,6 +271,11 @@ a package through the helper, and the window starting offscreen).
 On Arch it needs `python-pyqt6`, `polkit`; recommended: `libjxl` (repo app icons), `paru` or `yay` (AUR installs), `flatpak`, `wine` (Windows apps), `pacman-contrib` (update counts),
 `archlinux-appstream-data`, `inter-font`, `ttf-cormorant`. Snap results appear only when `snapd` is installed.
 Enable the background catalogue refresh: `systemctl --user enable --now uni-catalog.timer` (or use Settings).
+
+## Language
+The store (window and terminal) is available in English, Ukrainian, Spanish and French. The language follows the system locale;
+change it in *Settings → Behaviour → Language* or with `SUNSHINE_STORE_LANG=fr` (`en`, `uk`, `es`, `fr`). Text without a translation is shown in English.
+Translations: `src/catalog_uk.py`, `src/catalog_es.py`, `src/catalog_fr.py` (English text → translation); `python3 tools/i18n-keys.py` lists every text, and `tests/test_i18n.py` checks them.
 
 ## How the catalogue works
 - **Generations.** Package data is written per source into snapshots readers cannot see. Publishing a catalogue generation is

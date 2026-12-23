@@ -13,6 +13,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UNI = os.path.abspath(os.environ.get("UNI_PATH") or os.path.join(ROOT, "..", "UNI-pkg-manager"))
 sys.path.insert(0, os.path.join(ROOT, "src"))
 import perms  # noqa: E402
+import i18n  # noqa: E402
+i18n.set_language("en")        # these tests read the English messages
 
 try:
     import PyQt6  # noqa: F401
@@ -91,7 +93,7 @@ class Unreadable(unittest.TestCase):
         shutil.copytree(os.path.join(ROOT, "src"), store, ignore=skip)
         shutil.copytree(os.path.join(UNI, "uni"), os.path.join(engine, "uni"), ignore=skip)
         self.close(os.path.join(self.dir, close))
-        env = dict(os.environ, QT_QPA_PLATFORM="offscreen", HOME=self.dir,
+        env = dict(os.environ, QT_QPA_PLATFORM="offscreen", SUNSHINE_STORE_LANG="en", HOME=self.dir,
                    XDG_CONFIG_HOME=self.dir, XDG_CACHE_HOME=self.dir)
         env.pop("PYTHONPATH", None)
         env.pop("UNI_PATH", None)

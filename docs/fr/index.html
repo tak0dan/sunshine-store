@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sunshine Store</title>
+<meta name="description" content="Un seul magasin d’applications pour Arch, Debian, Ubuntu, Fedora, openSUSE et Windows : pacman, apt, dnf, zypper, AUR, Flatpak, AppImage, Snap, winget et le Microsoft Store.">
+<link rel="icon" href="../img/icon.png">
+<!--hreflang-->
+<link rel="canonical" href="https://tak0dan.github.io/sunshine-store/fr/">
+<link rel="alternate" hreflang="en" href="https://tak0dan.github.io/sunshine-store/">
+<link rel="alternate" hreflang="uk" href="https://tak0dan.github.io/sunshine-store/uk/">
+<link rel="alternate" hreflang="es" href="https://tak0dan.github.io/sunshine-store/es/">
+<link rel="alternate" hreflang="fr" href="https://tak0dan.github.io/sunshine-store/fr/">
+<link rel="alternate" hreflang="x-default" href="https://tak0dan.github.io/sunshine-store/">
+<!--/hreflang-->
+<style>
+:root{--bg:#101521;--surface:#171d2b;--primary:#e2b977;--text:#e9e2d3;--accent:#c18f55;--r:12px;
+  --dim:color-mix(in srgb,var(--text) 68%,var(--bg));--line:color-mix(in srgb,var(--primary) 28%,transparent);
+  --soft:color-mix(in srgb,var(--text) 7%,transparent);--btn:color-mix(in srgb,var(--accent) 55%,var(--surface))}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:radial-gradient(1000px 600px at 10% -10%,color-mix(in srgb,var(--accent) 22%,transparent),transparent),var(--bg);
+  color:var(--text);font:15px/1.55 Inter,"Noto Sans",system-ui,sans-serif;transition:background-color .35s,color .35s}
+a{color:var(--primary)}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+header.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+header.top .wrap{display:flex;align-items:center;gap:18px;min-height:62px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;margin-right:auto}
+.logo img{width:30px;height:30px}
+header.top a.l{text-decoration:none;color:var(--dim);font-weight:600}
+header.top a.l:hover{color:var(--text)}
+button{font:inherit;color:var(--text);background:var(--soft);border:1px solid var(--line);border-radius:var(--r);padding:8px 16px;cursor:pointer}
+button:hover{border-color:var(--primary)}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+button.get{background:var(--btn);border-color:var(--primary);font-weight:700}
+button.big{font-size:17px;padding:13px 34px;border-radius:999px}
+.hero{text-align:center;padding:64px 0 28px}
+.hero h1{font-size:clamp(32px,5.4vw,58px);line-height:1.08;margin:0 0 14px;letter-spacing:-.02em}
+.hero h1 em{color:var(--primary);font-style:normal}
+.hero p{max-width:700px;margin:0 auto 24px;color:var(--dim);font-size:18px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.release{display:grid;grid-template-columns:1.15fr 1fr;gap:24px;align-items:center;margin:10px 0 32px;padding:24px;border:1px solid var(--line);border-radius:calc(var(--r) + 8px);background:linear-gradient(115deg,color-mix(in srgb,var(--accent) 22%,var(--surface)),var(--surface) 72%)}
+.release h2{margin:0 0 8px;font-size:25px}.release p{margin:0;color:var(--dim)}.release ul{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;margin:0;padding:0;list-style:none}.release li{font-size:13px;color:var(--dim)}.release li::before{content:"✦";color:var(--primary);margin-right:8px}
+.metrics{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 10px}.metric{border:1px solid var(--line);background:var(--soft);border-radius:999px;padding:6px 12px;color:var(--dim);font-size:12px}.metric b{color:var(--text)}
+.chip{border:1px solid var(--line);border-radius:999px;padding:4px 13px;font-size:13px;color:var(--dim)}
+h2{font-size:28px;margin:64px 0 6px}
+.sub{color:var(--dim);margin:0 0 18px}
+.controls{display:grid;gap:14px;margin:0 0 18px}
+.control{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.control>span{flex:none;min-width:74px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.control button.on{background:color-mix(in srgb,var(--primary) 22%,transparent);border-color:var(--primary);color:var(--primary);font-weight:700}
+.swatch{width:34px;height:34px;padding:0;border-radius:50%;border:2px solid var(--line)}
+.swatch.on{border-color:var(--text);box-shadow:0 0 0 3px var(--primary)}
+input[type=range]{accent-color:var(--primary);width:220px}
+/* ------------- the live preview ------------- */
+.stage{border:1px solid var(--line);border-radius:calc(var(--r) + 6px);overflow:hidden;box-shadow:0 30px 70px #0007;
+  background:repeating-linear-gradient(45deg,#8883 0 14px,#8881 14px 28px)}
+.win{display:grid;grid-template-columns:auto 1fr;height:620px;background:color-mix(in srgb,var(--bg) var(--opacity,100%),transparent)}
+.side{display:none;flex-direction:column;gap:4px;padding:12px;border-right:1px solid var(--line);background:var(--soft)}
+.side .brand{font:italic 700 20px Georgia,serif;color:var(--primary);padding:4px 10px 12px}
+.main{display:flex;flex-direction:column;min-width:0;min-height:0;grid-column:2}
+.bar{display:flex;align-items:center;justify-content:center;gap:4px;padding:10px 14px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--surface) 70%,transparent)}
+.bar .q{margin-left:auto}
+.tab{border:0;background:transparent;color:var(--dim);font-weight:600;font-size:13px;padding:6px 14px;border-radius:999px;white-space:nowrap}
+.tab.on{background:color-mix(in srgb,var(--primary) 20%,transparent);color:var(--primary)}
+.page{flex:1;overflow:auto;padding:16px max(16px,calc((100% - var(--page,960px))/2))}
+.dock{display:none;justify-content:center;gap:6px;padding:8px;border-top:1px solid var(--line);background:color-mix(in srgb,var(--surface) 70%,transparent)}
+.pv-h{margin:16px 0 8px;font-weight:800;font-size:16px;color:var(--primary)}
+.feature{display:flex;gap:22px;align-items:center;padding:24px;border:1px solid var(--line);border-radius:calc(var(--r) + 4px);
+  background:linear-gradient(120deg,color-mix(in srgb,var(--primary) 28%,var(--surface)),var(--surface))}
+.feature .ic{width:92px;height:92px;font-size:46px}
+.feature b{font-size:26px;display:block}
+.ic{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:var(--r);color:#fff;font-weight:800;font-size:20px}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(var(--card,230px),1fr))}
+.card{display:flex;gap:12px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:var(--r);background:color-mix(in srgb,var(--surface) 82%,transparent);min-width:0}
+.card div{min-width:0}
+.card b,.card small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card small{color:var(--dim);font-size:12px}
+.tiles{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+.tile{padding:17px 8px;text-align:center;color:#fff;font-weight:800;font-size:13px;border-radius:var(--r)}
+.cchips{display:flex;flex-wrap:wrap;gap:6px}
+.cchips span{border:1px solid var(--line);border-radius:var(--r);padding:5px 11px;font-size:12px;background:var(--soft)}
+.news{border:1px solid var(--line);border-radius:var(--r);padding:12px 16px;background:color-mix(in srgb,var(--surface) 70%,transparent)}
+.news p{margin:6px 0;font-size:13px}.news small{display:block;color:var(--dim);font-size:10px;letter-spacing:.14em;text-transform:uppercase}
+.slant{display:grid;grid-template-columns:repeat(4,1fr);gap:0}
+.slant>div{clip-path:polygon(22px 0,100% 0,calc(100% - 22px) 100%,0 100%);margin-right:-14px;padding:14px 30px 14px 34px;min-height:132px;display:flex;flex-direction:column;justify-content:flex-end;gap:3px;color:#fff;font-style:italic;font-weight:800;transition:filter .2s}
+.slant>div:hover{filter:brightness(1.25)}
+.slant small{font-size:10px;letter-spacing:.18em;color:#ffe9a8;font-style:normal}
+.slant .ic{margin-bottom:auto}
+.slant.tiles-s{grid-template-columns:repeat(6,1fr);row-gap:8px}
+.slant.tiles-s>div{min-height:54px;justify-content:center;text-align:center;padding:6px 24px;font-size:12px}
+.mosaic{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:10px}
+.story{border:1px solid var(--line);border-radius:var(--r);padding:18px;display:flex;flex-direction:column;justify-content:flex-end;min-height:230px;background:linear-gradient(150deg,color-mix(in srgb,var(--primary) 24%,var(--surface)),var(--surface))}
+.story b{font:700 24px Georgia,serif}
+.stack{display:grid;gap:10px}.stack .story{min-height:0}.stack .story b{font-size:17px}
+.ticker{border:1px solid var(--line);border-radius:var(--r);padding:7px 14px;font-size:13px;color:var(--dim);margin-bottom:8px}
+/* worlds: the app's own background art, and each skin's card shape */
+.win[data-skin]{background:var(--bg) var(--art) center bottom/cover}
+.win[data-skin] .main,.win[data-skin] .page{background:transparent}
+.win[data-skin] .card,.win[data-skin] .feature,.win[data-skin] .news,.win[data-skin] .story{background:color-mix(in srgb,var(--surface) 92%,transparent)}
+[data-skin=cyberpunk] :is(.card,.feature,.tile,.news){border:1px solid var(--primary);border-radius:0;clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px)}
+[data-skin=cyberpunk] .pv-h{text-transform:uppercase;letter-spacing:.2em;font-family:Rajdhani,Orbitron,sans-serif}
+[data-skin=witcher] :is(.card,.feature,.tile,.news){border:3px double var(--primary);border-radius:2px}
+[data-skin=witcher] .pv-h{font-family:Cinzel,Georgia,serif}
+[data-skin=hob] :is(.card,.feature,.tile,.news){border-radius:28px 6px 28px 6px;border-color:#7fe0cf66}
+[data-skin=it-takes-two] :is(.card,.feature,.tile,.news){border:2px solid #e8503a;outline:2px dashed #e8503a99;outline-offset:-7px;box-shadow:5px 5px 0 #e8503a44}
+[data-skin=it-takes-two] .grid>.card:nth-child(even){border-color:#1f7fd6;outline-color:#1f7fd699;box-shadow:5px 5px 0 #1f7fd644}
+[data-skin=plast] :is(.card,.feature,.tile,.news){border:2px solid #a88a54;outline:2px dashed #e3c88f88;outline-offset:-6px}
+[data-skin=linkin-park] :is(.card,.feature,.tile,.news){border-radius:0;border-color:#e8e4dc44;box-shadow:5px 5px 0 #c8102e99}
+[data-skin=linkin-park] .pv-h{text-transform:uppercase;font-family:Oswald,"Arial Narrow",sans-serif;letter-spacing:.1em}
+[data-skin=arch] :is(.card,.feature,.tile,.news){border:1px solid #1793d166;border-top:3px solid #1793d1;border-radius:4px}
+[data-skin=arch] .pv-h{font-family:"JetBrains Mono",ui-monospace,monospace}
+[data-skin=sunshine-os] :is(.card,.feature,.tile,.news){border-top:2px solid #fff2b8aa;border-radius:4px 4px calc(var(--r) + 4px) calc(var(--r) + 4px)}
+[data-skin=sunshine-os] .pv-h{font-family:Cinzel,Georgia,serif;letter-spacing:.08em}
+[data-skin=endeavouros] :is(.card,.feature,.tile,.news){border:2px solid transparent;border-image:linear-gradient(135deg,#9d6fe0,#4f8ff0,#ff7f7f) 1}
+[data-skin=minecraft] :is(.card,.feature,.tile,.news){border-radius:0;border:3px solid;border-color:#8a8a8a #1c1c1c #1c1c1c #8a8a8a;outline:2px solid #111}
+[data-skin=minecraft] .pv-h{text-transform:uppercase;font-family:Monocraft,"Press Start 2P",monospace}
+[data-skin=valheim] :is(.card,.feature,.tile,.news){border:5px solid #4a3422;border-radius:3px}
+[data-skin=valheim] .pv-h{font-family:Norse,Cinzel,Georgia,serif;letter-spacing:.12em}
+[data-skin=outward] :is(.card,.feature,.tile,.news){border:5px solid #6e3d1c;outline:1px dashed #f0d9a8;outline-offset:-3px}
+[data-skin=outward] .pv-h{font-style:italic;font-family:"IM Fell English",Georgia,serif}
+[data-skin=new-world] :is(.card,.feature,.tile,.news,.story){border:1px solid #927b45;border-radius:calc(var(--r) / 3);box-shadow:inset 0 0 0 3px #11150f,inset 0 0 0 4px #d8b86e66}
+[data-skin=new-world] .pv-h{font-family:Cinzel,"Noto Serif",Georgia,serif;letter-spacing:.12em}
+[data-skin=abstract-flower] :is(.card,.feature,.tile,.news,.story){border:1px solid #f17847;border-radius:calc(var(--r) + 12px) calc(var(--r) + 12px) 6px calc(var(--r) + 12px);box-shadow:0 5px 16px #f1784726}
+[data-skin=abstract-flower] .pv-h{font-family:Comfortaa,Quicksand,sans-serif;letter-spacing:.04em}
+[data-skin=space-nebula] :is(.card,.feature,.tile,.news,.story){border:1px solid #c4a7e7;border-radius:calc(var(--r) + 4px);box-shadow:inset 0 0 20px #c4a7e714}
+[data-skin=space-nebula] .pv-h{font-family:"Space Grotesk",Georgia,sans-serif;letter-spacing:.1em}
+[data-skin=desert] :is(.card,.feature,.tile,.news,.story){border:1px solid #ed7052;border-radius:2px calc(var(--r) + 4px) 2px calc(var(--r) + 4px);background:linear-gradient(145deg,#352632ed,#251b25f2)}
+[data-skin=desert] .pv-h{font-family:Georgia,serif;font-style:italic}
+[data-skin=desert-duality] :is(.card,.feature,.tile,.news,.story){border:1px solid #94c9d8;border-right:3px solid #ff7657;border-radius:calc(var(--r) / 4);background:linear-gradient(115deg,#2b3040f2 65%,#693d39e8)}
+[data-skin=desert-duality] .pv-h{font-family:Georgia,serif;letter-spacing:.08em}
+[data-skin=lofi-kohana] :is(.card,.feature,.tile,.news){border:2px solid #6461b0;border-top-color:#f18943}
+[data-skin=lofi-kohana] .pv-h{font-family:Comfortaa,Quicksand,Nunito,sans-serif}
+.world{cursor:pointer}
+/* layout variants */
+[data-layout=classic] .side,[data-layout=gaming] .side,[data-layout=compact] .side{display:flex}
+[data-layout=classic] .bar .tab,[data-layout=gaming] .bar .tab,[data-layout=compact] .bar .tab,[data-layout=dock] .bar .tab{display:none}
+[data-layout=classic] .side{width:180px}
+[data-layout=classic] .pv-h,[data-layout=magazine] .pv-h{font-family:Georgia,serif;font-size:21px}
+[data-layout=classic] .card{border-radius:calc(var(--r)/4);border-color:var(--primary)}
+[data-layout=gaming] .side,[data-layout=compact] .side{width:62px;align-items:center}
+[data-layout=gaming] .side .tab,[data-layout=compact] .side .tab{font-size:18px;padding:9px}
+[data-layout=gaming] .side{background:#0006;border-right:2px solid var(--primary)}
+[data-layout=gaming] .pv-h{text-transform:uppercase;font-style:italic;letter-spacing:.1em}
+[data-layout=gaming] .card{flex-direction:column;text-align:center;padding:18px 8px;border-bottom:4px solid var(--primary);border-radius:calc(var(--r)/2);font-style:italic}
+[data-layout=gaming] .card div{width:100%}
+[data-layout=gaming] .card .ic{width:70px;height:70px;font-size:30px}
+[data-layout=gaming] .page{--page:1100px;--card:130px}
+[data-layout=sleek] .tab,[data-layout=minimal] .tab,[data-layout=magazine] .tab{border-radius:0;border-bottom:2px solid transparent;background:transparent}
+[data-layout=sleek] .tab.on,[data-layout=minimal] .tab.on,[data-layout=magazine] .tab.on{border-bottom-color:var(--primary)}
+[data-layout=sleek] .card{border:0;background:var(--soft);border-radius:calc(var(--r) + 6px);padding:16px}
+[data-layout=sleek] .feature{padding:44px 30px}
+[data-layout=minimal] .bar{background:transparent;border:0}
+[data-layout=minimal] .page{--page:620px}
+[data-layout=minimal] .grid{grid-template-columns:1fr;gap:0}
+[data-layout=minimal] .card{border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;padding:8px 2px}
+[data-layout=minimal] .ic{width:32px;height:32px;font-size:15px}
+[data-layout=minimal] .pv-h{color:var(--dim);font-size:13px}
+[data-layout=magazine] .grid{--card:250px}
+[data-layout=magazine] .card{flex-direction:column;align-items:flex-start;padding:18px}
+[data-layout=compact] .page{--page:1200px;--card:170px}
+[data-layout=compact] .card{padding:6px 9px;gap:8px}
+[data-layout=compact] .ic{width:30px;height:30px;font-size:14px}
+[data-layout=dock] .dock{display:flex}
+[data-layout=dock] .dock .tab{display:flex;flex-direction:column;align-items:center}
+/* ------------- gallery, features, get ------------- */
+.gallery{display:grid;gap:18px;grid-template-columns:repeat(auto-fill,minmax(330px,1fr))}
+figure{margin:0;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--surface)}
+figure img{display:block;width:100%;height:auto;cursor:zoom-in}
+figcaption{padding:10px 14px;font-size:14px}figcaption span{display:block;color:var(--dim);font-size:13px}
+.features{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.feat{border:1px solid var(--line);border-radius:var(--r);padding:18px;background:color-mix(in srgb,var(--surface) 70%,transparent)}
+.feat h3{margin:0 0 6px;font-size:17px}.feat p{margin:0;color:var(--dim);font-size:14px}
+dialog{border:1px solid var(--primary);border-radius:calc(var(--r) + 4px);background:var(--surface);color:var(--text);width:min(720px,94vw);padding:22px}
+dialog::backdrop{background:#000a}
+dialog.zoom{width:min(1400px,96vw);padding:6px}dialog.zoom img{width:100%;display:block}
+.lang{display:flex;gap:2px}.lang a{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:0 6px;box-sizing:border-box;border-radius:var(--r);color:var(--dim);font-weight:700;font-size:14px;text-decoration:none}.lang a:hover{color:var(--text)}.lang a[aria-current]{color:var(--text);background:var(--soft);border:1px solid var(--primary)}
+.os{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.os button.on{background:var(--btn);border-color:var(--primary);font-weight:700}
+.cmd{display:flex;gap:10px;align-items:flex-start;background:#0e1016;color:#e8c98e;border-radius:var(--r);padding:12px 12px 12px 16px;margin:8px 0}
+.cmd pre{margin:0;flex:1;white-space:pre-wrap;word-break:break-all;font:13px/1.6 "JetBrains Mono",ui-monospace,monospace}
+.cmd button{padding:5px 12px;font-size:13px;color:#e8e8e8;background:#ffffff14;border-color:#ffffff30}
+.note{color:var(--dim);font-size:13px}
+footer{margin:70px 0 0;padding:26px 0 40px;border-top:1px solid var(--line);color:var(--dim);font-size:14px}
+@media (max-width:760px){header.top a.l{display:none}.win{height:560px;grid-template-columns:1fr}.main{grid-column:1}.side{display:none!important}.bar .tab{display:none!important}.dock{display:flex}.release{grid-template-columns:1fr}.release ul{grid-template-columns:1fr}
+  .slant{grid-template-columns:repeat(2,1fr)}.slant.tiles-s{grid-template-columns:repeat(2,1fr)}.mosaic{grid-template-columns:1fr}.gallery{grid-template-columns:1fr}.control>span{width:100%}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="logo"><img src="../img/icon.png" alt="">Sunshine Store</div>
+  <a class="l" href="#try">Essayer</a><a class="l" href="#worlds">Mondes</a><a class="l" href="#whats-new">Nouveautés</a><a class="l" href="#features">Fonctionnalités</a>
+  <a class="l" href="https://github.com/tak0dan/sunshine-store">GitHub</a>
+  <nav class="lang" aria-label="Langue"><!--lang--><a href="../" hreflang="en" lang="en" title="English">EN</a><a href="../uk/" hreflang="uk" lang="uk" title="Українська">UA</a><a href="../es/" hreflang="es" lang="es" title="Español">ES</a><a href="../fr/" hreflang="fr" lang="fr" title="Français" aria-current="page">FR</a><!--/lang--></nav>
+  <button class="get" data-get>Obtenir</button>
+</div></header>
+
+<main class="wrap">
+<section class="hero">
+  <h1>Toutes les sources de paquets.<br><em>Un seul magasin.</em></h1>
+  <p>Cherchez dans vos sources de logiciels Linux ou Windows au même endroit. Installez depuis l’application de bureau ou le terminal, relisez la file d’attente et gardez vos applications à jour.</p>
+  <p><button class="get big" data-get>Obtenir Sunshine Store</button></p>
+  <div class="chips"><span class="chip">pacman + AUR</span><span class="chip">apt</span><span class="chip">dnf</span><span class="chip">zypper</span><span class="chip">Flatpak</span><span class="chip">AppImage</span><span class="chip">Snap</span><span class="chip">winget</span><span class="chip">Microsoft Store</span><span class="chip">npm</span><span class="chip">pnpm</span><span class="chip">PyPI</span></div>
+  <p class="note" id="version"></p>
+</section>
+
+<section class="release" id="whats-new" aria-labelledby="release-title">
+  <div><div class="metrics"><span class="metric"><b>0.12.18</b> · dernière version</span><span class="metric">47 thèmes</span><span class="metric">18 mondes illustrés</span><span class="metric">8 dispositions</span></div>
+    <h2 id="release-title">Changements récents</h2>
+    <p>Sunshine Store 0.12.18 utilise UNI 0.8.9. Le Store et UNI partagent les réglages des sources, et les gestionnaires de paquets nouvellement installés apparaissent dans Sources.</p></div>
+  <ul><li>Choisissez comment traiter les fichiers appartenant à un autre paquet pendant l’installation</li><li>La page d’accueil a des sections de catégories et d’applications populaires</li><li>Lisez les titres des projets et les articles complets dans Toutes les actualités</li><li>Relisez les fichiers de construction AUR avant d’approuver une construction</li></ul>
+</section>
+
+<h2 id="try">Essayez les apparences</h2>
+<p class="sub">L’aperçu applique chaque thème à la fenêtre du magasin. Changez la disposition ou le rayon des coins pour comparer.</p>
+<div class="controls">
+  <div class="control"><span>Disposition</span><div class="control" id="layout-buttons"></div></div>
+  <div class="control"><span>Thème</span><div class="control" id="theme-buttons"></div></div>
+  <div class="control"><span>Coins</span><input type="range" id="radius" min="0" max="24" value="12" aria-label="Arrondi des coins"><output id="radius-out">12 px</output></div>
+  <p class="sub" id="about" aria-live="polite"></p>
+</div>
+<div class="stage" aria-label="Aperçu interactif de Sunshine Store"><div class="win" id="win">
+  <nav class="side" id="side"></nav>
+  <div class="main"><div class="bar" id="topbar"></div><div class="page" id="page"></div><div class="dock" id="dock"></div></div>
+</div></div>
+
+<h2 id="worlds">Choisissez un monde</h2>
+<p class="sub">Dix-huit thèmes illustrés, chacun avec ses propres illustrations, couleurs, formes de cartes et typographie. Essayez-en un dans l’aperçu, puis associez-le à une disposition.</p>
+<div class="gallery" id="world-gallery"></div>
+
+<h2 id="layouts">Faites de la disposition la vôtre</h2>
+<p class="sub">Huit façons de parcourir, d’une liste minimale et sobre à une page d’accueil façon magazine et un tableau de bord pour les jeux. Cliquez sur une capture pour l’agrandir.</p>
+<div class="gallery" id="gallery"></div>
+
+<h2>Dans le terminal</h2>
+<p class="sub"><code>sunshine-store-tui</code> : tout le magasin, avec le même catalogue, la même file d’attente, les mêmes extensions, profils et thèmes.</p>
+<div class="gallery">
+  <figure><img loading="lazy" src="../img/tui-explore.webp" alt="Interface terminal, parcours d’une catégorie"><figcaption>Catégories<span>Parcourez, mettez en file avec <b>a</b>, installez avec <b>i</b>.</span></figcaption></figure>
+  <figure><img loading="lazy" src="../img/tui-detail.webp" alt="Interface terminal, détails d’une application"><figcaption>Une application<span>Choisissez la source et voyez la commande.</span></figcaption></figure>
+  <figure><img loading="lazy" src="../img/tui-addons.webp" alt="Interface terminal, extensions"><figcaption>Extensions<span>Thèmes et fonds d’écran de KDE Store.</span></figcaption></figure>
+</div>
+
+<h2 id="features">Ce qu’il y a dedans</h2>
+<div class="features">
+  <div class="feat"><h3>Une file d’attente qui regroupe</h3><p>Rassemblez installations et suppressions et appliquez-les ensemble. Sur Arch, tout ce qui nécessite root passe en un seul appel privilégié. Votre mot de passe n’est jamais enregistré.</p></div>
+  <div class="feat"><h3>Construit sur UNI</h3><p>UNI gère la recherche de paquets, les sources, les files d’attente et les changements du système. Le Store, <code>uni</code> et <code>sunstore</code> partagent les mêmes réglages de sources ; le Store fournit en plus l’interface de bureau.</p></div>
+  <div class="feat"><h3>Plus que des applications de bureau</h3><p>Cherchez et gérez des paquets npm, pnpm et Python quand leurs outils natifs sont disponibles. npm et pnpm utilisent des préfixes utilisateur dédiés ; chaque paquet Python reçoit un environnement virtuel isolé.</p></div>
+  <div class="feat"><h3>Une file d’attente, des commandes claires</h3><p>Rassemblez installations et suppressions, relisez les commandes que le magasin exécutera, puis appliquez le lot. Le travail privilégié est regroupé là où la source de paquets le permet.</p></div>
+  <div class="feat"><h3>Widgets</h3><p>Activez des widgets KDE Plasma, des modules de tableau de bord Xfce et des extensions GNOME, installez des programmes de widgets sous Windows et lancez Windfall ou Conky sur n’importe quel bureau Linux.</p></div>
+  <div class="feat"><h3>Windows aussi</h3><p>D’abord winget, puis le Microsoft Store, puis Flatpak via WSL. Mettez-les tous à jour avec un seul bouton.</p></div>
+  <div class="feat"><h3>Catégories</h3><p id="cat-count"></p></div>
+  <div class="feat"><h3>Extensions</h3><p id="addon-list"></p></div>
+  <div class="feat"><h3>Profils</h3><p>Enregistrez vos réglages, thèmes et liste d’applications, exportez-les et configurez le prochain ordinateur. Charger un profil ne fait que mettre des applications en file d’attente ; vous décidez de ce qui s’installe.</p></div>
+  <div class="feat"><h3>Faites-le vôtre</h3><p>Choisissez parmi 47 thèmes, dont 18 mondes illustrés, et associez-en un à l’une des huit dispositions. Importez ou exportez des thèmes, réglez l’arrondi des coins et la transparence, et définissez l’ordre de vos sources.</p></div>
+</div>
+<div class="gallery" style="margin-top:18px">
+  <figure><img loading="lazy" src="../img/store-addons.webp" alt="La page des extensions"><figcaption>Extensions</figcaption></figure>
+  <figure><img loading="lazy" src="../img/store-categories.webp" alt="Une catégorie avec ses sous-catégories"><figcaption>Catégories</figcaption></figure>
+  <figure><img loading="lazy" src="../img/store-widgets.webp" alt="La page des widgets"><figcaption>Widgets</figcaption></figure>
+  <figure><img loading="lazy" src="../img/store-queue.webp" alt="La file d’attente et les commandes qu’elle exécutera"><figcaption>La file d’attente montre ce qui sera exécuté</figcaption></figure>
+</div>
+
+<footer>
+  <p>Sunshine Store est un logiciel libre sous licence <a href="https://github.com/tak0dan/sunshine-store/blob/main/LICENSE">GPL-3.0-or-later</a>.
+  Lisez le <a href="https://github.com/tak0dan/sunshine-store#readme">guide d’installation et des fonctionnalités</a> ou la <a href="https://github.com/tak0dan/UNI-pkg-manager#readme">documentation d’UNI</a>.
+  Les images et graphiques ne sont pas sous GPL : <a href="https://github.com/tak0dan/sunshine-store/blob/main/src/art/NOTICE">SunshineOS Image License</a>.
+  Construit sur <a href="https://github.com/tak0dan/UNI-pkg-manager">UNI</a>. Également des mêmes auteurs :
+  <a href="https://tak0dan.github.io/sunshineos-site/">Sunshine OS</a>.</p>
+</footer>
+</main>
+
+<dialog id="get" aria-labelledby="get-title">
+  <form method="dialog" style="float:right"><button aria-label="Fermer">✕</button></form>
+  <h2 id="get-title" style="margin:0">Obtenir Sunshine Store</h2>
+  <div class="os" id="os-buttons" role="tablist"></div>
+  <div id="steps"></div>
+</dialog>
+<dialog class="zoom" id="zoom"><img alt=""></dialog>
+
+<script>window.L10N={"Web browser":"Navigateur web","Plays everything":"Lit tout","Games":"Jeux","Digital painting":"Peinture numérique","3D creation":"Création 3D","Music streaming":"Musique en streaming","Image editing":"Retouche d’images","Recording and live":"Enregistrement et direct","New layouts and a terminal interface":"Nouvelles dispositions et une interface terminal","Release notes":"Notes de version","Distribution news appears here":"Les actualités de la distribution apparaissent ici","News":"Actualités","Categories":"Catégories","Popular":"Populaires","Picked for you":"Choisi pour vous","Featured today":"À la une aujourd’hui","SUGGESTED":"SUGGÉRÉ","TODAY'S STORY":"L’HISTOIRE DU JOUR","Queue":"File d’attente","Explore":"Explorer","Installed":"Installées","Updates":"Mises à jour","Add-ons":"Extensions"," categories and ":" catégories et "," subcategories, following the freedesktop.org menu specification.":" sous-catégories, selon la spécification des menus de freedesktop.org.","From the KDE Store: ":"Depuis KDE Store : ",". On Windows: wallpapers.":". Sous Windows : fonds d’écran.","Latest release: ":"Dernière version : ","square":"carrés","{0} theme":"Thème {0}","{0} layout":"Disposition {0}","Try it in the preview":"Essayer dans l’aperçu","Copy":"Copier","Copied":"Copié","Press Ctrl+C":"Appuyez sur Ctrl+C","Read a script before you run it. The installers are plain text at the addresses shown.":"Lisez un script avant de l’exécuter. Les installateurs sont du texte brut aux adresses indiquées.","Build the current version and install it":"Construisez la version actuelle et installez-la","Or from the AUR, which can be a few releases behind":"Ou depuis l’AUR, qui peut avoir quelques versions de retard","Start it":"Lancez-le","Paste into a terminal. Run the same command again to update.":"Collez-le dans un terminal. Relancez la même commande pour mettre à jour.","Then open it from your applications menu, or type":"Ouvrez-le ensuite depuis le menu des applications, ou tapez","Paste into PowerShell. No administrator rights needed; Python is installed if it is missing.":"Collez-le dans PowerShell. Aucun droit d’administrateur n’est nécessaire ; Python est installé s’il manque.","Then open it from the Start menu, or type":"Ouvrez-le ensuite depuis le menu Démarrer, ou tapez","Installing the store (see your system's tab) also installs the terminal interface":"Installer le magasin (voir l’onglet de votre système) installe aussi l’interface terminal","It is part of UNI, so this works too":"Elle fait partie d’UNI, donc ceci fonctionne aussi","Windows (PowerShell): the package manager without the store":"Windows (PowerShell) : le gestionnaire de paquets sans le magasin","Arch Linux":"Arch Linux","Debian, Ubuntu, Fedora and openSUSE":"Debian, Ubuntu, Fedora et openSUSE","Its menu":"Son menu","UNI first, then the store":"D’abord UNI, puis le magasin","Terminal only":"Terminal seul","Just UNI":"UNI seul","From source":"Depuis les sources","A header switcher, a carousel, colourful category tiles and rounded app cards. The default.":"Un sélecteur dans l’en-tête, un carrousel, des tuiles de catégories colorées et des cartes d’applications arrondies. Celle par défaut.","The familiar sidebar, a featured banner and cards framed in their source's colour.":"La barre latérale familière, une bannière à la une et des cartes encadrées de la couleur de leur source.","Underlined tabs, a wide banner, category chips and soft borderless cards with room to breathe.":"Onglets soulignés, une large bannière, des pastilles de catégories et des cartes douces sans bordure, avec de l’air.","Nothing but the apps: text navigation, plain lines, no banner and no decoration.":"Rien que les applications : navigation textuelle, lignes simples, sans bannière ni décoration.","Like a gaming browser's start page: a thin icon bar, a speed dial, and a corner with news, trends and controls.":"Comme la page de démarrage d’un navigateur de jeu : une fine barre d’icônes, un accès rapide et un coin avec actualités, tendances et commandes.","Editorial: one big story beside two smaller ones, a news column and large story cards.":"Éditoriale : un grand article à côté de deux plus petits, une colonne d’actualités et de grandes cartes d’articles.","For small screens and long lists: an icon rail, a news line and many small cards.":"Pour les petits écrans et les longues listes : une barre d’icônes, une ligne d’actualités et beaucoup de petites cartes.","Navigation in a dock at the bottom, like on a phone or tablet, with large touchable tiles.":"Navigation dans un dock en bas, comme sur un téléphone ou une tablette, avec de grandes tuiles tactiles.","Internet":"Internet","Audio & Video":"Audio et vidéo","Graphics & Photo":"Graphisme et photo","Office":"Bureautique","Development":"Développement","Education":"Éducation","Science & Engineering":"Sciences et ingénierie","System":"Système","Utilities":"Utilitaires","Accessibility":"Accessibilité","Fonts":"Polices","Icons":"Icônes","Cursors":"Curseurs","Global themes":"Thèmes globaux","Plasma styles":"Styles Plasma","Color schemes":"Jeux de couleurs","Window decorations":"Décorations de fenêtre","Plasma widgets":"Widgets Plasma","Splash screens":"Écrans de démarrage","Window effects":"Effets de fenêtre","Window scripts":"Scripts de fenêtre","Wallpaper plugins":"Modules de fond d’écran","Emoticons":"Émoticônes","GTK themes":"Thèmes GTK","GNOME Shell themes":"Thèmes GNOME Shell","Terminal colors":"Couleurs du terminal","Wallpapers":"Fonds d’écran","Neon signs, hazard yellow and dark chrome from Night City.":"Enseignes néon, jaune de danger et chrome sombre de Night City.","A monster hunter's journal with worn leather, steel and gold.":"Le journal d’un chasseur de monstres, avec cuir usé, acier et or.","Overgrown ruins, teal machinery and bright amber details.":"Ruines envahies par la végétation, machines turquoise et détails ambrés éclatants.","Weathered stone, deep forest greens and expedition brass.":"Pierre patinée, verts profonds de forêt et laiton d’expédition.","Handmade tools, stitched details and coral and blue accents.":"Outils faits main, détails cousus et accents corail et bleus.","A Carpathian scout camp with pine green, rope and firelight.":"Un camp scout des Carpates avec vert sapin, cordes et lueur de feu.","Black stage lighting, red accents and poster lettering.":"Éclairage de scène noir, accents rouges et lettrage d’affiche.","Pacman blue, terminal details and sharp, compact panels.":"Bleu Pacman, détails de terminal et panneaux compacts et nets.","A gold sun, orbit lines and a deep violet starfield.":"Un soleil doré, des lignes d’orbite et un champ d’étoiles violet profond.","Violet, blue and red around the EndeavourOS compass.":"Violet, bleu et rouge autour de la boussole d’EndeavourOS.","Grass, stone, diamond blue and blocky edges.":"Herbe, pierre, bleu diamant et bords en blocs.","Nordic timber, ironwork and a blue northern sky.":"Bois nordique, ferronnerie et ciel bleu du nord.","Leather, brass and field gear from an adventurer's pack.":"Cuir, laiton et équipement de terrain du sac d’un aventurier.","Coral, ivory and blue-green petal shapes.":"Formes de pétales corail, ivoire et bleu-vert.","Rosé Pine colors, a drifting astronaut and rose nebula clouds.":"Couleurs Rosé Pine, un astronaute à la dérive et des nuages de nébuleuse rose.","Ember dunes beneath a ringed planet.":"Dunes de braise sous une planète à anneaux.","Cool ash plains cut by molten orange ridges.":"Plaines de cendre froide traversées de crêtes orange en fusion.","A warm desk lamp, violet dusk and quiet study-room colors.":"Une lampe de bureau chaleureuse, un crépuscule violet et les couleurs calmes d’une salle d’étude."};</script>
+<script src="../data.js"></script>
+<script>
+(function(){
+"use strict";
+var S=window.STORE, $=function(i){return document.getElementById(i)};
+var T=window.L10N||{};function tx(s){return T[s]||s}
+function el(tag,cls,text){var n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n}
+function save(k,v){try{localStorage.setItem("ss-"+k,v)}catch(e){}}
+function load(k){try{return localStorage.getItem("ss-"+k)}catch(e){return null}}
+Array.prototype.forEach.call(document.querySelectorAll(".lang a"),function(a){a.addEventListener("click",function(){save("lang",a.getAttribute("hreflang"))})});
+var params=new URLSearchParams(location.search);
+var layout=params.get("layout")||load("layout")||"modern", theme=params.get("theme")||load("theme")||"sunshine-dusk";
+if(!S.layouts.some(function(l){return l.id===layout}))layout="modern";
+if(!S.themes.some(function(t){return t.id===theme}))theme="sunshine-dusk";
+
+/* ---- preview ---- */
+var APPS=[["Firefox",tx("Web browser"),"#e66000"],["VLC",tx("Plays everything"),"#e85e00"],["Steam",tx("Games"),"#1b4a7a"],["Krita",tx("Digital painting"),"#b0368c"],
+  ["Blender",tx("3D creation"),"#e87d0d"],["Spotify",tx("Music streaming"),"#1db954"],["GIMP",tx("Image editing"),"#6d6253"],["OBS Studio",tx("Recording and live"),"#302e31"]];
+function icon(a){var i=el("span","ic",a[0][0]);i.style.background=a[2];return i}
+function card(a){var c=el("div","card");c.appendChild(icon(a));var d=el("div");d.appendChild(el("b",null,a[0]));d.appendChild(el("small",null,a[1]));c.appendChild(d);return c}
+var NEWS=[["Sunshine Store",tx("New layouts and a terminal interface")],["Sunshine OS",tx("Release notes")],["Arch Linux",tx("Distribution news appears here")]];
+function newsBox(){var n=el("div","news");n.appendChild(el("div","pv-h",tx("News")));NEWS.forEach(function(x){var p=el("p");p.appendChild(el("small",null,x[0]));p.appendChild(document.createTextNode(x[1]));n.appendChild(p)});return n}
+function slant(items,extra){var g=el("div","slant"+(extra||""));items.forEach(function(x){var d=el("div");d.style.background="linear-gradient(135deg,"+x.color+",#000a),"+x.color;
+  if(x.icon)d.appendChild(icon(x.icon));if(x.kicker)d.appendChild(el("small",null,x.kicker));d.appendChild(el("span",null,x.title));g.appendChild(d)});return g}
+var TINT=["#6d28d9","#0f766e","#c2410c","#1d4ed8"];
+function renderPage(L){
+  var p=$("page");p.textContent="";
+  function heading(t){p.appendChild(el("div","pv-h",tx(t)))}
+  if(L.hero==="carousel"||L.hero==="wide"){var f=el("div","feature");f.appendChild(icon(APPS[2]));var d=el("div");d.appendChild(el("b",null,"Steam"));d.appendChild(el("div",null,tx("Featured today")));f.appendChild(d);p.appendChild(f)}
+  if(L.hero==="tilted"){heading("Picked for you");p.appendChild(slant([0,1,3,4].map(function(i,n){return{color:TINT[n],icon:APPS[i],kicker:tx("SUGGESTED"),title:APPS[i][0]}})));
+    heading("News");p.appendChild(slant(NEWS.concat([NEWS[0]]).map(function(x){return{color:"#3f3f46",kicker:x[0].toUpperCase(),title:x[1]}})))}
+  if(L.hero==="mosaic"){var m=el("div","mosaic"),big=el("div","story");big.appendChild(el("small",null,tx("TODAY'S STORY")));big.appendChild(el("b",null,"Krita"));m.appendChild(big);
+    var st=el("div","stack");[APPS[4],APPS[1]].forEach(function(a){var s=el("div","story");s.appendChild(el("b",null,a[0]));st.appendChild(s)});m.appendChild(st);m.appendChild(newsBox());p.appendChild(m)}
+  if(L.news==="ticker")p.appendChild(el("div","ticker","📰  "+NEWS[0][0]+"  ·  "+NEWS[0][1]));
+  heading("Categories");
+  if(L.categories==="tiles"){var t=el("div","tiles");S.categories.slice(0,8).forEach(function(c){var x=el("div","tile",c.emoji+"  "+tx(c.label));x.style.background=c.color;t.appendChild(x)});p.appendChild(t)}
+  else if(L.categories==="tilted"){p.appendChild(slant(S.categories.slice(0,12).map(function(c){return{color:c.color,title:c.emoji+" "+tx(c.label)}})," tiles-s"))}
+  else{var ch=el("div","cchips");S.categories.forEach(function(c){ch.appendChild(el("span",null,L.id==="minimal"?tx(c.label):c.emoji+" "+tx(c.label)))});p.appendChild(ch)}
+  heading("Popular");var g=el("div","grid");(L.id==="compact"?APPS.concat(APPS):APPS).forEach(function(a){g.appendChild(card(a))});p.appendChild(g);
+  if(L.news==="panel"){var nb=newsBox();nb.style.marginTop="14px";p.appendChild(nb)}
+}
+var VIEWS=[["🧭",tx("Explore")],["✔",tx("Installed")],["⬆",tx("Updates")],["✨",tx("Add-ons")]];
+function renderChrome(L){
+  var side=$("side"),bar=$("topbar"),dock=$("dock");side.textContent=bar.textContent=dock.textContent="";
+  if(L.nav==="side")side.appendChild(el("div","brand","☀ Sunshine"));
+  VIEWS.forEach(function(v,i){var on=i?"":" on";
+    side.appendChild(el("span","tab"+on,L.nav==="rail"?v[0]:v[0]+"  "+v[1]));
+    bar.appendChild(el("span","tab"+on,v[1]));
+    var d=el("span","tab"+on);d.appendChild(el("span",null,v[0]));d.appendChild(el("span",null,v[1]));dock.appendChild(d)});
+  bar.appendChild(el("span","tab q",tx("Queue")));
+}
+function setLayout(id){layout=id;var L=S.layouts.filter(function(l){return l.id===id})[0];$("win").dataset.layout=id;renderChrome(L);renderPage(L);
+  $("about").textContent=L.label+": "+tx(L.about);save("layout",id);
+  Array.prototype.forEach.call($("layout-buttons").children,function(b){var on=b.dataset.id===id;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)})}
+function setTheme(id){theme=id;var t=S.themes.filter(function(x){return x.id===id})[0],r=document.documentElement.style;
+  r.setProperty("--bg",t.bg);r.setProperty("--surface",t.surface);r.setProperty("--primary",t.primary);r.setProperty("--text",t.secondary);r.setProperty("--accent",t.accent);
+  var win=$("win");win.style.setProperty("--opacity",t.opacity+"%");save("theme",id);
+  var currentLayout=S.layouts.filter(function(l){return l.id===layout})[0];
+  $("about").textContent=currentLayout.label+": "+tx(currentLayout.about);
+  if(t.skin){win.dataset.skin=t.skin;win.style.setProperty("--art","url('../img/bg-"+t.skin+".webp')")}else{delete win.dataset.skin;win.style.removeProperty("--art")}
+  if(t.skin&&window.setRadius)window.setRadius(t.radius);
+  Array.prototype.forEach.call($("theme-buttons").children,function(b){var on=b.dataset.id===id;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)})}
+S.layouts.forEach(function(l){var b=el("button",null,l.label);b.dataset.id=l.id;b.onclick=function(){setLayout(l.id)};$("layout-buttons").appendChild(b)});
+S.themes.forEach(function(t){var b=el("button","swatch");b.dataset.id=t.id;b.title=t.label;b.setAttribute("aria-label",t.label);
+  b.style.background="linear-gradient(135deg,"+t.bg+" 52%,"+t.primary+" 52%)";b.onclick=function(){setTheme(t.id)};$("theme-buttons").appendChild(b)});
+var radius=$("radius");window.setRadius=setRadius;function setRadius(v){document.documentElement.style.setProperty("--r",v+"px");$("radius-out").textContent=v==0?tx("square"):v+" px";radius.value=v;save("radius",v)}
+radius.oninput=function(){setRadius(radius.value)};
+setTheme(theme);setLayout(layout);var saved=parseInt(load("radius"),10);setRadius(saved>=0&&saved<=24?saved:12);
+
+/* ---- gallery ---- */
+S.themes.filter(function(t){return t.skin}).forEach(function(t){var f=el("figure"),i=el("img");i.loading="lazy";i.src="../img/world-"+t.skin+".webp";i.alt=tx("{0} theme").replace("{0}",t.label);f.appendChild(i);
+  var c=el("figcaption",null,t.label);c.appendChild(el("span",null,tx(t.about)));var b=el("button",null,tx("Try it in the preview"));b.type="button";b.style.marginTop="8px";
+  b.onclick=function(){setTheme(t.id);setRadius(t.radius);$("try").scrollIntoView()};c.appendChild(b);f.appendChild(c);$("world-gallery").appendChild(f)});
+S.layouts.forEach(function(l){var f=el("figure"),i=el("img");i.loading="lazy";i.src="../img/layout-"+l.id+".webp";i.alt=tx("{0} layout").replace("{0}",l.label);f.appendChild(i);
+  var c=el("figcaption",null,l.label);c.appendChild(el("span",null,tx(l.about)));f.appendChild(c);$("gallery").appendChild(f)});
+var zoom=$("zoom");document.addEventListener("click",function(e){if(e.target.matches("figure img")){zoom.querySelector("img").src=e.target.src;zoom.querySelector("img").alt=e.target.alt;zoom.showModal()}
+  else if(e.target===zoom||e.target.parentNode===zoom)zoom.close()});
+var subs=S.categories.reduce(function(n,c){return n+c.subs.length},0);
+$("cat-count").textContent=S.categories.length+tx(" categories and ")+subs+tx(" subcategories, following the freedesktop.org menu specification.");
+$("addon-list").textContent=tx("From the KDE Store: ")+S.addons.map(function(a){return tx(a.replace(/^\S+\s/,"")).toLowerCase()}).join(", ")+tx(". On Windows: wallpapers.");
+
+/* ---- get ---- */
+var GET={
+ "Arch Linux":[[tx("Build the current version and install it"),"git clone https://github.com/tak0dan/sunshine-store\ncd sunshine-store/packaging/aur\nmakepkg -si"],
+   [tx("Or from the AUR, which can be a few releases behind"),"yay -S sunshine-store"],[tx("Start it"),"sunshine-store"]],
+ "Debian / Ubuntu":[[tx("Paste into a terminal. Run the same command again to update."),"curl -fsSL https://raw.githubusercontent.com/tak0dan/sunshine-store/main/install.sh | sh"],
+   [tx("Then open it from your applications menu, or type"),"sunshine-store"]],
+ "Fedora":[[tx("Paste into a terminal. Run the same command again to update."),"curl -fsSL https://raw.githubusercontent.com/tak0dan/sunshine-store/main/install.sh | sh"],
+   [tx("Then open it from your applications menu, or type"),"sunshine-store"]],
+ "openSUSE":[[tx("Paste into a terminal. Run the same command again to update."),"curl -fsSL https://raw.githubusercontent.com/tak0dan/sunshine-store/main/install.sh | sh"],
+   [tx("Then open it from your applications menu, or type"),"sunshine-store"]],
+ "Windows 10 / 11":[[tx("Paste into PowerShell. No administrator rights needed; Python is installed if it is missing."),"irm https://raw.githubusercontent.com/tak0dan/sunshine-store/main/install.ps1 | iex"],
+   [tx("Then open it from the Start menu, or type"),"sunshine-store"]],
+ "Terminal only":[[tx("Installing the store (see your system's tab) also installs the terminal interface"),"sunshine-store-tui"],
+   [tx("It is part of UNI, so this works too"),"uni store"]],
+ "Just UNI":[[tx("Windows (PowerShell): the package manager without the store"),"irm https://raw.githubusercontent.com/tak0dan/UNI-pkg-manager/main/install.ps1 | iex"],
+   [tx("Arch Linux"),"git clone https://github.com/tak0dan/UNI-pkg-manager && cd UNI-pkg-manager && makepkg -si"],
+   [tx("Debian, Ubuntu, Fedora and openSUSE"),"curl -fsSL https://raw.githubusercontent.com/tak0dan/UNI-pkg-manager/main/install.sh | sh"],[tx("Its menu"),"sunstore options"]],
+ "From source":[[tx("UNI first, then the store"),"git clone https://github.com/tak0dan/UNI-pkg-manager\ncd UNI-pkg-manager && makepkg -si && cd ..\ngit clone https://github.com/tak0dan/sunshine-store\ncd sunshine-store && sudo make install"]]
+};
+function showOs(name){var box=$("steps");box.textContent="";GET[name].forEach(function(s){box.appendChild(el("p","note",s[0]));var c=el("div","cmd"),pre=el("pre",null,s[1]),b=el("button",null,tx("Copy"));b.type="button";
+  b.onclick=function(){var done=function(){b.textContent=tx("Copied");setTimeout(function(){b.textContent=tx("Copy")},1600)};
+    var manual=function(){var r=document.createRange();r.selectNodeContents(pre);var sel=getSelection();sel.removeAllRanges();sel.addRange(r);b.textContent=tx("Press Ctrl+C")};
+    if(navigator.clipboard)navigator.clipboard.writeText(s[1]).then(done,manual);else manual()};
+  c.appendChild(pre);c.appendChild(b);box.appendChild(c)});
+  box.appendChild(el("p","note",tx("Read a script before you run it. The installers are plain text at the addresses shown.")));
+  Array.prototype.forEach.call($("os-buttons").children,function(b){var on=b.dataset.name===name;b.classList.toggle("on",on);b.setAttribute("aria-selected",on)})}
+Object.keys(GET).forEach(function(name){var b=el("button",null,tx(name));b.dataset.name=name;b.type="button";b.setAttribute("role","tab");b.onclick=function(){showOs(name)};$("os-buttons").appendChild(b)});
+Array.prototype.forEach.call(document.querySelectorAll("[data-get]"),function(b){b.onclick=function(){showOs(/Windows/.test(navigator.userAgent)?"Windows 10 / 11":"Arch Linux");$("get").showModal()}});
+if(params.has("get")){document.querySelector("[data-get]").click()}
+
+/* latest release, when GitHub answers */
+fetch("https://api.github.com/repos/tak0dan/sunshine-store/releases/latest").then(function(r){return r.ok?r.json():null})
+  .then(function(j){if(j&&/^v[\d.]+$/.test(j.tag_name))$("version").textContent=tx("Latest release: ")+j.tag_name.slice(1)}).catch(function(){});
+})();
+</script>
+</body>
+</html>

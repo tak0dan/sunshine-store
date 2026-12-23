@@ -16,6 +16,7 @@ import sys
 _HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, _HERE)
 import engine  # noqa: E402,F401  (finds UNI)
+from i18n import tr  # noqa: E402
 from uni.engine import appupdate, backend, prefs  # noqa: E402
 
 
@@ -42,7 +43,7 @@ def announce(version: str) -> bool:
         if tool:
             try:
                 if subprocess.run([tool, "-a", "Sunshine Store", "-i", "sunshine-store", title,
-                                   "Open Sunshine Store and press Update."], timeout=30).returncode == 0:
+                                   tr("Open Sunshine Store and press Update.")], timeout=30).returncode == 0:
                     return True
             except (OSError, subprocess.SubprocessError):      # broken or hanging: use the window below
                 pass
@@ -53,8 +54,8 @@ def announce(version: str) -> bool:
 
     app = QApplication.instance() or QApplication(["sunshine-store"])
     box = QMessageBox(QMessageBox.Icon.Information, "Sunshine Store", title + ".")
-    open_button = box.addButton("Open Sunshine Store", QMessageBox.ButtonRole.AcceptRole)
-    box.addButton("Later", QMessageBox.ButtonRole.RejectRole)
+    open_button = box.addButton(tr("Open Sunshine Store"), QMessageBox.ButtonRole.AcceptRole)
+    box.addButton(tr("Later"), QMessageBox.ButtonRole.RejectRole)
     box.exec()
     if box.clickedButton() is open_button:
         subprocess.Popen([sys.executable, os.path.join(_HERE, "app.py")], start_new_session=True)

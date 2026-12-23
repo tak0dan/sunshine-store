@@ -15,6 +15,8 @@ install:
 	install -Dm644 src/nav.py        $(LIB)/nav.py
 	install -Dm644 src/system_lang.py $(LIB)/system_lang.py
 	install -Dm644 src/term_theme.py $(LIB)/term_theme.py
+	install -Dm644 src/i18n.py       $(LIB)/i18n.py
+	install -m644 src/catalog_*.py   $(LIB)/
 	install -Dm644 src/perms.py      $(LIB)/perms.py
 	install -Dm644 src/tui.py        $(LIB)/tui.py
 	install -Dm644 src/updatecheck.py $(LIB)/updatecheck.py

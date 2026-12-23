@@ -2,7 +2,13 @@
 Type=Application
 Name=Sunshine Store
 Comment=Install apps from your distribution, the AUR, Flatpak and more
+Comment[uk]=Встановлюйте програми з вашого дистрибутива, AUR, Flatpak та інших джерел
+Comment[es]=Instala aplicaciones desde tu distribución, el AUR, Flatpak y más
+Comment[fr]=Installez des applications depuis votre distribution, l’AUR, Flatpak et plus
 Exec=sunshine-store
 Icon=sunshine-store
 Categories=System;PackageManager;
 Keywords=store;apps;software;aur;pacman;flatpak;
+Keywords[uk]=магазин;програми;застосунки;aur;pacman;flatpak;
+Keywords[es]=tienda;aplicaciones;software;aur;pacman;flatpak;
+Keywords[fr]=magasin;applications;logiciels;aur;pacman;flatpak;

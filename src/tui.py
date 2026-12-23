@@ -16,6 +16,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import engine  # noqa: E402  (checks that files are readable, then finds UNI)
 import perms  # noqa: E402
+from i18n import tr  # noqa: E402
 from uni.engine import (actions, addons, categories, index, news, prefs, themes, themes_extra)  # noqa: E402
 from uni.engine import backend as bk, widgets as widgets_engine  # noqa: E402
 
@@ -41,13 +42,13 @@ NAMES = {"winget": "winget", "msstore": "MS Store", "aur": "AUR", "pacman": "Pac
 
 
 def source_name(source: str) -> str:
-    return NAMES.get(source) or source or "Unknown source"
+    return NAMES.get(source) or source or tr("Unknown source")
 
 
-TOGGLES = (("show_news", "Show news"),
-           ("fetch_icons", "Find missing icons"), ("auto_terminal", "Open the window's terminal automatically"),
-           ("remember_auth", "Keep my authorisation for a few minutes"), ("check_updates", "Look for updates at start"),
-           ("msstore_search", "Search the Microsoft Store"))
+TOGGLES = (("show_news", tr("Show news")),
+           ("fetch_icons", tr("Find missing icons")), ("auto_terminal", tr("Open the window's terminal automatically")),
+           ("remember_auth", tr("Keep my authorisation for a few minutes")), ("check_updates", tr("Look for updates at start")),
+           ("msstore_search", tr("Search the Microsoft Store")))
 
 
 def ref_of(pkg) -> str:
@@ -61,7 +62,7 @@ def textual_theme(t: dict) -> Theme:
 
 
 class AppDetail(ModalScreen):
-    BINDINGS = [Binding("escape", "dismiss", "Close")]
+    BINDINGS = [Binding("escape", "dismiss", tr("Close"))]
 
     def __init__(self, app_entry):
         super().__init__()
@@ -72,19 +73,19 @@ class AppDetail(ModalScreen):
         pkg = self.entry.pick(store.order)
         with VerticalScroll(id="dialog"):
             yield Label(Text(self.entry.label, style="bold"), id="title")
-            yield Static(Text(pkg.desc or "No description."), id="about")
-            yield Label("Install from:")
+            yield Static(Text(pkg.desc or tr("No description.")), id="about")
+            yield Label(tr("Install from:"))
             options = [(f"{source_name(s)}  {self.entry.items[s].name} {self.entry.items[s].version}".strip(), s)
                        # a source outside this system's order (saved on another computer) is still listed, last
                        for s in dict.fromkeys([*store.order, *self.entry.items]) if s in self.entry.items]
             yield Select(options, value=pkg.source, allow_blank=False, id="from")
             yield Static("", id="command")
             with Horizontal(classes="buttons"):
-                yield Button("Install now", id="now", variant="primary")
-                yield Button("Add to queue", id="queue")
-                yield Button("Remove", id="remove", variant="error")
-                yield Button("♡ Favourite", id="favourite")
-                yield Button("Close", id="close")
+                yield Button(tr("Install now"), id="now", variant="primary")
+                yield Button(tr("Add to queue"), id="queue")
+                yield Button(tr("Remove"), id="remove", variant="error")
+                yield Button(tr("♡ Favourite"), id="favourite")
+                yield Button(tr("Close"), id="close")
 
     def on_mount(self):
         self.show_command()
@@ -98,7 +99,7 @@ class AppDetail(ModalScreen):
         self.query_one("#command", Static).update(Text("$ " + bk.command_for(pkg), style="dim"))
         self.query_one("#remove", Button).display = pkg.installed
         marked = prefs.is_favourite(self.app.cfg, pkg.source, ref_of(pkg))
-        self.query_one("#favourite", Button).label = "♥ Favourite" if marked else "♡ Favourite"
+        self.query_one("#favourite", Button).label = "♥ Favourite" if marked else tr("♡ Favourite")
 
     @on(Select.Changed, "#from")
     def picked(self):
@@ -122,7 +123,7 @@ class AppDetail(ModalScreen):
 
 
 class Confirm(ModalScreen):
-    BINDINGS = [Binding("escape", "no", "No")]
+    BINDINGS = [Binding("escape", "no", tr("No"))]
 
     def __init__(self, question: str):
         super().__init__()
@@ -133,7 +134,7 @@ class Confirm(ModalScreen):
             yield Static(Text(self.question))
             with Horizontal(classes="buttons"):
                 yield Button("No", id="no", variant="primary")
-                yield Button("Yes", id="yes")
+                yield Button(tr("Yes"), id="yes")
 
     def action_no(self):
         self.dismiss(False)
@@ -159,14 +160,14 @@ class StoreTUI(App):
     .row Select { width: 34; }
     """
     BINDINGS = [
-        Binding("slash", "focus_search", "Search", key_display="/"),
-        Binding("a", "queue_row", "Queue"),
-        Binding("i", "install_row", "Install"),
+        Binding("slash", "focus_search", tr("Search"), key_display="/"),
+        Binding("a", "queue_row", tr("Queue")),
+        Binding("i", "install_row", tr("Install")),
         Binding("f", "favourite_row", "♥"),
-        Binding("u", "update_all", "Update all"),
-        Binding("r", "refresh", "Refresh"),
-        Binding("delete", "drop_row", "Unqueue", show=False),
-        Binding("q", "quit", "Quit"),
+        Binding("u", "update_all", tr("Update all")),
+        Binding("r", "refresh", tr("Refresh")),
+        Binding("delete", "drop_row", tr("Unqueue"), show=False),
+        Binding("q", "quit", tr("Quit")),
     ]
 
     def __init__(self):
@@ -182,7 +183,7 @@ class StoreTUI(App):
     def compose(self) -> ComposeResult:
         yield Header()
         with TabbedContent(id="tabs"):
-            with TabPane("Explore", id="explore"):
+            with TabPane(tr("Explore"), id="explore"):
                 with Horizontal():
                     options = []
                     for c in categories.CATEGORIES:
@@ -190,50 +191,50 @@ class StoreTUI(App):
                         options += [Option(Text(f"    {s.label}"), id=f"{c.id}/{s.id}") for s in c.subs]
                     yield OptionList(*options, id="cats")
                     yield DataTable(id="t-explore", cursor_type="row")
-            with TabPane("Search", id="search"):
-                yield Input(placeholder="Search apps, games and tools in every source…", id="query")
+            with TabPane(tr("Search"), id="search"):
+                yield Input(placeholder=tr("Search apps, games and tools in every source…"), id="query")
                 yield DataTable(id="t-search", cursor_type="row")
-            with TabPane("Installed", id="installed"):
+            with TabPane(tr("Installed"), id="installed"):
                 yield DataTable(id="t-installed", cursor_type="row")
-            with TabPane("Updates", id="updates"):
-                yield Label("Press u to update everything.", classes="hint")
+            with TabPane(tr("Updates"), id="updates"):
+                yield Label(tr("Press u to update everything."), classes="hint")
                 yield DataTable(id="t-updates", cursor_type="row")
-            with TabPane("Queue", id="queue"):
+            with TabPane(tr("Queue"), id="queue"):
                 with Horizontal(classes="buttons"):
-                    yield Button("Apply all", id="apply", variant="primary")
-                    yield Button("Clear", id="clear")
-                yield Label("Delete takes the selected line out.", classes="hint")
+                    yield Button(tr("Apply all"), id="apply", variant="primary")
+                    yield Button(tr("Clear"), id="clear")
+                yield Label(tr("Delete takes the selected line out."), classes="hint")
                 yield DataTable(id="t-queue", cursor_type="row")
-            with TabPane("Add-ons", id="addons"):
+            with TabPane(tr("Add-ons"), id="addons"):
                 with Horizontal(classes="row"):
                     yield Select([(f"{k.emoji} {k.label}", k.id) for k in addons.available_kinds()],
                                  value=addons.available_kinds()[0].id, allow_blank=False, id="kind")
-                    yield Input(placeholder="Search the KDE Store, then press Enter", id="addon-query")
-                yield Label("Enter installs the selected add-on (or removes it, when installed).", classes="hint")
+                    yield Input(placeholder=tr("Search the KDE Store, then press Enter"), id="addon-query")
+                yield Label(tr("Enter installs the selected add-on (or removes it, when installed)."), classes="hint")
                 yield DataTable(id="t-addons", cursor_type="row")
-            with TabPane("Widgets", id="widgets"):
-                yield Label("Enter turns the selected widget on or off (or installs it).", classes="hint")
+            with TabPane(tr("Widgets"), id="widgets"):
+                yield Label(tr("Enter turns the selected widget on or off (or installs it)."), classes="hint")
                 yield DataTable(id="t-widgets", cursor_type="row")
-            with TabPane("News", id="news"):
-                yield Label("Enter opens the story in your browser.", classes="hint")
+            with TabPane(tr("News"), id="news"):
+                yield Label(tr("Enter opens the story in your browser."), classes="hint")
                 yield DataTable(id="t-news", cursor_type="row")
-            with TabPane("Favourites", id="favourites"):
+            with TabPane(tr("Favourites"), id="favourites"):
                 yield DataTable(id="t-favourites", cursor_type="row")
-            with TabPane("Profiles", id="profiles"):
+            with TabPane(tr("Profiles"), id="profiles"):
                 with Horizontal(classes="row"):
-                    yield Input(placeholder="Name of a new profile", id="profile-name")
-                    yield Button("Create", id="create", variant="primary")
+                    yield Input(placeholder=tr("Name of a new profile"), id="profile-name")
+                    yield Button(tr("Create"), id="create", variant="primary")
                 with Horizontal(classes="row"):
-                    yield Input(placeholder="Path of a profile file to import", id="profile-path")
-                    yield Button("Import", id="import")
-                yield Label("Enter loads the selected profile.", classes="hint")
+                    yield Input(placeholder=tr("Path of a profile file to import"), id="profile-path")
+                    yield Button(tr("Import"), id="import")
+                yield Label(tr("Enter loads the selected profile."), classes="hint")
                 yield DataTable(id="t-profiles", cursor_type="row")
-            with TabPane("Settings", id="settings"):
+            with TabPane(tr("Settings"), id="settings"):
                 with VerticalScroll():
                     every = themes_extra.WORLDS + themes_extra.THEMES + themes.THEMES + prefs.user_themes(self.cfg)
                     current = self.cfg.get("theme", themes.DEFAULT_THEME)
                     with Horizontal(classes="row"):
-                        yield Label("Theme")
+                        yield Label(tr("Theme"))
                         yield Select([(t["label"], t["id"]) for t in every],
                                      value=current if current in {t["id"] for t in every} else themes.DEFAULT_THEME,
                                      allow_blank=False, id="theme")
@@ -241,7 +242,7 @@ class StoreTUI(App):
                         with Horizontal(classes="row"):
                             yield Switch(prefs.get(self.cfg, key), id="s-" + key)
                             yield Label(label)
-                    yield Label("Source order: select a source and press Enter to move it up.", classes="hint")
+                    yield Label(tr("Source order: select a source and press Enter to move it up."), classes="hint")
                     yield OptionList(id="order")
         yield Footer()
 
@@ -250,12 +251,12 @@ class StoreTUI(App):
         for t in every:
             self.register_theme(textual_theme(t))
         self.apply_theme(self.cfg.get("theme", themes.DEFAULT_THEME))
-        columns = {"t-explore": ("App", "Sources", "Description"), "t-search": ("App", "Sources", "Description"),
-                   "t-installed": ("App", "Source", "Version"), "t-updates": ("Source", "Update"),
-                   "t-queue": ("Action", "App", "Source", "Package"), "t-addons": ("Add-on", "Author", "Downloads", "Installed"),
-                   "t-widgets": ("Widget", "System", "State", "About"),
-                   "t-news": ("Date", "From", "Headline"), "t-favourites": ("App", "Sources", "Description"),
-                   "t-profiles": ("Profile", "Apps", "From")}
+        columns = {"t-explore": (tr("App"), tr("Sources"), tr("Description")), "t-search": (tr("App"), tr("Sources"), tr("Description")),
+                   "t-installed": (tr("App"), tr("Source"), tr("Version")), "t-updates": (tr("Source"), tr("Update")),
+                   "t-queue": (tr("Action"), tr("App"), tr("Source"), tr("Package")), "t-addons": (tr("Add-on"), tr("Author"), tr("Downloads"), tr("Installed")),
+                   "t-widgets": (tr("Widget"), tr("System"), tr("State"), tr("About")),
+                   "t-news": (tr("Date"), tr("From"), tr("Headline")), "t-favourites": (tr("App"), tr("Sources"), tr("Description")),
+                   "t-profiles": (tr("Profile"), tr("Apps"), tr("From"))}
         for table, names in columns.items():
             self.query_one("#" + table, DataTable).add_columns(*names)
         self.show_order()
@@ -263,7 +264,7 @@ class StoreTUI(App):
         if engine.UNREADABLE:
             self.notify(perms.report(engine.UNREADABLE), severity="warning", timeout=60, markup=False)
         if not index.exists():
-            self.notify("Preparing the app catalogue. This happens once.")
+            self.notify(tr("Preparing the app catalogue. This happens once."))
             self.build_catalogue()
         else:
             self.load_category(self.category)
@@ -348,7 +349,7 @@ class StoreTUI(App):
                 self.fill("search", results, self.app_line)
                 self.table("search").focus()
                 if not results:
-                    self.notify("Nothing found.")
+                    self.notify(tr("Nothing found."))
             self.in_background(search_sources, show, "search")
 
     @on(TabbedContent.TabActivated)
@@ -428,10 +429,10 @@ class StoreTUI(App):
         if pkg is not None:
             added = prefs.toggle_favourite(self.cfg, pkg.source, ref_of(pkg), pkg.label)
             bk.save_config(self.cfg)
-            self.notify(("Added to favourites: " if added else "Removed from favourites: ") + pkg.label)
+            self.notify((tr("Added to favourites: ") if added else tr("Removed from favourites: ")) + pkg.label)
 
     def action_refresh(self):
-        self.notify("Refreshing the catalogue…")
+        self.notify(tr("Refreshing the catalogue…"))
         self.build_catalogue()
 
     # ---- queue and running
@@ -443,11 +444,11 @@ class StoreTUI(App):
     def enqueue(self, change):
         self.queue = [c for c in self.queue if c.key != change.key] + [change]
         self.save_queue()
-        self.notify(f"Queued: {change.verb.lower()} {change.label}")
+        self.notify(tr('Queued: {0} {1}').format(change.verb.lower(), change.label))
 
     def show_queue(self):
         self.fill("queue", self.queue, lambda c: (c.verb, c.label, NAMES.get(c.source, c.source), c.ref))
-        self.sub_title = f"{len(self.queue)} queued" if self.queue else ""
+        self.sub_title = tr("{0} queued").format(len(self.queue)) if self.queue else ""
 
     def action_drop_row(self):
         if self.query_one("#tabs", TabbedContent).active == "queue":
@@ -501,15 +502,15 @@ class StoreTUI(App):
         finished = {c.key for c in done}
         self.queue = [c for c in self.queue if c.key not in finished]
         self.save_queue()
-        self.notify("Done." if not failed else "Not everything worked; what is left stays queued.",
+        self.notify(tr("Done.") if not failed else tr("Not everything worked; what is left stays queued."),
                     severity="information" if not failed else "warning")
 
     def action_update_all(self):
         def decided(yes):
             if yes:
                 _done, failed = self.hand_over(actions.update_plan(prefs.get(self.cfg, "remember_auth")), stop_on_error=False)
-                self.notify("Everything is updated." if not failed else "Some updates did not finish.")
-        self.push_screen(Confirm("Update everything now?"), decided)
+                self.notify(tr("Everything is updated.") if not failed else tr("Some updates did not finish."))
+        self.push_screen(Confirm(tr("Update everything now?")), decided)
 
     # ---- add-ons
     def load_addons(self):
@@ -533,7 +534,7 @@ class StoreTUI(App):
     def addon_chosen(self, addon):
         installed = addon.id in addons.load()
         if not installed and not addon.files:
-            self.notify("This add-on has no direct download: " + addon.page)
+            self.notify(tr("This add-on has no direct download: ") + addon.page)
             return
         warning = ""
         if not installed and addons.BY_ID[addon.kind].runs_code:
@@ -564,7 +565,7 @@ class StoreTUI(App):
             if widget.package:
                 self.enqueue(actions.Change(widget.package[0], widget.package[1], widget.name))
             else:
-                self.notify(widget.note or "This widget cannot be installed from here.")
+                self.notify(widget.note or tr("This widget cannot be installed from here."))
             return
         turn_on = not widget.enabled
         try:
@@ -584,7 +585,7 @@ class StoreTUI(App):
     def create_profile(self):
         name = self.query_one("#profile-name", Input).value
         if not prefs.clean_text(name):
-            self.notify("Give the profile a name first.")
+            self.notify(tr("Give the profile a name first."))
             return
         cfg = dict(self.cfg)
 
@@ -593,8 +594,8 @@ class StoreTUI(App):
             profile = prefs.make_profile(name, cfg, apps)
             prefs.save_profile(profile, prefs.profiles_dir(bk.CONFIG_PATH))
             self.show_profiles()
-            self.notify(f"Saved “{profile['name']}” with {len(profile['apps'])} apps.")
-        self.notify("Reading your installed apps…")
+            self.notify(tr('Saved “{0}” with {1} apps.').format(profile['name'], len(profile['apps'])))
+        self.notify(tr("Reading your installed apps…"))
         self.in_background(lambda: bk.list_installed(True), save, "profile")
 
     @on(Button.Pressed, "#import")
@@ -607,7 +608,7 @@ class StoreTUI(App):
             self.notify(str(exc), severity="error")
             return
         self.show_profiles()
-        self.notify(f"Imported “{profile['name']}”.")
+        self.notify(tr('Imported “{0}”.').format(profile['name']))
 
     def load_profile(self, item):
         profile = item[1]
@@ -628,9 +629,9 @@ class StoreTUI(App):
                     if all(c.key != change.key for c in self.queue):
                         self.queue.append(change)
                 self.save_queue()
-                self.notify(f"Settings loaded. {len(missing)} missing app(s) are in the queue for you to review.")
+                self.notify(tr('Settings loaded. {0} missing app(s) are in the queue for you to review.').format(len(missing)))
             self.in_background(lambda: bk.list_installed(False), offer, "profile")
-        self.push_screen(Confirm(f"Load “{profile['name']}”? It replaces your settings. Missing apps are only queued."), decided)
+        self.push_screen(Confirm(tr('Load “{0}”? It replaces your settings. Missing apps are only queued.').format(profile['name'])), decided)
 
     # ---- settings
     def show_order(self):

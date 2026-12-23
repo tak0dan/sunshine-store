@@ -21,8 +21,8 @@ except ImportError:      # pragma: no cover
 class FrontEnd(unittest.TestCase):
     def test_the_store_has_only_front_end_modules(self):
         names = sorted(os.path.basename(p) for p in glob.glob(os.path.join(ROOT, "src", "*.py")))
-        self.assertEqual(names, ["app.py", "engine.py", "enginever.py", "layouts.py", "layouts_ui.py", "nav.py", "perms.py",
-                                 "skins.py", "system_lang.py", "term_theme.py", "tui.py", "updatecheck.py"])
+        self.assertEqual(names, ["app.py", "catalog_es.py", "catalog_fr.py", "catalog_uk.py", "engine.py", "enginever.py",
+                                 "i18n.py", "layouts.py", "layouts_ui.py", "nav.py", "perms.py", "skins.py", "system_lang.py", "term_theme.py", "tui.py", "updatecheck.py"])
 
     def test_every_native_source_has_a_name_and_a_colour(self):
         import app
@@ -62,7 +62,8 @@ class FrontEnd(unittest.TestCase):
         with open(os.path.join(ROOT, "Makefile"), encoding="utf-8") as f:
             makefile = f.read()
         for path in glob.glob(os.path.join(ROOT, "src", "*.py")):
-            self.assertIn("src/" + os.path.basename(path), makefile)
+            name = os.path.basename(path)
+            self.assertTrue("src/" + name in makefile or (name.startswith("catalog_") and "src/catalog_*.py" in makefile), name)
 
     def test_eight_layouts_and_unknown_ones_fall_back(self):
         self.assertEqual(len(layouts.LAYOUTS), 8)

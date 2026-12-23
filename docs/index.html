@@ -6,6 +6,15 @@
 <title>Sunshine Store</title>
 <meta name="description" content="One app store for Arch, Debian, Ubuntu, Fedora, openSUSE and Windows: pacman, apt, dnf, zypper, AUR, Flatpak, AppImage, Snap, winget and the Microsoft Store.">
 <link rel="icon" href="img/icon.png">
+<!--hreflang-->
+<link rel="canonical" href="https://tak0dan.github.io/sunshine-store/">
+<link rel="alternate" hreflang="en" href="https://tak0dan.github.io/sunshine-store/">
+<link rel="alternate" hreflang="uk" href="https://tak0dan.github.io/sunshine-store/uk/">
+<link rel="alternate" hreflang="es" href="https://tak0dan.github.io/sunshine-store/es/">
+<link rel="alternate" hreflang="fr" href="https://tak0dan.github.io/sunshine-store/fr/">
+<link rel="alternate" hreflang="x-default" href="https://tak0dan.github.io/sunshine-store/">
+<!--/hreflang-->
+<script>try{var l=localStorage.getItem("ss-lang");if(/^(uk|es|fr)$/.test(l)&&!/[?&]lang=/.test(location.search))location.replace(l+"/"+location.search+location.hash)}catch(e){}</script>
 <style>
 :root{--bg:#101521;--surface:#171d2b;--primary:#e2b977;--text:#e9e2d3;--accent:#c18f55;--r:12px;
   --dim:color-mix(in srgb,var(--text) 68%,var(--bg));--line:color-mix(in srgb,var(--primary) 28%,transparent);
@@ -40,7 +49,7 @@ h2{font-size:28px;margin:64px 0 6px}
 .sub{color:var(--dim);margin:0 0 18px}
 .controls{display:grid;gap:14px;margin:0 0 18px}
 .control{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.control>span{width:74px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.control>span{flex:none;min-width:74px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
 .control button.on{background:color-mix(in srgb,var(--primary) 22%,transparent);border-color:var(--primary);color:var(--primary);font-weight:700}
 .swatch{width:34px;height:34px;padding:0;border-radius:50%;border:2px solid var(--line)}
 .swatch.on{border-color:var(--text);box-shadow:0 0 0 3px var(--primary)}
@@ -167,6 +176,7 @@ figcaption{padding:10px 14px;font-size:14px}figcaption span{display:block;color:
 dialog{border:1px solid var(--primary);border-radius:calc(var(--r) + 4px);background:var(--surface);color:var(--text);width:min(720px,94vw);padding:22px}
 dialog::backdrop{background:#000a}
 dialog.zoom{width:min(1400px,96vw);padding:6px}dialog.zoom img{width:100%;display:block}
+.lang{display:flex;gap:2px}.lang a{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:0 6px;box-sizing:border-box;border-radius:var(--r);color:var(--dim);font-weight:700;font-size:14px;text-decoration:none}.lang a:hover{color:var(--text)}.lang a[aria-current]{color:var(--text);background:var(--soft);border:1px solid var(--primary)}
 .os{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
 .os button.on{background:var(--btn);border-color:var(--primary);font-weight:700}
 .cmd{display:flex;gap:10px;align-items:flex-start;background:#0e1016;color:#e8c98e;border-radius:var(--r);padding:12px 12px 12px 16px;margin:8px 0}
@@ -184,6 +194,7 @@ footer{margin:70px 0 0;padding:26px 0 40px;border-top:1px solid var(--line);colo
   <div class="logo"><img src="img/icon.png" alt="">Sunshine Store</div>
   <a class="l" href="#try">Try it</a><a class="l" href="#worlds">Worlds</a><a class="l" href="#whats-new">What's new</a><a class="l" href="#features">Features</a>
   <a class="l" href="https://github.com/tak0dan/sunshine-store">GitHub</a>
+  <nav class="lang" aria-label="Language"><!--lang--><a href="./" hreflang="en" lang="en" title="English" aria-current="page">EN</a><a href="uk/" hreflang="uk" lang="uk" title="Українська">UA</a><a href="es/" hreflang="es" lang="es" title="Español">ES</a><a href="fr/" hreflang="fr" lang="fr" title="Français">FR</a><!--/lang--></nav>
   <button class="get" data-get>Get</button>
 </div></header>
 
@@ -274,41 +285,43 @@ footer{margin:70px 0 0;padding:26px 0 40px;border-top:1px solid var(--line);colo
 (function(){
 "use strict";
 var S=window.STORE, $=function(i){return document.getElementById(i)};
+var T=window.L10N||{};function tx(s){return T[s]||s}
 function el(tag,cls,text){var n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n}
 function save(k,v){try{localStorage.setItem("ss-"+k,v)}catch(e){}}
 function load(k){try{return localStorage.getItem("ss-"+k)}catch(e){return null}}
+Array.prototype.forEach.call(document.querySelectorAll(".lang a"),function(a){a.addEventListener("click",function(){save("lang",a.getAttribute("hreflang"))})});
 var params=new URLSearchParams(location.search);
 var layout=params.get("layout")||load("layout")||"modern", theme=params.get("theme")||load("theme")||"sunshine-dusk";
 if(!S.layouts.some(function(l){return l.id===layout}))layout="modern";
 if(!S.themes.some(function(t){return t.id===theme}))theme="sunshine-dusk";
 
 /* ---- preview ---- */
-var APPS=[["Firefox","Web browser","#e66000"],["VLC","Plays everything","#e85e00"],["Steam","Games","#1b4a7a"],["Krita","Digital painting","#b0368c"],
-  ["Blender","3D creation","#e87d0d"],["Spotify","Music streaming","#1db954"],["GIMP","Image editing","#6d6253"],["OBS Studio","Recording and live","#302e31"]];
+var APPS=[["Firefox",tx("Web browser"),"#e66000"],["VLC",tx("Plays everything"),"#e85e00"],["Steam",tx("Games"),"#1b4a7a"],["Krita",tx("Digital painting"),"#b0368c"],
+  ["Blender",tx("3D creation"),"#e87d0d"],["Spotify",tx("Music streaming"),"#1db954"],["GIMP",tx("Image editing"),"#6d6253"],["OBS Studio",tx("Recording and live"),"#302e31"]];
 function icon(a){var i=el("span","ic",a[0][0]);i.style.background=a[2];return i}
 function card(a){var c=el("div","card");c.appendChild(icon(a));var d=el("div");d.appendChild(el("b",null,a[0]));d.appendChild(el("small",null,a[1]));c.appendChild(d);return c}
-var NEWS=[["Sunshine Store","New layouts and a terminal interface"],["Sunshine OS","Release notes"],["Arch Linux","Distribution news appears here"]];
-function newsBox(){var n=el("div","news");n.appendChild(el("div","pv-h","News"));NEWS.forEach(function(x){var p=el("p");p.appendChild(el("small",null,x[0]));p.appendChild(document.createTextNode(x[1]));n.appendChild(p)});return n}
+var NEWS=[["Sunshine Store",tx("New layouts and a terminal interface")],["Sunshine OS",tx("Release notes")],["Arch Linux",tx("Distribution news appears here")]];
+function newsBox(){var n=el("div","news");n.appendChild(el("div","pv-h",tx("News")));NEWS.forEach(function(x){var p=el("p");p.appendChild(el("small",null,x[0]));p.appendChild(document.createTextNode(x[1]));n.appendChild(p)});return n}
 function slant(items,extra){var g=el("div","slant"+(extra||""));items.forEach(function(x){var d=el("div");d.style.background="linear-gradient(135deg,"+x.color+",#000a),"+x.color;
   if(x.icon)d.appendChild(icon(x.icon));if(x.kicker)d.appendChild(el("small",null,x.kicker));d.appendChild(el("span",null,x.title));g.appendChild(d)});return g}
 var TINT=["#6d28d9","#0f766e","#c2410c","#1d4ed8"];
 function renderPage(L){
   var p=$("page");p.textContent="";
-  function heading(t){p.appendChild(el("div","pv-h",t))}
-  if(L.hero==="carousel"||L.hero==="wide"){var f=el("div","feature");f.appendChild(icon(APPS[2]));var d=el("div");d.appendChild(el("b",null,"Steam"));d.appendChild(el("div",null,"Featured today"));f.appendChild(d);p.appendChild(f)}
-  if(L.hero==="tilted"){heading("Picked for you");p.appendChild(slant([0,1,3,4].map(function(i,n){return{color:TINT[n],icon:APPS[i],kicker:"SUGGESTED",title:APPS[i][0]}})));
+  function heading(t){p.appendChild(el("div","pv-h",tx(t)))}
+  if(L.hero==="carousel"||L.hero==="wide"){var f=el("div","feature");f.appendChild(icon(APPS[2]));var d=el("div");d.appendChild(el("b",null,"Steam"));d.appendChild(el("div",null,tx("Featured today")));f.appendChild(d);p.appendChild(f)}
+  if(L.hero==="tilted"){heading("Picked for you");p.appendChild(slant([0,1,3,4].map(function(i,n){return{color:TINT[n],icon:APPS[i],kicker:tx("SUGGESTED"),title:APPS[i][0]}})));
     heading("News");p.appendChild(slant(NEWS.concat([NEWS[0]]).map(function(x){return{color:"#3f3f46",kicker:x[0].toUpperCase(),title:x[1]}})))}
-  if(L.hero==="mosaic"){var m=el("div","mosaic"),big=el("div","story");big.appendChild(el("small",null,"TODAY'S STORY"));big.appendChild(el("b",null,"Krita"));m.appendChild(big);
+  if(L.hero==="mosaic"){var m=el("div","mosaic"),big=el("div","story");big.appendChild(el("small",null,tx("TODAY'S STORY")));big.appendChild(el("b",null,"Krita"));m.appendChild(big);
     var st=el("div","stack");[APPS[4],APPS[1]].forEach(function(a){var s=el("div","story");s.appendChild(el("b",null,a[0]));st.appendChild(s)});m.appendChild(st);m.appendChild(newsBox());p.appendChild(m)}
   if(L.news==="ticker")p.appendChild(el("div","ticker","📰  "+NEWS[0][0]+"  ·  "+NEWS[0][1]));
   heading("Categories");
-  if(L.categories==="tiles"){var t=el("div","tiles");S.categories.slice(0,8).forEach(function(c){var x=el("div","tile",c.emoji+"  "+c.label);x.style.background=c.color;t.appendChild(x)});p.appendChild(t)}
-  else if(L.categories==="tilted"){p.appendChild(slant(S.categories.slice(0,12).map(function(c){return{color:c.color,title:c.emoji+" "+c.label}})," tiles-s"))}
-  else{var ch=el("div","cchips");S.categories.forEach(function(c){ch.appendChild(el("span",null,L.id==="minimal"?c.label:c.emoji+" "+c.label))});p.appendChild(ch)}
+  if(L.categories==="tiles"){var t=el("div","tiles");S.categories.slice(0,8).forEach(function(c){var x=el("div","tile",c.emoji+"  "+tx(c.label));x.style.background=c.color;t.appendChild(x)});p.appendChild(t)}
+  else if(L.categories==="tilted"){p.appendChild(slant(S.categories.slice(0,12).map(function(c){return{color:c.color,title:c.emoji+" "+tx(c.label)}})," tiles-s"))}
+  else{var ch=el("div","cchips");S.categories.forEach(function(c){ch.appendChild(el("span",null,L.id==="minimal"?tx(c.label):c.emoji+" "+tx(c.label)))});p.appendChild(ch)}
   heading("Popular");var g=el("div","grid");(L.id==="compact"?APPS.concat(APPS):APPS).forEach(function(a){g.appendChild(card(a))});p.appendChild(g);
   if(L.news==="panel"){var nb=newsBox();nb.style.marginTop="14px";p.appendChild(nb)}
 }
-var VIEWS=[["🧭","Explore"],["✔","Installed"],["⬆","Updates"],["✨","Add-ons"]];
+var VIEWS=[["🧭",tx("Explore")],["✔",tx("Installed")],["⬆",tx("Updates")],["✨",tx("Add-ons")]];
 function renderChrome(L){
   var side=$("side"),bar=$("topbar"),dock=$("dock");side.textContent=bar.textContent=dock.textContent="";
   if(L.nav==="side")side.appendChild(el("div","brand","☀ Sunshine"));
@@ -316,71 +329,71 @@ function renderChrome(L){
     side.appendChild(el("span","tab"+on,L.nav==="rail"?v[0]:v[0]+"  "+v[1]));
     bar.appendChild(el("span","tab"+on,v[1]));
     var d=el("span","tab"+on);d.appendChild(el("span",null,v[0]));d.appendChild(el("span",null,v[1]));dock.appendChild(d)});
-  bar.appendChild(el("span","tab q","Queue"));
+  bar.appendChild(el("span","tab q",tx("Queue")));
 }
 function setLayout(id){layout=id;var L=S.layouts.filter(function(l){return l.id===id})[0];$("win").dataset.layout=id;renderChrome(L);renderPage(L);
-  $("about").textContent=L.label+": "+L.about;save("layout",id);
+  $("about").textContent=L.label+": "+tx(L.about);save("layout",id);
   Array.prototype.forEach.call($("layout-buttons").children,function(b){var on=b.dataset.id===id;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)})}
 function setTheme(id){theme=id;var t=S.themes.filter(function(x){return x.id===id})[0],r=document.documentElement.style;
   r.setProperty("--bg",t.bg);r.setProperty("--surface",t.surface);r.setProperty("--primary",t.primary);r.setProperty("--text",t.secondary);r.setProperty("--accent",t.accent);
   var win=$("win");win.style.setProperty("--opacity",t.opacity+"%");save("theme",id);
   var currentLayout=S.layouts.filter(function(l){return l.id===layout})[0];
-  $("about").textContent=currentLayout.label+": "+currentLayout.about;
+  $("about").textContent=currentLayout.label+": "+tx(currentLayout.about);
   if(t.skin){win.dataset.skin=t.skin;win.style.setProperty("--art","url('img/bg-"+t.skin+".webp')")}else{delete win.dataset.skin;win.style.removeProperty("--art")}
   if(t.skin&&window.setRadius)window.setRadius(t.radius);
   Array.prototype.forEach.call($("theme-buttons").children,function(b){var on=b.dataset.id===id;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)})}
 S.layouts.forEach(function(l){var b=el("button",null,l.label);b.dataset.id=l.id;b.onclick=function(){setLayout(l.id)};$("layout-buttons").appendChild(b)});
 S.themes.forEach(function(t){var b=el("button","swatch");b.dataset.id=t.id;b.title=t.label;b.setAttribute("aria-label",t.label);
   b.style.background="linear-gradient(135deg,"+t.bg+" 52%,"+t.primary+" 52%)";b.onclick=function(){setTheme(t.id)};$("theme-buttons").appendChild(b)});
-var radius=$("radius");window.setRadius=setRadius;function setRadius(v){document.documentElement.style.setProperty("--r",v+"px");$("radius-out").textContent=v==0?"square":v+" px";radius.value=v;save("radius",v)}
+var radius=$("radius");window.setRadius=setRadius;function setRadius(v){document.documentElement.style.setProperty("--r",v+"px");$("radius-out").textContent=v==0?tx("square"):v+" px";radius.value=v;save("radius",v)}
 radius.oninput=function(){setRadius(radius.value)};
 setTheme(theme);setLayout(layout);var saved=parseInt(load("radius"),10);setRadius(saved>=0&&saved<=24?saved:12);
 
 /* ---- gallery ---- */
-S.themes.filter(function(t){return t.skin}).forEach(function(t){var f=el("figure"),i=el("img");i.loading="lazy";i.src="img/world-"+t.skin+".webp";i.alt=t.label+" theme";f.appendChild(i);
-  var c=el("figcaption",null,t.label);c.appendChild(el("span",null,t.about));var b=el("button",null,"Try it in the preview");b.type="button";b.style.marginTop="8px";
+S.themes.filter(function(t){return t.skin}).forEach(function(t){var f=el("figure"),i=el("img");i.loading="lazy";i.src="img/world-"+t.skin+".webp";i.alt=tx("{0} theme").replace("{0}",t.label);f.appendChild(i);
+  var c=el("figcaption",null,t.label);c.appendChild(el("span",null,tx(t.about)));var b=el("button",null,tx("Try it in the preview"));b.type="button";b.style.marginTop="8px";
   b.onclick=function(){setTheme(t.id);setRadius(t.radius);$("try").scrollIntoView()};c.appendChild(b);f.appendChild(c);$("world-gallery").appendChild(f)});
-S.layouts.forEach(function(l){var f=el("figure"),i=el("img");i.loading="lazy";i.src="img/layout-"+l.id+".webp";i.alt=l.label+" layout";f.appendChild(i);
-  var c=el("figcaption",null,l.label);c.appendChild(el("span",null,l.about));f.appendChild(c);$("gallery").appendChild(f)});
+S.layouts.forEach(function(l){var f=el("figure"),i=el("img");i.loading="lazy";i.src="img/layout-"+l.id+".webp";i.alt=tx("{0} layout").replace("{0}",l.label);f.appendChild(i);
+  var c=el("figcaption",null,l.label);c.appendChild(el("span",null,tx(l.about)));f.appendChild(c);$("gallery").appendChild(f)});
 var zoom=$("zoom");document.addEventListener("click",function(e){if(e.target.matches("figure img")){zoom.querySelector("img").src=e.target.src;zoom.querySelector("img").alt=e.target.alt;zoom.showModal()}
   else if(e.target===zoom||e.target.parentNode===zoom)zoom.close()});
 var subs=S.categories.reduce(function(n,c){return n+c.subs.length},0);
-$("cat-count").textContent=S.categories.length+" categories and "+subs+" subcategories, following the freedesktop.org menu specification.";
-$("addon-list").textContent="From the KDE Store: "+S.addons.map(function(a){return a.replace(/^\S+\s/,"").toLowerCase()}).join(", ")+". On Windows: wallpapers.";
+$("cat-count").textContent=S.categories.length+tx(" categories and ")+subs+tx(" subcategories, following the freedesktop.org menu specification.");
+$("addon-list").textContent=tx("From the KDE Store: ")+S.addons.map(function(a){return tx(a.replace(/^\S+\s/,"")).toLowerCase()}).join(", ")+tx(". On Windows: wallpapers.");
 
 /* ---- get ---- */
 var GET={
- "Arch Linux":[["Build the current version and install it","git clone https://github.com/tak0dan/sunshine-store\ncd sunshine-store/packaging/aur\nmakepkg -si"],
-   ["Or from the AUR, which can be a few releases behind","yay -S sunshine-store"],["Start it","sunshine-store"]],
- "Debian / Ubuntu":[["Paste into a terminal. Run the same command again to update.","curl -fsSL https://raw.githubusercontent.com/tak0dan/sunshine-store/main/install.sh | sh"],
-   ["Then open it from your applications menu, or type","sunshine-store"]],
- "Fedora":[["Paste into a terminal. Run the same command again to update.","curl -fsSL https://raw.githubusercontent.com/tak0dan/sunshine-store/main/install.sh | sh"],
-   ["Then open it from your applications menu, or type","sunshine-store"]],
- "openSUSE":[["Paste into a terminal. Run the same command again to update.","curl -fsSL https://raw.githubusercontent.com/tak0dan/sunshine-store/main/install.sh | sh"],
-   ["Then open it from your applications menu, or type","sunshine-store"]],
- "Windows 10 / 11":[["Paste into PowerShell. No administrator rights needed; Python is installed if it is missing.","irm https://raw.githubusercontent.com/tak0dan/sunshine-store/main/install.ps1 | iex"],
-   ["Then open it from the Start menu, or type","sunshine-store"]],
- "Terminal only":[["Installing the store (see your system's tab) also installs the terminal interface","sunshine-store-tui"],
-   ["It is part of UNI, so this works too","uni store"]],
- "Just UNI":[["Windows (PowerShell): the package manager without the store","irm https://raw.githubusercontent.com/tak0dan/UNI-pkg-manager/main/install.ps1 | iex"],
-   ["Arch Linux","git clone https://github.com/tak0dan/UNI-pkg-manager && cd UNI-pkg-manager && makepkg -si"],
-   ["Debian, Ubuntu, Fedora and openSUSE","curl -fsSL https://raw.githubusercontent.com/tak0dan/UNI-pkg-manager/main/install.sh | sh"],["Its menu","sunstore options"]],
- "From source":[["UNI first, then the store","git clone https://github.com/tak0dan/UNI-pkg-manager\ncd UNI-pkg-manager && makepkg -si && cd ..\ngit clone https://github.com/tak0dan/sunshine-store\ncd sunshine-store && sudo make install"]]
+ "Arch Linux":[[tx("Build the current version and install it"),"git clone https://github.com/tak0dan/sunshine-store\ncd sunshine-store/packaging/aur\nmakepkg -si"],
+   [tx("Or from the AUR, which can be a few releases behind"),"yay -S sunshine-store"],[tx("Start it"),"sunshine-store"]],
+ "Debian / Ubuntu":[[tx("Paste into a terminal. Run the same command again to update."),"curl -fsSL https://raw.githubusercontent.com/tak0dan/sunshine-store/main/install.sh | sh"],
+   [tx("Then open it from your applications menu, or type"),"sunshine-store"]],
+ "Fedora":[[tx("Paste into a terminal. Run the same command again to update."),"curl -fsSL https://raw.githubusercontent.com/tak0dan/sunshine-store/main/install.sh | sh"],
+   [tx("Then open it from your applications menu, or type"),"sunshine-store"]],
+ "openSUSE":[[tx("Paste into a terminal. Run the same command again to update."),"curl -fsSL https://raw.githubusercontent.com/tak0dan/sunshine-store/main/install.sh | sh"],
+   [tx("Then open it from your applications menu, or type"),"sunshine-store"]],
+ "Windows 10 / 11":[[tx("Paste into PowerShell. No administrator rights needed; Python is installed if it is missing."),"irm https://raw.githubusercontent.com/tak0dan/sunshine-store/main/install.ps1 | iex"],
+   [tx("Then open it from the Start menu, or type"),"sunshine-store"]],
+ "Terminal only":[[tx("Installing the store (see your system's tab) also installs the terminal interface"),"sunshine-store-tui"],
+   [tx("It is part of UNI, so this works too"),"uni store"]],
+ "Just UNI":[[tx("Windows (PowerShell): the package manager without the store"),"irm https://raw.githubusercontent.com/tak0dan/UNI-pkg-manager/main/install.ps1 | iex"],
+   [tx("Arch Linux"),"git clone https://github.com/tak0dan/UNI-pkg-manager && cd UNI-pkg-manager && makepkg -si"],
+   [tx("Debian, Ubuntu, Fedora and openSUSE"),"curl -fsSL https://raw.githubusercontent.com/tak0dan/UNI-pkg-manager/main/install.sh | sh"],[tx("Its menu"),"sunstore options"]],
+ "From source":[[tx("UNI first, then the store"),"git clone https://github.com/tak0dan/UNI-pkg-manager\ncd UNI-pkg-manager && makepkg -si && cd ..\ngit clone https://github.com/tak0dan/sunshine-store\ncd sunshine-store && sudo make install"]]
 };
-function showOs(name){var box=$("steps");box.textContent="";GET[name].forEach(function(s){box.appendChild(el("p","note",s[0]));var c=el("div","cmd"),pre=el("pre",null,s[1]),b=el("button",null,"Copy");b.type="button";
-  b.onclick=function(){var done=function(){b.textContent="Copied";setTimeout(function(){b.textContent="Copy"},1600)};
-    var manual=function(){var r=document.createRange();r.selectNodeContents(pre);var sel=getSelection();sel.removeAllRanges();sel.addRange(r);b.textContent="Press Ctrl+C"};
+function showOs(name){var box=$("steps");box.textContent="";GET[name].forEach(function(s){box.appendChild(el("p","note",s[0]));var c=el("div","cmd"),pre=el("pre",null,s[1]),b=el("button",null,tx("Copy"));b.type="button";
+  b.onclick=function(){var done=function(){b.textContent=tx("Copied");setTimeout(function(){b.textContent=tx("Copy")},1600)};
+    var manual=function(){var r=document.createRange();r.selectNodeContents(pre);var sel=getSelection();sel.removeAllRanges();sel.addRange(r);b.textContent=tx("Press Ctrl+C")};
     if(navigator.clipboard)navigator.clipboard.writeText(s[1]).then(done,manual);else manual()};
   c.appendChild(pre);c.appendChild(b);box.appendChild(c)});
-  box.appendChild(el("p","note","Read a script before you run it. The installers are plain text at the addresses shown."));
-  Array.prototype.forEach.call($("os-buttons").children,function(b){var on=b.textContent===name;b.classList.toggle("on",on);b.setAttribute("aria-selected",on)})}
-Object.keys(GET).forEach(function(name){var b=el("button",null,name);b.type="button";b.setAttribute("role","tab");b.onclick=function(){showOs(name)};$("os-buttons").appendChild(b)});
+  box.appendChild(el("p","note",tx("Read a script before you run it. The installers are plain text at the addresses shown.")));
+  Array.prototype.forEach.call($("os-buttons").children,function(b){var on=b.dataset.name===name;b.classList.toggle("on",on);b.setAttribute("aria-selected",on)})}
+Object.keys(GET).forEach(function(name){var b=el("button",null,tx(name));b.dataset.name=name;b.type="button";b.setAttribute("role","tab");b.onclick=function(){showOs(name)};$("os-buttons").appendChild(b)});
 Array.prototype.forEach.call(document.querySelectorAll("[data-get]"),function(b){b.onclick=function(){showOs(/Windows/.test(navigator.userAgent)?"Windows 10 / 11":"Arch Linux");$("get").showModal()}});
 if(params.has("get")){document.querySelector("[data-get]").click()}
 
 /* latest release, when GitHub answers */
 fetch("https://api.github.com/repos/tak0dan/sunshine-store/releases/latest").then(function(r){return r.ok?r.json():null})
-  .then(function(j){if(j&&/^v[\d.]+$/.test(j.tag_name))$("version").textContent="Latest release: "+j.tag_name.slice(1)}).catch(function(){});
+  .then(function(j){if(j&&/^v[\d.]+$/.test(j.tag_name))$("version").textContent=tx("Latest release: ")+j.tag_name.slice(1)}).catch(function(){});
 })();
 </script>
 </body>
