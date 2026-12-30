@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to install software - Sunshine Store</title>
+<meta name="description" content="Installing programs on SunshineOS: the Sunshine Store, apt and dnf habits, .deb and .rpm files, Windows installers, Flatpak and AppImage.">
+<link rel="icon" href="img/icon.png">
+<style>
+:root{--bg:#101521;--surface:#171d2b;--primary:#e2b977;--text:#e9e2d3;--line:color-mix(in srgb,var(--primary) 28%,transparent);--dim:color-mix(in srgb,var(--text) 68%,var(--bg))}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 Inter,"Noto Sans",system-ui,sans-serif}
+a{color:var(--primary)}
+.wrap{max-width:820px;margin:0 auto;padding:0 20px 64px}
+nav{display:flex;gap:16px;align-items:center;padding:16px 0}
+nav .sp{margin-left:auto}
+button{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:6px 14px;cursor:pointer}
+button[aria-pressed=true]{border-color:var(--primary);color:var(--primary)}
+h1{font-size:clamp(28px,5vw,42px);line-height:1.1;margin:24px 0 8px}
+h2{font-size:22px;margin:36px 0 6px;color:var(--primary)}
+.lead{color:var(--dim);font-size:18px}
+code{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:.92em}
+table{border-collapse:collapse;width:100%;margin:12px 0}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--surface)}
+[data-lang]{display:none}
+[data-lang].on{display:block}
+:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav><a href="./">&larr; Sunshine Store</a><span class="sp"></span>
+<button data-set="en" aria-pressed="true">English</button><button data-set="uk" aria-pressed="false">Українська</button></nav>
+<section data-lang="en" class="on" lang="en">
+<h1>How to install software on SunshineOS</h1>
+<p class="lead">SunshineOS is built on Arch Linux. It does not use Windows installers (<code>.exe</code>) or the Debian/Ubuntu/Fedora tools (<code>apt</code>, <code>dnf</code>). Here is what you do instead, easiest first.</p>
+
+<h2>1. Use the Sunshine Store (recommended)</h2>
+<p>Open <b>Sunshine Store</b> from the application menu, search for the program and press <b>Install</b>. It looks in the Arch repositories, the AUR, Flatpak and more, and shows where each result comes from. Removing a program works the same way. Nothing to download from websites.</p>
+
+<h2>2. Used <code>apt install</code> before? (Linux Mint, Ubuntu, Debian)</h2>
+<p>Typing <code>apt</code> or <code>dnf</code> prints a short help instead of installing: they are not this system's package managers. Use:</p>
+<table>
+<tr><th>You are used to</th><th>Here</th></tr>
+<tr><td><code>sudo apt install name</code></td><td><code>paru -S name</code> (Arch repositories and AUR) or <code>uni install name</code> (many sources, one command)</td></tr>
+<tr><td><code>apt search word</code></td><td><code>pacman -Ss word</code> or <code>uni search word</code></td></tr>
+<tr><td><code>sudo apt remove name</code></td><td><code>sudo pacman -R name</code> or <code>uni remove name</code></td></tr>
+<tr><td><code>sudo apt update &amp;&amp; sudo apt upgrade</code></td><td>The <b>Sunshine OS update</b> window, or <code>paru</code> (no arguments)</td></tr>
+<tr><td><code>flatpak install flathub name</code></td><td>The same, Flatpak works here</td></tr>
+</table>
+
+<h2>3. Downloaded a <code>.deb</code> or <code>.rpm</code> file?</h2>
+<p>Double-click it, or in a terminal run <code>chmod +x file.deb &amp;&amp; ./file.deb</code> (or <code>dpkg -i file.deb</code>, which hands the file over too). SunshineOS repacks the file into a normal pacman package, shows what it needs and asks before it installs. Afterwards it is listed and removed like any other program (<code>sudo pacman -R name</code>).</p>
+<ul>
+<li>These files were made for another distribution. Install them only from a source you trust: the program runs with your rights.</li>
+<li>Nothing from the file runs while it is repacked. Files that need install scripts, kernel modules, special privileges or system-wide login changes are <b>refused</b> with an explanation.</li>
+<li>If a file is refused, prefer the Sunshine Store, a Flatpak or AppImage from the maker, or <code>distrobox</code> (a Debian or Fedora inside a window).</li>
+</ul>
+
+<h2>4. Downloaded an <code>.exe</code> or <code>.msi</code> (Windows installer)?</h2>
+<p>These do not run on Linux by themselves. First look for the same program in the Sunshine Store: most popular programs exist natively. For Windows-only programs and games use Steam (Proton), Heroic/Lutris or Bottles, which run them through Wine.</p>
+
+<h2>5. <code>.AppImage</code> and Flatpak</h2>
+<p>An AppImage is a single file: make it executable (<code>chmod +x</code>) and double-click it. Flatpak apps are installed from the Store or with <code>flatpak install</code>.</p>
+
+<h2>Staying safe</h2>
+<ul>
+<li>Prefer, in this order: Sunshine Store or official repositories, Flatpak, AppImage from the maker, a repacked .deb/.rpm.</li>
+<li>Never run <code>curl ... | sudo sh</code> from a page you do not know.</li>
+<li>If you are unsure, ask first: open an issue on the project page.</li>
+</ul>
+</section>
+<section data-lang="uk" lang="uk">
+<h1>Як встановлювати програми в SunshineOS</h1>
+<p class="lead">SunshineOS побудована на Arch Linux. Тут не працюють інсталятори Windows (<code>.exe</code>) і засоби Debian/Ubuntu/Fedora (<code>apt</code>, <code>dnf</code>). Ось що робити замість цього, від найпростішого.</p>
+
+<h2>1. Скористайтеся Sunshine Store (рекомендовано)</h2>
+<p>Відкрийте <b>Sunshine Store</b> у меню програм, знайдіть програму й натисніть <b>Install</b>. Магазин шукає в репозиторіях Arch, AUR, Flatpak та інших і показує, звідки кожен результат. Видалення працює так само. Нічого не потрібно качати з сайтів.</p>
+
+<h2>2. Звикли до <code>apt install</code>? (Linux Mint, Ubuntu, Debian)</h2>
+<p>Команди <code>apt</code> і <code>dnf</code> тут лише виводять коротку підказку: це не менеджери пакунків цієї системи. Користуйтеся так:</p>
+<table>
+<tr><th>Звична команда</th><th>Тут</th></tr>
+<tr><td><code>sudo apt install name</code></td><td><code>paru -S name</code> (репозиторії Arch і AUR) або <code>uni install name</code> (багато джерел, одна команда)</td></tr>
+<tr><td><code>apt search word</code></td><td><code>pacman -Ss word</code> або <code>uni search word</code></td></tr>
+<tr><td><code>sudo apt remove name</code></td><td><code>sudo pacman -R name</code> або <code>uni remove name</code></td></tr>
+<tr><td><code>sudo apt update &amp;&amp; sudo apt upgrade</code></td><td>Вікно <b>Оновлення Sunshine OS</b> або <code>paru</code> (без аргументів)</td></tr>
+<tr><td><code>flatpak install flathub name</code></td><td>Так само, Flatpak тут працює</td></tr>
+</table>
+
+<h2>3. Завантажили файл <code>.deb</code> або <code>.rpm</code>?</h2>
+<p>Двічі клацніть по ньому або в терміналі виконайте <code>chmod +x file.deb &amp;&amp; ./file.deb</code> (чи <code>dpkg -i file.deb</code>, що теж передає файл далі). SunshineOS перепакує файл у звичайний пакунок pacman, покаже, що йому потрібно, і запитає підтвердження перед встановленням. Потім програма з'явиться в списку й видалятиметься як усі інші (<code>sudo pacman -R name</code>).</p>
+<ul>
+<li>Ці файли зроблено для іншого дистрибутива. Встановлюйте їх лише з джерел, яким довіряєте: програма працює з вашими правами.</li>
+<li>Під час перепакування нічого з файлу не запускається. Файли зі скриптами встановлення, модулями ядра, особливими привілеями чи системними змінами входу <b>відхиляються</b> з поясненням.</li>
+<li>Якщо файл відхилено, віддайте перевагу Sunshine Store, Flatpak або AppImage від автора, або <code>distrobox</code> (Debian чи Fedora у вікні).</li>
+</ul>
+
+<h2>4. Завантажили <code>.exe</code> або <code>.msi</code> (інсталятор Windows)?</h2>
+<p>Самі по собі вони на Linux не працюють. Спершу пошукайте ту саму програму в Sunshine Store: більшість популярних існує нативно. Для програм і ігор лише для Windows використовуйте Steam (Proton), Heroic/Lutris або Bottles, які запускають їх через Wine.</p>
+
+<h2>5. <code>.AppImage</code> і Flatpak</h2>
+<p>AppImage — це один файл: зробіть його виконуваним (<code>chmod +x</code>) і двічі клацніть. Програми Flatpak встановлюються з Store або командою <code>flatpak install</code>.</p>
+
+<h2>Безпека</h2>
+<ul>
+<li>Надавайте перевагу в такому порядку: Sunshine Store чи офіційні репозиторії, Flatpak, AppImage від автора, перепакований .deb/.rpm.</li>
+<li>Ніколи не виконуйте <code>curl ... | sudo sh</code> зі сторінки, якої не знаєте.</li>
+<li>Якщо сумніваєтеся, спершу запитайте: створіть issue на сторінці проєкту.</li>
+</ul>
+</section>
+</div>
+<script>
+(function(){var s=document.querySelectorAll('[data-lang]'),b=document.querySelectorAll('[data-set]');
+function set(l){s.forEach(function(e){e.classList.toggle('on',e.dataset.lang===l)});b.forEach(function(x){x.setAttribute('aria-pressed',x.dataset.set===l)});document.documentElement.lang=l;try{localStorage.setItem('lang',l)}catch(e){}}
+b.forEach(function(x){x.onclick=function(){set(x.dataset.set)}});
+var q=location.hash.slice(1),l=(q==='uk'||q==='en')?q:(function(){try{return localStorage.getItem('lang')}catch(e){}})()||((navigator.language||'').slice(0,2)==='uk'?'uk':'en');set(l)})();
+</script>
+</body>
+</html>
